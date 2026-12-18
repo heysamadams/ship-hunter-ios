@@ -155,7 +155,7 @@ struct TopStrip: View {
     private var muted: Color { dark ? Color(white: 0.62) : Color(red: 0.42, green: 0.45, blue: 0.50) }
     private var tile: Color { dark ? Color.white.opacity(0.07) : SH.tileDay }
     private var magTile: Color { dark ? Color.white.opacity(0.07) : SH.magTileDay }  // prototype: .ipad.dark #ownbar.strip .hb
-    private var magText: Color { dark ? SH.magTextNight : SH.magBadge }
+    private var magText: Color { SH.magBadge }  // prototype: #ownbar .hb.m b #C2410C, day and night
 
     var body: some View {
         let f = Fmt(s: settings)

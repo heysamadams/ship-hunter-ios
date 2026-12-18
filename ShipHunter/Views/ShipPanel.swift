@@ -157,7 +157,7 @@ struct ShipPanel: View {
     private func pair(_ label: String, _ value: String, _ mag: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label).font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 30, weight: .heavy).monospacedDigit()).foregroundStyle(mag ? (scheme == .dark ? SH.magTextNight : SH.magBadge) : .primary)
+            Text(value).font(.system(size: 30, weight: .heavy).monospacedDigit()).foregroundStyle(mag ? SH.magBadge : .primary)
         }
     }
 
