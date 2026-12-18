@@ -169,6 +169,8 @@ struct SettingsView: View {
                                 .font(.system(size: 17, weight: .bold)).foregroundStyle(Color(hex: "#0A7CFF"))
                                 .frame(maxWidth: .infinity)
                         }
+                        // Centred text would start the row's line half way across; keep it at the normal inset.
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
                     if !store.savedTimes.isEmpty {
                         // Prototype: tap once to arm (turns red, "Tap Again to Clear All"), tap again within 3 s to clear.
@@ -185,6 +187,7 @@ struct SettingsView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .listRowBackground(confirmClear ? Color(hex: "#E5484D") : nil)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
                 }
 
