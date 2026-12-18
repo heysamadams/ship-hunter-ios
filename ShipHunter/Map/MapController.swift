@@ -1,0 +1,456 @@
+import UIKit
+import MapLibre
+import CoreLocation
+
+/// Owns the MapLibre map: chart layers, ships, helicopter, rings, vectors and camera.
+@MainActor
+final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestureRecognizerDelegate {
+    weak var store: AppStore?
+    private(set) var mapView: MLNMapView?
+    private var style: MLNStyle?
+    private var styleDark: Bool?
+    private var registeredImages = Set<String>()
+
+    private var shipsSrc: MLNShapeSource?
+    private var shipVecSrc: MLNShapeSource?
+    private var parkedSrc: MLNShapeSource?
+    private var overlaySrc: MLNShapeSource?
+    private var overlayPtsSrc: MLNShapeSource?
+    private var heliSrc: MLNShapeSource?
+    private var markSrc: MLNShapeSource?
+    private var ignoreRegionChange = false
+    var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
+    var markToShow: SavedTime?
+
+    var centre: CLLocationCoordinate2D? { mapView?.centerCoordinate }
+
+    // MARK: - Setup
+
+    func makeMapView() -> MLNMapView {
+        let url = Bundle.main.url(forResource: "chart-style", withExtension: "json")
+        let mv = MLNMapView(frame: .zero, styleURL: url)
+        mv.delegate = self
+        mv.maximumZoomLevel = 16
+        mv.minimumZoomLevel = 4
+        mv.compassView.isHidden = true
+        mv.showsScale = false
+        mv.automaticallyAdjustsContentInset = false
+        mv.isPitchEnabled = false
+        mv.setCenter(CLLocationCoordinate2D(latitude: 49.1939, longitude: -123.1844), zoomLevel: 11, animated: false)  // YVR
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+        tap.delegate = self
+        for g in mv.gestureRecognizers ?? [] where (g as? UITapGestureRecognizer)?.numberOfTapsRequired == 2 {
+            tap.require(toFail: g)
+        }
+        mv.addGestureRecognizer(tap)
+        mapView = mv
+        return mv
+    }
+
+    func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+        self.style = style
+        registeredImages = []
+        styleDark = nil
+
+        let ships = MLNShapeSource(identifier: "ships", shape: nil, options: nil)
+        let parked = MLNShapeSource(identifier: "parked", shape: nil, options: nil)
+        let ov = MLNShapeSource(identifier: "overlay", shape: nil, options: nil)
+        let ovp = MLNShapeSource(identifier: "overlaypts", shape: nil, options: nil)
+        let heli = MLNShapeSource(identifier: "heli", shape: nil, options: nil)
+        let mark = MLNShapeSource(identifier: "mark", shape: nil, options: nil)
+        let svec = MLNShapeSource(identifier: "shipvecs", shape: nil, options: nil)
+        [ships, parked, ov, ovp, heli, mark, svec].forEach(style.addSource)
+        shipVecSrc = svec
+        addDepth(style)
+        shipsSrc = ships; parkedSrc = parked; overlaySrc = ov; overlayPtsSrc = ovp; heliSrc = heli; markSrc = mark
+
+        // Lines: rings (white with thin black edge), track vector (blue, black edge), course line (magenta, black edge)
+        func line(_ id: String, kind: String, color: UIColor, width: Double, under: Bool) -> MLNLineStyleLayer {
+            let l = MLNLineStyleLayer(identifier: id, source: ov)
+            l.predicate = NSPredicate(format: "kind == %@", kind)
+            l.lineColor = NSExpression(forConstantValue: color)
+            l.lineWidth = NSExpression(forConstantValue: width)
+            l.lineCap = NSExpression(forConstantValue: "round")
+            l.lineJoin = NSExpression(forConstantValue: "round")
+            if under { l.lineOpacity = NSExpression(forConstantValue: 0.85) }
+            return l
+        }
+        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
+        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
+        style.addLayer(line("courseO", kind: "course", color: .black, width: 4.6, under: false))
+        style.addLayer(line("course", kind: "course", color: .shMagenta, width: 3, under: false))
+        style.addLayer(line("vecO", kind: "vector", color: .black, width: 5.1, under: true))
+        style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3.5, under: false))
+
+        // Ship course vectors: 6 minutes ahead, type colour (prototype)
+        let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
+        sv.lineColor = NSExpression(forKeyPath: "color")
+        sv.lineWidth = NSExpression(forConstantValue: 4)
+        sv.lineOpacity = NSExpression(forConstantValue: 0.9)
+        sv.lineCap = NSExpression(forConstantValue: "round")
+        style.addLayer(sv)
+
+        // Ships
+        let oldRing = MLNSymbolStyleLayer(identifier: "oldring", source: ships)
+        oldRing.predicate = NSPredicate(format: "old == YES")
+        configureIcon(oldRing, image: NSExpression(forConstantValue: "old-ring"), rotate: false)
+        style.addLayer(oldRing)
+
+        let sel = MLNSymbolStyleLayer(identifier: "selring", source: ships)
+        sel.predicate = NSPredicate(format: "sel == YES")
+        configureIcon(sel, image: NSExpression(forConstantValue: "sel-ring"), rotate: false)
+        style.addLayer(sel)
+
+        for (id, src, minZ) in [("parkedLayer", parked, 13.0), ("shipLayer", ships, 0.0)] {
+            let l = MLNSymbolStyleLayer(identifier: id, source: src)
+            configureIcon(l, image: NSExpression(forKeyPath: "icon"), rotate: true)
+            l.minimumZoomLevel = Float(minZ)
+            style.addLayer(l)
+        }
+
+        // Names (images, below the icon). Names show from zoom 13; the selected ship always.
+        for (id, src, pred, minZ) in [("names", ships, "sel == NO", 13.0), ("pnames", parked, "sel == NO", 13.0), ("selname", ships, "sel == YES", 0.0)] {
+            let l = MLNSymbolStyleLayer(identifier: id, source: src)
+            l.predicate = NSPredicate(format: pred)
+            configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
+            l.iconAnchor = NSExpression(forConstantValue: "left")
+            l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 30, dy: 0)))
+            l.minimumZoomLevel = Float(minZ)
+            style.addLayer(l)
+        }
+
+        // Ring tags and arrows
+        let pts = MLNSymbolStyleLayer(identifier: "overlayPts", source: ovp)
+        configureIcon(pts, image: NSExpression(forKeyPath: "icon"), rotate: true)
+        style.addLayer(pts)
+
+        // Saved-time dot
+        let mk = MLNSymbolStyleLayer(identifier: "markLayer", source: mark)
+        configureIcon(mk, image: NSExpression(forKeyPath: "icon"), rotate: false)
+        style.addLayer(mk)
+
+        // Helicopter on top
+        let h = MLNSymbolStyleLayer(identifier: "heliLayer", source: heli)
+        configureIcon(h, image: NSExpression(forKeyPath: "icon"), rotate: true)
+        style.addLayer(h)
+
+        applyAppearance()
+        refreshShips()
+        ownShipMoved()
+    }
+
+    private func configureIcon(_ l: MLNSymbolStyleLayer, image: NSExpression, rotate: Bool) {
+        l.iconImageName = image
+        l.iconAllowsOverlap = NSExpression(forConstantValue: true)
+        l.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+        if rotate {
+            l.iconRotation = NSExpression(forKeyPath: "rot")
+            l.iconRotationAlignment = NSExpression(forConstantValue: "map")
+        } else {
+            l.iconRotationAlignment = NSExpression(forConstantValue: "viewport")
+        }
+    }
+
+    private func image(_ name: String, _ make: () -> UIImage?) {
+        guard let style, !registeredImages.contains(name), let img = make() else { return }
+        style.setImage(img, forName: name)
+        registeredImages.insert(name)
+    }
+
+    // MARK: - Appearance
+
+    func applyAppearance() {
+        guard let style, let store else { return }
+        let dark = store.isDark
+        if styleDark == dark { return }
+        styleDark = dark
+        // Prototype night chart: tiles get invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6).
+        // Swapping MapLibre's brightness min/max inverts lightness but keeps hue (= invert + hue-rotate 180),
+        // and the .85 brightness and .9 contrast fold into the end points: 0.9·0.85·(1−v) + 0.05.
+        for id in ["ocean", "oceanref"] {
+            guard let l = style.layer(withIdentifier: id) as? MLNRasterStyleLayer else { continue }
+            l.minimumRasterBrightness = NSExpression(forConstantValue: dark ? 0.815 : 0)
+            l.maximumRasterBrightness = NSExpression(forConstantValue: dark ? 0.05 : 1)
+            l.rasterSaturation = NSExpression(forConstantValue: dark ? -0.4 : 0)
+            l.rasterContrast = NSExpression(forConstantValue: 0)
+            // MapLibre's swapped brightness inverts each RGB channel (blue sea turns brown), so turn the hue back by 180°.
+            l.rasterHueRotation = NSExpression(forConstantValue: dark ? 180 : 0)
+        }
+        // Shipping lanes are not inverted at night, only brightened (prototype: brightness(1.15)).
+        if let l = style.layer(withIdentifier: "seamarks") as? MLNRasterStyleLayer {
+            l.minimumRasterBrightness = NSExpression(forConstantValue: dark ? 0.15 : 0)
+            l.maximumRasterBrightness = NSExpression(forConstantValue: 1)
+            l.rasterSaturation = NSExpression(forConstantValue: 0)
+            l.rasterContrast = NSExpression(forConstantValue: 0)
+        }
+        (style.layer(withIdentifier: "bg") as? MLNBackgroundStyleLayer)?.backgroundColor =
+            NSExpression(forConstantValue: dark ? UIColor(hex: "#1A1D21") : UIColor(hex: "#CFE0EE"))
+        style.setImage(MapImages.selectedRing(dark: dark), forName: "sel-ring")
+        style.setImage(MapImages.oldRing(), forName: "old-ring")
+        style.setImage(MapImages.ringArrow(), forName: "ring-arrow")
+        style.setImage(MapImages.markDot(), forName: "mark-dot")
+        style.setImage(UIImage(named: dark ? "HeliNight" : "HeliDay")!, forName: "heli")
+        let dcol = UIColor(hex: dark ? "#8EC3F0" : "#2F6EA8")
+        for id in ["depthLoDeep", "depthLoMid", "depthHi"] {
+            (style.layer(withIdentifier: id) as? MLNLineStyleLayer)?.lineColor = NSExpression(forConstantValue: dcol)
+        }
+        for lev in [10, 20, 50, 100, 200, 500] { style.setImage(MapImages.depthLabel(lev, dark: dark), forName: "dl-\(lev)") }
+        registeredImages = registeredImages.filter { !$0.hasPrefix("lbl-") && !$0.hasPrefix("ring-") }
+        applyLayerToggles()
+        refreshShips()
+        refreshOverlays()
+    }
+
+    /// Depth contours (10/20/50/100/200/500 m) from the prototype's depth.js, bundled as GeoJSON.
+    /// Same rules as the prototype: zoomed out only 100 m+ (z<9), simplified lines to z11, full detail from z11,
+    /// labels from z11 (10 and 20 m labels from z12).
+    private func addDepth(_ style: MLNStyle) {
+        func src(_ name: String) -> MLNShapeSource? {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "geojson") else { return nil }
+            let s = MLNShapeSource(identifier: name, url: url, options: nil)
+            style.addSource(s); return s
+        }
+        guard let lo = src("depth_lo"), let hi = src("depth_hi"), let lb = src("depth_labels") else { return }
+        let below = style.layer(withIdentifier: "seamarks")
+        func put(_ l: MLNStyleLayer) { if let below { style.insertLayer(l, below: below) } else { style.addLayer(l) } }
+        func line(_ id: String, _ s: MLNShapeSource, deep: Bool?, minZ: Float, maxZ: Float) {
+            let l = MLNLineStyleLayer(identifier: id, source: s)
+            if let deep { l.predicate = NSPredicate(format: deep ? "lev >= 100" : "lev < 100") }
+            l.minimumZoomLevel = minZ; l.maximumZoomLevel = maxZ
+            l.lineColor = NSExpression(forConstantValue: UIColor(hex: "#2F6EA8"))
+            l.lineWidth = NSExpression(format: "TERNARY(lev >= 100, 1.3, 1)")
+            l.lineOpacity = NSExpression(format: "TERNARY(lev >= 100, 0.55, 0.45)")
+            l.lineJoin = NSExpression(forConstantValue: "round")
+            put(l)
+        }
+        line("depthLoDeep", lo, deep: true, minZ: 0, maxZ: 11)
+        line("depthLoMid", lo, deep: false, minZ: 9, maxZ: 11)
+        line("depthHi", hi, deep: nil, minZ: 11, maxZ: 24)
+        func label(_ id: String, _ pred: String, minZ: Float) {
+            let l = MLNSymbolStyleLayer(identifier: id, source: lb)
+            l.predicate = NSPredicate(format: pred)
+            l.minimumZoomLevel = minZ
+            l.iconImageName = NSExpression(mglJSONObject: ["concat", "dl-", ["to-string", ["get", "lev"]]])
+            l.iconAllowsOverlap = NSExpression(forConstantValue: false)
+            l.iconPadding = NSExpression(forConstantValue: 30)
+            put(l)
+        }
+        label("depthLbl", "lev > 20", minZ: 11)
+        label("depthLblShallow", "lev <= 20", minZ: 12)
+    }
+
+    func applyLayerToggles() {
+        guard let style, let store else { return }
+        style.layer(withIdentifier: "seamarks")?.isVisible = store.settings.showLanes
+        for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
+        for id in ["depthLoDeep", "depthLoMid", "depthHi", "depthLbl", "depthLblShallow"] {
+            style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth
+        }
+    }
+
+    // MARK: - Ships
+
+    func refreshShips() {
+        guard let store, let shipsSrc, let parkedSrc else { return }
+        let dark = store.isDark
+        var moving: [MLNPointFeature] = [], parked: [MLNPointFeature] = []
+        var vecs: [MLNPolylineFeature] = []
+        for s in store.visibleShips() {
+            guard let r = s.report else { continue }
+            let isMoving = r.sog >= 0.5 && r.cog != nil
+            let iconName = MapImages.shipName(type: s.type, moving: isMoving, old: s.isOld, dark: dark)
+            image(iconName) { MapImages.ship(type: s.type, moving: isMoving, old: s.isOld, dark: dark) }
+            let labelName = "lbl-\(s.id)-\(s.displayName.hashValue)-\(dark)"
+            image(labelName) { MapImages.pill(s.displayName, dark: dark, size: 14, pad: CGSize(width: 10, height: 5)) }
+            let f = MLNPointFeature()
+            f.coordinate = r.coord
+            let sel = s.id == store.selectedID
+            let rot = isMoving ? (r.cog ?? r.heading ?? 0) : (mapView?.direction ?? 0)
+            f.attributes = ["id": s.id, "icon": iconName, "label": labelName, "rot": rot,
+                            "sel": sel, "old": s.isOld]
+            if isMoving, !s.isOld, let cog = r.cog {
+                var c = [r.coord, Nav.destination(r.coord, nm: r.sog * 0.1, bearing: cog)]
+                let l = MLNPolylineFeature(coordinates: &c, count: 2)
+                l.attributes = ["color": s.type.hex]
+                vecs.append(l)
+            }
+            if s.isParked && !sel { parked.append(f) } else { moving.append(f) }
+        }
+        shipsSrc.shape = MLNShapeCollectionFeature(shapes: moving)
+        parkedSrc.shape = MLNShapeCollectionFeature(shapes: parked)
+        shipVecSrc?.shape = MLNShapeCollectionFeature(shapes: vecs)
+        if store.followShipID != nil { ownShipMoved() }
+    }
+
+    // MARK: - Helicopter, rings, vectors
+
+    /// Re-centres the camera if following, then redraws the helicopter overlays.
+    func ownShipMoved(animated: Bool = false) {
+        guard let mv = mapView, let store else { return }
+        let size = mv.bounds.size
+        if store.followMe, let me = store.me {
+            let forward = store.trackUp && store.settings.locateMode == .forward
+            let top = forward ? max(0, (size.height - bottomInset) * 0.64) : 0
+            let inset = UIEdgeInsets(top: top, left: 0, bottom: bottomInset, right: 0)
+            if mv.contentInset != inset { mv.contentInset = inset }
+            ignoreRegionChange = true
+            mv.setCenter(me.coord, zoomLevel: mv.zoomLevel, direction: store.trackUp ? (me.track ?? mv.direction) : 0, animated: animated)
+            ignoreRegionChange = false
+        } else if let id = store.followShipID, let r = store.ships[id]?.report {
+            if mv.contentInset != UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0) {
+                mv.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
+            }
+            ignoreRegionChange = true
+            mv.setCenter(r.coord, zoomLevel: mv.zoomLevel, direction: mv.direction, animated: animated)
+            ignoreRegionChange = false
+        } else if animated && !store.trackUp && mv.direction != 0 {
+            mv.setDirection(0, animated: true)
+        }
+        store.mapBearing = mv.direction
+        refreshOverlays()
+    }
+
+    func refreshOverlays() {
+        guard let store, let overlaySrc, let overlayPtsSrc, let heliSrc, let mv = mapView else { return }
+        guard let me = store.me else {
+            overlaySrc.shape = nil; overlayPtsSrc.shape = nil; heliSrc.shape = nil
+            return
+        }
+        let s = store.settings
+        let dark = store.isDark
+        var lines: [MLNPolylineFeature] = []
+        var pts: [MLNPointFeature] = []
+        let track = me.track ?? me.heading ?? 0
+
+        // Distance rings
+        if s.ringsOn {
+            let rings = s.ringSet.rings ?? autoRings(mv)
+            for nm in rings {
+                var c = (0...72).map { Nav.destination(me.coord, nm: nm, bearing: Double($0) * 5) }
+                let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
+                l.attributes = ["kind": "ring"]
+                lines.append(l)
+                // Tag at a fixed screen angle (~2 o'clock), always upright
+                let tag = "ring-\(fmtNM(nm))-\(dark)"
+                image(tag) { MapImages.pill("\(fmtNM(nm)) nm", dark: dark, size: 12) }
+                let p = MLNPointFeature()
+                p.coordinate = Nav.destination(me.coord, nm: nm, bearing: 65 + mv.direction)
+                p.attributes = ["icon": tag, "rot": mv.direction]
+                pts.append(p)
+                // Green arrow where the ring crosses the track line
+                if me.groundSpeed > 5 {
+                    let a = MLNPointFeature()
+                    a.coordinate = Nav.destination(me.coord, nm: nm, bearing: track)
+                    a.attributes = ["icon": "ring-arrow", "rot": track]
+                    pts.append(a)
+                }
+            }
+        }
+        // Track vector
+        if s.trackVectorOn, me.groundSpeed > 5 {
+            var c = [me.coord, Nav.destination(me.coord, nm: s.trackVectorNM, bearing: track)]
+            let l = MLNPolylineFeature(coordinates: &c, count: 2)
+            l.attributes = ["kind": "vector"]
+            lines.append(l)
+        }
+        // Course line to the selected ship (starts at the rotor hub, ~8 pt ahead of the icon centre)
+        if s.courseLineFeature, s.courseLineOn, let sel = store.selected?.report {
+            let mpp = mv.metersPerPoint(atLatitude: me.coord.latitude)
+            let start = Nav.destination(me.coord, nm: 8 * mpp / 1852, bearing: track)
+            var c = [start, sel.coord]
+            let l = MLNPolylineFeature(coordinates: &c, count: 2)
+            l.attributes = ["kind": "course"]
+            lines.append(l)
+        }
+        overlaySrc.shape = MLNShapeCollectionFeature(shapes: lines)
+        overlayPtsSrc.shape = MLNShapeCollectionFeature(shapes: pts)
+
+        let h = MLNPointFeature()
+        h.coordinate = me.coord
+        h.attributes = ["icon": "heli", "rot": track]
+        heliSrc.shape = h
+
+        if let m = markToShow, let markSrc {
+            let f = MLNPointFeature(); f.coordinate = m.coord; f.attributes = ["icon": "mark-dot"]
+            markSrc.shape = f
+        } else {
+            markSrc?.shape = nil
+        }
+    }
+
+    private func fmtNM(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
+
+    /// ForeFlight-like automatic ring sets: the biggest set whose outer ring fits the screen.
+    private func autoRings(_ mv: MLNMapView) -> [Double] {
+        let sets: [[Double]] = [[2, 4, 10], [3, 6, 15], [5, 10, 25], [10, 20, 50]]
+        let lat = store?.me?.coord.latitude ?? mv.centerCoordinate.latitude
+        let halfPts = min(mv.bounds.width, mv.bounds.height - bottomInset) / 2 * 0.92
+        let fitNM = Double(halfPts) * mv.metersPerPoint(atLatitude: lat) / 1852
+        return sets.last { $0[2] <= fitNM } ?? sets[0]
+    }
+
+    // MARK: - Camera helpers
+
+    func zoom(by d: Double) {
+        guard let mv = mapView else { return }
+        mv.setZoomLevel(min(16, max(4, mv.zoomLevel + d)), animated: true)
+    }
+
+    func show(_ coord: CLLocationCoordinate2D, minZoom: Double = 12) {
+        guard let mv = mapView else { return }
+        mv.setCenter(coord, zoomLevel: max(mv.zoomLevel, minZoom), animated: true)
+    }
+
+    /// Area to ask the internet AIS feed for: screen + 25% margin + helicopter area, max 9.5°.
+    func cellBox(me: CLLocationCoordinate2D?) -> (Double, Double, Double, Double) {
+        guard let mv = mapView else { return (48.8, -123.8, 49.6, -122.6) }
+        let b = mv.visibleCoordinateBounds
+        let dLat = (b.ne.latitude - b.sw.latitude) * 0.25, dLon = (b.ne.longitude - b.sw.longitude) * 0.25
+        var s = b.sw.latitude - dLat, n = b.ne.latitude + dLat, w = b.sw.longitude - dLon, e = b.ne.longitude + dLon
+        if let p = me {
+            s = min(s, p.latitude - 0.6); n = max(n, p.latitude + 0.6)
+            w = min(w, p.longitude - 0.9); e = max(e, p.longitude + 0.9)
+        }
+        let c = mv.centerCoordinate
+        if n - s > 9.5 { s = c.latitude - 4.75; n = c.latitude + 4.75 }
+        if e - w > 9.5 { w = c.longitude - 4.75; e = c.longitude + 4.75 }
+        return (s, w, n, e)
+    }
+
+    // MARK: - Delegate
+
+    func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+        guard !ignoreRegionChange else { return }
+        if reason.contains(.gesturePan) { store?.userPanned() }
+    }
+
+    func mapViewRegionIsChanging(_ mapView: MLNMapView) {
+        if store?.mapBearing != mapView.direction { store?.mapBearing = mapView.direction }
+        refreshOverlays()
+    }
+
+    func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+        store?.mapBearing = mapView.direction
+        refreshOverlays()
+    }
+
+    @objc private func tapped(_ g: UITapGestureRecognizer) {
+        guard let mv = mapView, let store else { return }
+        if store.showMarks { store.showMarks = false; return }
+        let p = g.location(in: mv)
+        let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
+        let feats = mv.visibleFeatures(in: rect, styleLayerIdentifiers: ["shipLayer", "parkedLayer"])
+        let nearest = feats.min { a, b in
+            hypot(mv.convert(a.coordinate, toPointTo: mv).x - p.x, mv.convert(a.coordinate, toPointTo: mv).y - p.y) <
+            hypot(mv.convert(b.coordinate, toPointTo: mv).x - p.x, mv.convert(b.coordinate, toPointTo: mv).y - p.y)
+        }
+        if markToShow != nil { markToShow = nil; refreshOverlays() }
+        if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue {
+            store.select(id)
+        } else {
+            store.select(nil)
+        }
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}

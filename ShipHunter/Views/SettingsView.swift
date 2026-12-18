@@ -1,0 +1,360 @@
+import SwiftUI
+
+import UniformTypeIdentifiers
+
+/// Settings, laid out like the prototype (same groups, order, labels and defaults),
+/// in the style of the iOS Settings app (grey values with a chevron, right-aligned).
+struct SettingsView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    @State private var showAllTimes = false
+    @State private var confirmClear = false
+    @State private var exportURL: URL?
+    @State private var importing = false
+
+    var body: some View {
+        @Bindable var s = settings
+        let f = Fmt(s: settings)
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(ShipType.allCases) { t in
+                        Toggle(isOn: Binding(get: { !s.hiddenTypes.contains(t) },
+                                             set: { on in if on { s.hiddenTypes.remove(t) } else { s.hiddenTypes.insert(t) } })) {
+                            HStack(spacing: 12) {
+                                Circle().fill(Color(uiColor: UIColor(hex: t.hex))).frame(width: 22, height: 22)
+                                Text(t.title)
+                            }
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text("Ship Types on the Map")
+                        Spacer()
+                        Button(s.hiddenTypes.isEmpty ? "Deselect All" : "Select All") {
+                            s.hiddenTypes = s.hiddenTypes.isEmpty ? Set(ShipType.allCases) : []
+                        }
+                        .textCase(nil)
+                    }
+                }
+
+                Section {
+                    LabeledContent("Offline Map", value: "Coming Soon")
+                    Toggle("Shipping Lanes", isOn: $s.showLanes)
+                    Toggle("Depth Lines", isOn: $s.showDepth)
+                    LabeledContent("Usual Ship Routes", value: "Coming Soon")
+                    LabeledContent("Pilot Boarding Stations", value: "Coming Soon")
+                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    LabeledContent("Save Area on Screen for Offline Use", value: "Coming Soon")
+                } header: { Text("Map") }
+
+                Section("Helicopter") {
+                    Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
+                    Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
+                    Toggle("Track Vector", isOn: $s.trackVectorOn)
+                    Picker("Track Vector Length", selection: $s.trackVectorNM) {
+                        ForEach([1.0, 2, 5, 10, 25, 50], id: \.self) { Text("\(Int($0)) nm").tag($0) }
+                    }
+                    Toggle("Distance Rings", isOn: $s.ringsOn)
+                    Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
+                    Toggle("Course Line (Button on the Map)", isOn: $s.courseLineFeature)
+                }
+                .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
+
+                Section("Display") {
+                    Toggle("Clock (Top Bar)", isOn: $s.clockOn)
+                    LabeledContent("Clock Time") {
+                        Picker("Clock Time", selection: $s.clockZulu) {
+                            Text("Local").tag(false)
+                            Text("UTC").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 200)
+                    }
+                    LabeledContent("Appearance") {
+                        Picker("Appearance", selection: $s.appearance) {
+                            ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 300)
+                    }
+                    Toggle(isOn: $s.keepScreenOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Keep Screen On")
+                            Text(s.keepScreenOn ? "On · Screen Will Not Go to Sleep" : "Off · Screen May Sleep")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Section("Units") {
+                    Picker("Distance", selection: $s.distanceUnit) { ForEach(DistanceUnit.allCases) { Text($0.title).tag($0) } }
+                    Picker("Speed", selection: $s.speedUnit) { ForEach(SpeedUnit.allCases) { Text($0.title).tag($0) } }
+                    Picker("Time to Target", selection: $s.timeFormat) { ForEach(TimeFormat.allCases) { Text($0.title).tag($0) } }
+                    Picker("Clock Format", selection: $s.clock12h) {
+                        Text("24-Hour (14:30)").tag(false)
+                        Text("12-Hour (2:30 PM)").tag(true)
+                    }
+                    Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
+                }
+
+                Section {
+                    Toggle(isOn: $s.aisOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Hunter AIS")
+                            Text(s.aisOn ? statusText : "Off · Using CELL Only").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    NavigationLink { ConnectionView() } label: {
+                        LabeledContent("Ship Hunter Connection",
+                                       value: s.rxProtocol.title + " · " + (s.rxProtocol == .tcp ? "\(s.rxHost) : \(s.rxPort)" : "Port \(s.rxPort)"))
+                    }
+                    Toggle(isOn: $s.cellOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Cellular AIS")
+                            Text(store.cellStatus).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    NavigationLink { CellSourceView() } label: {
+                        LabeledContent("Cellular AIS Source", value: "\(s.cellProvider.short) · \(s.cellInterval) s")
+                    }
+                    LabeledContent("Messages Received", value: (store.logCounts.values.reduce(0, +)).formatted())
+                } header: { Text("Receiver") } footer: {
+                    Text("Join the AIS-Mini Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
+                }
+
+                Section("Diagnostics") {
+                    NavigationLink { DiagnosticsView() } label: {
+                        LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
+                    }
+                }
+
+                Section(store.savedTimes.isEmpty ? "Saved Times" : "Saved Times · \(store.savedTimes.count) of 50") {
+                    // Prototype rows: time left | coordinates + round grey X right; tap a row to show it on the map.
+                    if store.savedTimes.isEmpty {
+                        LabeledContent("None Yet", value: "Tap the Clock to Save a Time")
+                    }
+                    ForEach(showAllTimes ? store.savedTimes : Array(store.savedTimes.prefix(5))) { t in
+                        HStack(spacing: 10) {
+                            Text(f.clock(t.time, seconds: true)).font(.system(size: 17, weight: .semibold).monospacedDigit())
+                            Spacer()
+                            Text(f.coord(t.coord)).font(.system(size: 16, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                            Button { store.deleteSavedTime(t) } label: {
+                                Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(scheme == .dark ? Color(hex: "#C9CED6") : Color(hex: "#5B6472"))
+                                    .frame(width: 32, height: 32)
+                                    .background(scheme == .dark ? Color(hex: "#2A3442") : Color(hex: "#ECEDEF"), in: Circle())
+                                    .contentShape(Rectangle().inset(by: -8))
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Delete This Time")
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            store.followMe = false
+                            store.map.markToShow = t
+                            store.screen = .map
+                            store.map.show(t.coord)
+                            store.map.refreshOverlays()
+                        }
+                    }
+                    if store.savedTimes.count > 5 {
+                        Button { showAllTimes.toggle() } label: {
+                            Text(showAllTimes ? "Show Fewer" : "Show All \(store.savedTimes.count) ›")
+                                .font(.system(size: 17, weight: .bold)).foregroundStyle(Color(hex: "#0A7CFF"))
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    if !store.savedTimes.isEmpty {
+                        // Prototype: tap once to arm (turns red, "Tap Again to Clear All"), tap again within 3 s to clear.
+                        Button {
+                            if confirmClear { store.clearSavedTimes(); confirmClear = false }
+                            else {
+                                confirmClear = true
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { confirmClear = false }
+                            }
+                        } label: {
+                            Text(confirmClear ? "Tap Again to Clear All" : "Clear Saved Times")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(confirmClear ? .white : (scheme == .dark ? Color(hex: "#FF6B6E") : Color(hex: "#E5484D")))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .listRowBackground(confirmClear ? Color(hex: "#E5484D") : nil)
+                    }
+                }
+
+                Section {
+                    if let url = exportURL {
+                        ShareLink(item: url) { LabeledContent("Export Settings", value: "Share as a File ›") }
+                    }
+                    Button { importing = true } label: { LabeledContent("Import Settings", value: "Open a File ›") }
+                } header: { Text("Share Settings") } footer: {
+                    Text("Export makes a small file you can AirDrop, text or email. Opening it with Import gives that iPad the same settings. Saved times, recent ships and API keys are not included.")
+                }
+
+                Section("Testing") {
+                    Toggle(isOn: $s.demoMode) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Demo Flight")
+                            Text("Flies a 90 kn Loop From YVR Instead of Using GPS").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Section("About") {
+                    LabeledContent("Ship Hunter 10,000", value: "Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
+                                   " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { store.screen = .map } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)) }
+                        .accessibilityLabel("Map")
+                }
+            }
+            .onAppear { writeExport() }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data]) { result in
+                guard case .success(let url) = result else { return }
+                let ok = url.startAccessingSecurityScopedResource()
+                defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url), settings.importData(data) {
+                    store.restartReceiver(); store.restartCell(); store.map.applyLayerToggles(); store.map.refreshOverlays()
+                    store.showToast("Settings Imported")
+                } else {
+                    store.showToast("Not a Ship Hunter Settings File")
+                }
+            }
+        }
+    }
+
+    private func writeExport() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ship-hunter-settings.json")
+        try? settings.exportData().write(to: url)
+        exportURL = url
+    }
+
+    private var statusText: String {
+        switch store.receiverState {
+        case .off: return "Off"
+        case .connecting: return "Connecting…"
+        case .connected: return "Connected"
+        case .failed: return "Not Connected · Retrying"
+        }
+    }
+}
+
+struct ConnectionView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @State private var host = ""
+    @State private var port = ""
+
+    var body: some View {
+        @Bindable var s = settings
+        Form {
+            Section {
+                Picker("Protocol", selection: $s.rxProtocol) { ForEach(RxProtocol.allCases) { Text($0.title).tag($0) } }
+                    .pickerStyle(.segmented)
+                if s.rxProtocol == .tcp {
+                    LabeledContent("IP Address") {
+                        TextField("192.168.4.1", text: $host).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 200)
+                    }
+                }
+                LabeledContent("Port") {
+                    TextField("10110", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 200)
+                }
+            } footer: {
+                Text(s.rxProtocol == .tcp
+                     ? "Join the receiver's Wi‑Fi (AIS-Mini). The receiver accepts up to 4 iPads at once."
+                     : "UDP broadcast needs Apple's multicast permission for this app. Use TCP until it's granted.")
+            }
+        }
+        .navigationTitle("Ship Hunter Connection")
+        .onAppear { host = s.rxHost; port = String(s.rxPort) }
+        .onDisappear {
+            if isIPv4(host) { s.rxHost = host }
+            if let p = Int(port), (1...65535).contains(p) { s.rxPort = p }
+            store.restartReceiver()
+        }
+        .onChange(of: s.rxProtocol) { _, _ in store.restartReceiver() }
+    }
+
+    private func isIPv4(_ t: String) -> Bool {
+        let p = t.split(separator: ".")
+        return p.count == 4 && p.allSatisfy { Int($0).map { (0...255).contains($0) } ?? false }
+    }
+}
+
+struct CellSourceView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var s = settings
+        Form {
+            Picker("Data Provider", selection: $s.cellProvider) { ForEach(CellProvider.allCases) { Text($0.title).tag($0) } }
+            if s.cellProvider != .openWaters {
+                LabeledContent("API Key") {
+                    SecureField("Key", text: $s.cellAPIKey).multilineTextAlignment(.trailing).frame(width: 200)
+                }
+            }
+            Picker("Update Every", selection: $s.cellInterval) {
+                Text("15 s").tag(15); Text("30 s").tag(30); Text("1 min").tag(60); Text("2 min").tag(120)
+            }
+            Picker("Hide Ships Not Heard For", selection: $s.cellMaxAgeMin) {
+                ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
+            }
+            Picker("Most Ships Shown", selection: $s.cellMaxShips) {
+                ForEach([100, 200, 400], id: \.self) { Text("\($0)").tag($0) }
+            }
+            LabeledContent("Area", value: "Map on Screen + Helicopter Area")
+        }
+        .navigationTitle("Cellular AIS Source")
+    }
+}
+
+struct DiagnosticsView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @State private var filter = "all"
+    @State private var raw = false
+
+    var body: some View {
+        let f = Fmt(s: settings)
+        List {
+            Section {
+                Picker("Show", selection: $filter) {
+                    Text("All").tag("all"); Text("AIS \(store.logCounts[.ais] ?? 0)").tag("ais"); Text("CELL \(store.logCounts[.cell] ?? 0)").tag("cell")
+                }
+                .pickerStyle(.segmented)
+                Picker("Format", selection: $raw) { Text("Decoded").tag(false); Text("Raw").tag(true) }
+                    .pickerStyle(.segmented)
+            }
+            ForEach(store.log.reversed().filter { filter == "all" || $0.source.rawValue == filter }) { e in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(f.clock(e.time, seconds: true)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        SourceChip(source: e.source)
+                        Text("\(e.mmsi)").font(.caption.monospacedDigit())
+                        Text(e.name).font(.caption.weight(.semibold))
+                    }
+                    if raw {
+                        Text(e.raw).font(.caption2.monospaced()).textSelection(.enabled)
+                    } else if let c = e.coord {
+                        Text(String(format: "%.5f, %.5f · %.1f kn · %@", c.latitude, c.longitude, e.sog ?? 0, f.deg(e.cog)))
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    } else {
+                        Text("Static data (name, type, destination)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Messages Received")
+    }
+}

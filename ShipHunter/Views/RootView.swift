@@ -1,0 +1,510 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        ZStack {
+            MapScreen()
+            if store.screen == .ships {
+                ShipListView().transition(.move(edge: .leading))
+            }
+            if store.screen == .settings {
+                SettingsView().transition(.move(edge: .leading))
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: store.screen)
+        .preferredColorScheme(scheme)
+        .onChange(of: scheme) { _, _ in store.map.applyAppearance() }
+        .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
+        .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
+        .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
+        .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
+        .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
+        .onChange(of: settings.demoMode) { _, _ in store.restartLocation() }
+        .onChange(of: settings.aisOn) { _, _ in store.restartReceiver() }
+        .onChange(of: settings.cellOn) { _, _ in store.restartCell() }
+        .onChange(of: settings.cellProvider) { _, _ in store.restartCell() }
+        .onChange(of: settings.cellInterval) { _, _ in store.restartCell() }
+    }
+
+    private var scheme: ColorScheme? {
+        switch settings.appearance {
+        case .automatic: nil
+        case .day: .light
+        case .night: .dark
+        }
+    }
+}
+
+struct MapScreen: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @State private var sheetHeight: CGFloat = 0
+    @State private var panelOpen = true
+    @State private var drag: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                MapContainer(controller: store.map)
+                    .ignoresSafeArea()
+
+                VStack(spacing: 0) {
+                    TopStrip()
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            LivePill()
+                            if store.showMarks { SavedTimesPopover().transition(.opacity) }
+                        }
+                        Spacer()
+                        if store.followMe || store.trackUp || store.mapBearing != 0 {
+                            OrientationButton()
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 10)
+                    Spacer()
+                }
+
+                // Left button stack rides just above the ship panel
+                VStack {
+                    Spacer()
+                    HStack {
+                        LeftButtons()
+                        Spacer()
+                    }
+                    .padding(.leading, 12)
+                    .padding(.bottom, (store.selected != nil && panelOpen ? sheetHeight : 0) + 16)
+                }
+
+                if let s = store.selected {
+                    VStack {
+                        Spacer()
+                        if panelOpen {
+                            // Swipe down to hide (like the prototype's grab bar); the ship stays selected.
+                            ShipPanel(ship: s)
+                                .background(GeometryReader { g in
+                                    Color.clear.onAppear { sheetHeight = g.size.height }
+                                        .onChange(of: g.size.height) { _, h in sheetHeight = h }
+                                })
+                                .offset(y: max(0, drag))
+                                .simultaneousGesture(
+                                    DragGesture(minimumDistance: 12)
+                                        .onChanged { v in if v.translation.height > 0 { drag = v.translation.height } }
+                                        .onEnded { v in
+                                            let down = v.translation.height > 70 || v.predictedEndTranslation.height > 180
+                                            withAnimation(.snappy(duration: 0.28)) { drag = 0; if down { panelOpen = false } }
+                                        }
+                                )
+                                .transition(.move(edge: .bottom))
+                        } else {
+                            // Hidden: a small glass tab at the bottom; tap or swipe up to bring the panel back.
+                            Capsule().fill(Color.primary.opacity(0.35)).frame(width: 40, height: 5)
+                                .frame(width: 120, height: 30)
+                                .liquidGlass(15)
+                                .padding(.bottom, 6)
+                                .contentShape(Rectangle().inset(by: -16))
+                                .onTapGesture { withAnimation(.snappy(duration: 0.28)) { panelOpen = true } }
+                                .gesture(DragGesture(minimumDistance: 8).onEnded { v in
+                                    if v.translation.height < -20 { withAnimation(.snappy(duration: 0.28)) { panelOpen = true } }
+                                })
+                                .accessibilityLabel("Show ship panel")
+                                .transition(.opacity)
+                        }
+                    }
+                    .ignoresSafeArea(edges: panelOpen ? .bottom : [])
+                }
+
+                if let t = store.toast {
+                    Text(t)
+                        .font(.system(size: 17, weight: .semibold))
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .glass(22)
+                        .padding(.top, 120)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.snappy(duration: 0.25), value: store.selectedID)
+            .onChange(of: store.selectedID == nil) { _, closed in
+                store.map.bottomInset = closed ? 0 : sheetHeight
+            }
+            .onChange(of: store.selectedID) { _, _ in panelOpen = true }
+            .onChange(of: panelOpen) { _, open in
+                store.map.bottomInset = (open && store.selectedID != nil) ? sheetHeight : 0
+            }
+            .onChange(of: sheetHeight) { _, h in
+                if store.selectedID != nil { store.map.bottomInset = h }
+            }
+            .onChange(of: geo.size) { _, _ in store.map.ownShipMoved() }
+        }
+    }
+}
+
+// MARK: - Top strip (prototype #ownbar): clock | T HDG | M HDG | GS | locate
+// Solid bar (white by day, #1C232C at night), rounded tiles 46 pt tall.
+
+struct TopStrip: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+
+    private var dark: Bool { scheme == .dark }
+    private var ink: Color { dark ? Color(red: 0.914, green: 0.925, blue: 0.937) : Color(red: 0.106, green: 0.133, blue: 0.188) }
+    private var muted: Color { dark ? Color(white: 0.62) : Color(red: 0.42, green: 0.45, blue: 0.50) }
+    private var tile: Color { dark ? Color.white.opacity(0.07) : SH.tileDay }
+    private var magTile: Color { dark ? Color.white.opacity(0.07) : SH.magTileDay }  // prototype: .ipad.dark #ownbar.strip .hb
+    private var magText: Color { dark ? SH.magTextNight : SH.magBadge }
+
+    var body: some View {
+        let f = Fmt(s: settings)
+        let me = store.me
+        let hdg = me?.heading ?? me?.track
+        HStack(spacing: 8) {
+            if settings.clockOn {
+                box(label: settings.clockZulu ? "UTC" : "LCL", value: f.clock(store.tick), unit: "", badge: nil, mag: false, grow: false)
+                    .onTapGesture { store.saveTime() }
+                    .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
+            }
+            box(label: "HDG", value: hdg.map { f.deg($0) } ?? "–", unit: "", badge: "T", mag: false, grow: true)
+            box(label: "HDG", value: hdg.flatMap { h in me.map { f.deg(Nav.toMag(h, at: $0.coord)) } } ?? "–", unit: "", badge: "M", mag: true, grow: true)
+            let gs = f.speed(me?.groundSpeed ?? 0)
+            box(label: "GS", value: me == nil ? "–" : gs.0, unit: gs.1, badge: nil, mag: false, grow: true)
+            Button { store.locateTapped() } label: {
+                CrosshairGlyph()
+                    .frame(width: 28, height: 28)
+                    .foregroundStyle(store.followMe ? (dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)) : ink)
+                    .frame(width: 58, height: 46)
+                    .background(store.followMe ? (dark ? SH.blueNight.opacity(0.16) : Color(red: 0.902, green: 0.941, blue: 1)) : tile,
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(Rectangle().inset(by: -14))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Follow Helicopter")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(dark ? Color(red: 0.11, green: 0.137, blue: 0.172) : .white)
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+    }
+
+    private func box(label: String, value: String, unit: String, badge: String?, mag: Bool, grow: Bool) -> some View {
+        HStack(spacing: 8) {
+            if let badge {
+                Text(badge).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(mag ? Color(red: 0.761, green: 0.255, blue: 0.047) : Color(red: 0.043, green: 0.145, blue: 0.271),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            Text(label).font(.system(size: 14, weight: .semibold)).foregroundStyle(muted)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.system(size: 28, weight: .heavy).monospacedDigit()).foregroundStyle(mag ? magText : ink)
+                if !unit.isEmpty { Text(unit).font(.system(size: 14, weight: .heavy)).foregroundStyle(muted) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, grow ? 6 : 14)
+        .frame(maxWidth: grow ? .infinity : nil)
+        .frame(height: 46)
+        .background(mag ? magTile : tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
+/// Prototype #markpop: 340 pt card under the Live pill (white .97 / night #1E2633 .97, radius 18).
+/// "SAVED TIMES" caps header, last 5 rows (time 800 18, coordinates 600 13), "n More in Settings",
+/// and a red "Clear Saved Times" button that asks for a second tap.
+struct SavedTimesPopover: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    @State private var armed = false
+
+    var body: some View {
+        let f = Fmt(s: settings)
+        let dark = scheme == .dark
+        let muted = dark ? Color(hex: "#A9AFB7") : Color(hex: "#5E6875")
+        let rule = dark ? Color.white.opacity(0.08) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.08)
+        let red = Color(hex: "#D9480F")
+        VStack(alignment: .leading, spacing: 0) {
+            Text("SAVED TIMES").font(.system(size: 12, weight: .heavy)).tracking(0.84).foregroundStyle(muted)
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
+            if store.savedTimes.isEmpty {
+                Text("None Yet · Tap the Clock to Save a Time").font(.system(size: 14, weight: .semibold)).foregroundStyle(muted)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+            } else {
+                ForEach(store.savedTimes.prefix(5)) { t in
+                    Button {
+                        store.showMarks = false
+                        store.followMe = false
+                        store.map.markToShow = t
+                        store.map.show(t.coord)
+                        store.map.refreshOverlays()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(f.clock(t.time)).font(.system(size: 18, weight: .heavy).monospacedDigit())
+                                .foregroundStyle(dark ? Color(hex: "#E9ECEF") : Color(hex: "#1B2230"))
+                            Spacer()
+                            Text(f.coord(t.coord)).font(.system(size: 13, weight: .semibold)).foregroundStyle(muted).lineLimit(1)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .top) { rule.frame(height: 1) }
+                    }
+                    .buttonStyle(.plain)
+                }
+                if store.savedTimes.count > 5 {
+                    Text("\(store.savedTimes.count - 5) More in Settings").font(.system(size: 13, weight: .semibold)).foregroundStyle(muted)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                }
+                Button {
+                    if armed { store.clearSavedTimes(); store.showMarks = false; store.showToast("Saved Times Cleared") }
+                    else {
+                        armed = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { armed = false }
+                    }
+                } label: {
+                    Text(armed ? "Tap Again to Clear All" : "Clear Saved Times")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(armed ? .white : red)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(armed ? red : .clear)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .top) { rule.frame(height: 1) }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 6)
+        .padding(.bottom, store.savedTimes.isEmpty ? 6 : 0)
+        .frame(width: 340)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .liquidGlass(22)
+    }
+}
+
+// MARK: - Map controls, copied from the prototype (Liquid Glass look, 24-unit SVG icons)
+
+struct LivePill: View {
+    @Environment(AppStore.self) private var store
+    @State private var pulse = false
+
+    var body: some View {
+        Button { store.screen = .ships } label: {
+            HStack(spacing: 7) {
+                ZStack {
+                    // prototype fpulse: a green ring grows to 8 pt and fades, every 1.6 s
+                    Circle().fill(SH.green.opacity(pulse ? 0 : 0.6))
+                        .frame(width: pulse ? 25 : 9, height: pulse ? 25 : 9)
+                    Circle().fill(SH.green).frame(width: 9, height: 9)
+                }
+                .frame(width: 9, height: 9)
+                Text("Live · \(store.liveCount) Ships").font(.system(size: 16, weight: .bold))
+            }
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            .liquidGlass(30)
+        }
+        .buttonStyle(.plain)
+        .onAppear { withAnimation(.easeOut(duration: 1.12).delay(0.48).repeatForever(autoreverses: false)) { pulse = true } }
+    }
+}
+
+/// Prototype #orfab: 60 pt round glass button. Track up = red/grey needle pointing north;
+/// North up = red triangle over "N".
+struct OrientationButton: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        Button { store.toggleOrientation() } label: {
+            ZStack {
+                if store.trackUp {
+                    Canvas { ctx, size in
+                        let k = size.width / 22, c = CGPoint(x: size.width / 2, y: size.height / 2)
+                        func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: c.x + x * k, y: c.y + y * k) }
+                        var tip = Path(); tip.move(to: pt(0, -10)); tip.addLine(to: pt(4, 0)); tip.addLine(to: pt(-4, 0)); tip.closeSubpath()
+                        var tail = Path(); tail.move(to: pt(0, 10)); tail.addLine(to: pt(4, 0)); tail.addLine(to: pt(-4, 0)); tail.closeSubpath()
+                        ctx.fill(tip, with: .color(Color(hex: "#FF3B30"))); ctx.fill(tail, with: .color(Color(hex: "#C9CED6")))
+                    }
+                    .frame(width: 40, height: 40)
+                    .rotationEffect(.degrees(-store.mapBearing))
+                    .animation(.linear(duration: 0.8), value: store.mapBearing)
+                } else {
+                    Canvas { ctx, size in
+                        let k = size.width / 24, c = CGPoint(x: size.width / 2, y: size.height / 2)
+                        func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: c.x + x * k, y: c.y + y * k) }
+                        var tri = Path(); tri.move(to: pt(0, -11)); tri.addLine(to: pt(4.5, -3)); tri.addLine(to: pt(-4.5, -3)); tri.closeSubpath()
+                        ctx.fill(tri, with: .color(Color(hex: "#FF3B30")))
+                        let n = ctx.resolve(Text("N").font(.system(size: 11 * k, weight: .heavy)).foregroundStyle(.foreground))
+                        ctx.draw(n, at: pt(0, 9), anchor: UnitPoint(x: 0.5, y: 0.78))
+                    }
+                    .frame(width: 30, height: 30)
+                }
+            }
+            .foregroundStyle(scheme == .dark ? Color(hex: "#E9ECEF") : Color(hex: "#1B2230"))
+            .frame(width: 60, height: 60)
+            .liquidGlass(30)
+            .contentShape(Rectangle().inset(by: -14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(store.trackUp ? "Track Up. Tap for North Up" : "North Up. Tap for Track Up")
+    }
+}
+
+/// Prototype .zoombtns: two Liquid Glass groups (radius 18) of 56×54 buttons with hairline separators:
+/// [Settings gear, map style, course line] and [+, −].
+struct LeftButtons: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    @State private var showStyle = false
+
+    private var ink: Color { scheme == .dark ? .white : Color(hex: "#1C1C1E") }
+    private var sep: Color { scheme == .dark ? Color(red: 235/255, green: 235/255, blue: 245/255).opacity(0.14) : Color(red: 60/255, green: 60/255, blue: 67/255).opacity(0.22) }
+
+    var body: some View {
+        @Bindable var s = settings
+        VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                cell { store.screen = .settings } label: { Icon24(.gear) }
+                line
+                cell { withAnimation(.snappy(duration: 0.2)) { showStyle.toggle() } } label: { Icon24(.map) }
+                if s.courseLineFeature {
+                    line
+                    cell(color: s.courseLineOn ? Color(hex: "#FF00FF") : ink) {
+                        s.courseLineOn.toggle()
+                        store.map.refreshOverlays()
+                    } label: { Icon24(.courseLine) }
+                }
+            }
+            .liquidGlass(18)
+            .overlay(alignment: .bottomLeading) {
+                if showStyle {
+                    // prototype #stylemenu: opens to the right of the column (12 pt gap), bottom level with the map button
+                    StyleMenu { showStyle = false }
+                        .fixedSize()
+                        .offset(x: 56 + 12, y: s.courseLineFeature ? -54.5 : 0)
+                        .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomLeading)))
+                }
+            }
+
+            VStack(spacing: 0) {
+                cell { store.map.zoom(by: 1) } label: { Icon24(.plus) }
+                line
+                cell { store.map.zoom(by: -1) } label: { Icon24(.minus) }
+            }
+            .liquidGlass(18)
+        }
+    }
+
+    private var line: some View { Rectangle().fill(sep).frame(width: 56, height: 0.5) }
+
+    private func cell<L: View>(color: Color? = nil, _ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        Button(action: action) {
+            label().foregroundStyle(color ?? ink).frame(width: 56, height: 54).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Prototype #stylemenu: glass card (radius 24, padding 14) with Day and Night chart thumbnails (76 pt, radius 16);
+/// the chosen one has a 3 pt orange (#FF6B1A) ring and a heavier label.
+struct StyleMenu: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    let done: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            item(.day, "Day", "ThumbDay")
+            item(.night, "Night", "ThumbNight")
+        }
+        .padding(14)
+        .liquidGlass(24)
+    }
+
+    private func item(_ a: Appearance, _ title: String, _ img: String) -> some View {
+        let on = settings.appearance == a
+        return Button {
+            settings.appearance = a
+            done()
+        } label: {
+            VStack(spacing: 7) {
+                Image(img).resizable().scaledToFill()
+                    .frame(width: 76, height: 76)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color(hex: "#FF6B1A"), lineWidth: on ? 3 : 0).padding(-1.5))
+                Text(title).font(.system(size: 14, weight: on ? .heavy : .semibold))
+                    .foregroundStyle(scheme == .dark ? Color(hex: "#F2F3F5") : Color(hex: "#0B2545"))
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The prototype's 24×24 SVG icons, drawn at 26 pt.
+struct Icon24: View {
+    enum Kind { case gear, map, courseLine, plus, minus }
+    let kind: Kind
+    init(_ k: Kind) { kind = k }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 24
+            func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * k, y: y * k) }
+            func stroke(_ p: Path, _ w: Double) {
+                ctx.stroke(p, with: .foreground, style: StrokeStyle(lineWidth: w * k, lineCap: .round, lineJoin: .round))
+            }
+            switch kind {
+            case .gear:
+                // 8 teeth: 32 points alternating R 10.2 / r 7.6, hole r 3.4 (even-odd)
+                var p = Path()
+                for i in 0..<32 {
+                    let a = Double(i) / 32 * 2 * .pi - .pi / 2, rr = (i % 4 < 2) ? 10.2 : 7.6
+                    let q = pt(12 + rr * cos(a), 12 + rr * sin(a))
+                    if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+                }
+                p.closeSubpath()
+                p.addEllipse(in: CGRect(x: (12 - 3.4) * k, y: (12 - 3.4) * k, width: 6.8 * k, height: 6.8 * k))
+                ctx.fill(p, with: .foreground, style: FillStyle(eoFill: true))
+            case .map:
+                var p = Path()
+                p.move(to: pt(9, 3.8)); p.addLine(to: pt(3.2, 6.2)); p.addLine(to: pt(3.2, 20.2)); p.addLine(to: pt(9, 17.8))
+                p.addLine(to: pt(15, 20.2)); p.addLine(to: pt(20.8, 17.8)); p.addLine(to: pt(20.8, 3.8)); p.addLine(to: pt(15, 6.2)); p.closeSubpath()
+                var fillCtx = ctx; fillCtx.opacity = 0.14; fillCtx.fill(p, with: .foreground)
+                stroke(p, 1.9)
+                var f = Path(); f.move(to: pt(9, 3.8)); f.addLine(to: pt(9, 17.8)); f.move(to: pt(15, 6.2)); f.addLine(to: pt(15, 20.2))
+                stroke(f, 1.9)
+            case .courseLine:
+                var p = Path(); p.move(to: pt(7.6, 16.4)); p.addLine(to: pt(16.4, 7.6))
+                p.addEllipse(in: CGRect(x: (5.5 - 2.6) * k, y: (18.5 - 2.6) * k, width: 5.2 * k, height: 5.2 * k))
+                p.addEllipse(in: CGRect(x: (18.5 - 2.6) * k, y: (5.5 - 2.6) * k, width: 5.2 * k, height: 5.2 * k))
+                stroke(p, 2.2)
+            case .plus:
+                var p = Path(); p.move(to: pt(12, 5)); p.addLine(to: pt(12, 19)); p.move(to: pt(5, 12)); p.addLine(to: pt(19, 12))
+                stroke(p, 2)
+            case .minus:
+                var p = Path(); p.move(to: pt(5, 12)); p.addLine(to: pt(19, 12))
+                stroke(p, 2)
+            }
+        }
+        .frame(width: 26, height: 26)
+    }
+}
+
+/// The prototype's locate icon: a circle with four ticks (crosshair), stroke 2.2 in a 24 grid.
+struct CrosshairGlyph: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 24
+            var p = Path(ellipseIn: CGRect(x: (12 - 6.5) * k, y: (12 - 6.5) * k, width: 13 * k, height: 13 * k))
+            for (a, b) in [((12.0, 2.5), (12.0, 6.5)), ((12.0, 17.5), (12.0, 21.5)), ((2.5, 12.0), (6.5, 12.0)), ((17.5, 12.0), (21.5, 12.0))] {
+                p.move(to: CGPoint(x: a.0 * k, y: a.1 * k)); p.addLine(to: CGPoint(x: b.0 * k, y: b.1 * k))
+            }
+            ctx.stroke(p, with: .foreground, style: StrokeStyle(lineWidth: 2.2 * k, lineCap: .round))
+        }
+    }
+}

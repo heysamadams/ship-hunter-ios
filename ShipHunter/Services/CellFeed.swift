@@ -1,0 +1,97 @@
+import Foundation
+import CoreLocation
+
+/// "Cellular AIS": vessels from an internet AIS service.
+/// Open Waters (free, personal use): https://ais.openwaters.io/v1/vessels?bbox=minLat,minLon,maxLat,maxLon
+/// Paid providers are listed in Settings but not wired up yet.
+struct CellVessel {
+    var mmsi: Int
+    var name: String?
+    var typeCode: Int?
+    var destination: String?
+    var navStatus: Int?
+    var length: Double?
+    var report: Report
+}
+
+enum CellFeedError: LocalizedError {
+    case notSupported(String)
+    case http(Int)
+    var errorDescription: String? {
+        switch self {
+        case .notSupported(let p): "\(p) isn't connected yet"
+        case .http(let c): "Server error \(c)"
+        }
+    }
+}
+
+struct CellFeed {
+    var session: URLSession = .shared
+
+    /// box = (south, west, north, east)
+    func fetch(provider: CellProvider, box: (Double, Double, Double, Double), maxAgeMin: Int) async throws -> [CellVessel] {
+        guard provider == .openWaters else { throw CellFeedError.notSupported(provider.title) }
+        let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
+        var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)")!)
+        req.timeoutInterval = 15
+        let (data, resp) = try await session.data(for: req)
+        if let h = resp as? HTTPURLResponse, h.statusCode != 200 { throw CellFeedError.http(h.statusCode) }
+
+        let fc = try JSONDecoder().decode(FeatureCollection.self, from: data)
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let isoPlain = ISO8601DateFormatter()
+        let now = Date()
+        return fc.features.compactMap { f in
+            let q = f.properties
+            guard q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
+                  let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr),
+                  now.timeIntervalSince(seen) < Double(maxAgeMin) * 60 else { return nil }
+            let cog = (q.cog ?? 360) >= 360 ? nil : q.cog
+            let sog = (q.sog ?? 102.3) >= 102 ? 0 : (q.sog ?? 0)
+            let hdg = (q.heading ?? 511) < 360 ? q.heading : cog
+            return CellVessel(mmsi: mmsi, name: q.name, typeCode: q.type, destination: q.destination?.trimmingCharacters(in: .whitespaces),
+                              navStatus: q.nav_status, length: q.length,
+                              report: Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: seen))
+        }
+    }
+
+    private struct FeatureCollection: Decodable {
+        var features: [Feature]
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            var arr = try c.nestedUnkeyedContainer(forKey: .features)
+            var out: [Feature] = []
+            while !arr.isAtEnd {
+                if let f = try? arr.decode(Feature.self) { out.append(f) } else { _ = try? arr.decode(Skip.self) }
+            }
+            features = out
+        }
+        enum K: String, CodingKey { case features }
+        struct Skip: Decodable {}
+    }
+    private struct Feature: Decodable { var properties: Props; var geometry: Geometry? }
+    private struct Geometry: Decodable { var coordinates: [Double]? }
+    private struct Props: Decodable {
+        var kind: String?
+        var mmsi: Int?
+        var name: String?
+        var type: Int?
+        var destination: String?
+        var nav_status: Int?
+        var length: Double?
+        var cog: Double?
+        var sog: Double?
+        var heading: Double?
+        var seen: String?
+
+        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen }
+        /// Lenient: a field with an unexpected type is treated as missing instead of failing the whole batch.
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            func v<T: Decodable>(_ k: K) -> T? { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil }
+            kind = v(.kind); mmsi = v(.mmsi); name = v(.name); type = v(.type); destination = v(.destination)
+            nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen)
+        }
+    }
+}

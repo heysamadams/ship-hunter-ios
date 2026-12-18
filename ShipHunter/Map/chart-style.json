@@ -1,0 +1,33 @@
+{
+  "version": 8,
+  "name": "Ship Hunter Chart",
+  "sources": {
+    "ocean": {
+      "type": "raster",
+      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}"],
+      "tileSize": 256,
+      "maxzoom": 15,
+      "attribution": "Esri, GEBCO, NOAA, National Geographic, Garmin, HERE, Geonames.org, and other contributors"
+    },
+    "oceanref": {
+      "type": "raster",
+      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}"],
+      "tileSize": 256,
+      "maxzoom": 15
+    },
+    "seamarks": {
+      "type": "raster",
+      "tiles": ["https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "minzoom": 6,
+      "maxzoom": 15,
+      "attribution": "© OpenSeaMap contributors"
+    }
+  },
+  "layers": [
+    { "id": "bg", "type": "background", "paint": { "background-color": "#B6D3E6" } },
+    { "id": "ocean", "type": "raster", "source": "ocean" },
+    { "id": "oceanref", "type": "raster", "source": "oceanref" },
+    { "id": "seamarks", "type": "raster", "source": "seamarks" }
+  ]
+}

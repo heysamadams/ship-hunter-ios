@@ -1,0 +1,146 @@
+import Foundation
+import CoreLocation
+
+enum Nav {
+    static let earthNM = 3440.065
+
+    static func distanceNM(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+        let r = Double.pi / 180
+        let dLat = (b.latitude - a.latitude) * r, dLon = (b.longitude - a.longitude) * r
+        let x = sin(dLat / 2) * sin(dLat / 2) + cos(a.latitude * r) * cos(b.latitude * r) * sin(dLon / 2) * sin(dLon / 2)
+        return 2 * earthNM * asin(min(1, sqrt(x)))
+    }
+
+    /// Initial true bearing a -> b, 0..<360
+    static func bearing(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+        let r = Double.pi / 180
+        let y = sin((b.longitude - a.longitude) * r) * cos(b.latitude * r)
+        let x = cos(a.latitude * r) * sin(b.latitude * r) - sin(a.latitude * r) * cos(b.latitude * r) * cos((b.longitude - a.longitude) * r)
+        return norm(atan2(y, x) / r)
+    }
+
+    /// Point at a distance (nm) and true bearing from a start point.
+    static func destination(_ a: CLLocationCoordinate2D, nm: Double, bearing brg: Double) -> CLLocationCoordinate2D {
+        let r = Double.pi / 180, d = nm / earthNM, b = brg * r
+        let la1 = a.latitude * r, lo1 = a.longitude * r
+        let la2 = asin(sin(la1) * cos(d) + cos(la1) * sin(d) * cos(b))
+        let lo2 = lo1 + atan2(sin(b) * sin(d) * cos(la1), cos(d) - sin(la1) * sin(la2))
+        return CLLocationCoordinate2D(latitude: la2 / r, longitude: lo2 / r)
+    }
+
+    static func norm(_ d: Double) -> Double { let x = d.truncatingRemainder(dividingBy: 360); return x < 0 ? x + 360 : x }
+
+    /// Magnetic variation (east positive). Same simple BC-coast fit as the prototype.
+    /// TODO: replace with the World Magnetic Model (WMM2025) for anywhere-accurate values.
+    static func magvar(_ p: CLLocationCoordinate2D) -> Double {
+        15.5 + (p.latitude - 49.3) * 0.4 + (-123.1 - p.longitude) * 0.15
+    }
+    static func toMag(_ trueDeg: Double, at p: CLLocationCoordinate2D) -> Double { norm(trueDeg - magvar(p)) }
+
+    /// Intercept course (true) and time (hours) for a helicopter at `me` doing `gs` kn
+    /// to meet a ship moving in a straight line. Flat-earth, no wind (same as prototype).
+    static func intercept(me: CLLocationCoordinate2D, gs: Double, ship: Report) -> (course: Double, hours: Double)? {
+        guard gs > 5 else { return nil }
+        let la = me.latitude * .pi / 180
+        let rx = (ship.coord.longitude - me.longitude) * 60 * cos(la)
+        let ry = (ship.coord.latitude - me.latitude) * 60
+        let sp = (ship.sog >= 0.5 && ship.cog != nil) ? ship.sog : 0
+        let c = (ship.cog ?? 0) * .pi / 180
+        let vx = sp * sin(c), vy = sp * cos(c)
+        let A = vx * vx + vy * vy - gs * gs, B = 2 * (rx * vx + ry * vy), C = rx * rx + ry * ry
+        var t: Double
+        if abs(A) < 1e-9 {
+            t = B < 0 ? -C / B : -1
+        } else {
+            let D = B * B - 4 * A * C
+            guard D >= 0 else { return nil }
+            let q = sqrt(D), t1 = (-B - q) / (2 * A), t2 = (-B + q) / (2 * A)
+            t = min(t1 > 0 ? t1 : 1e9, t2 > 0 ? t2 : 1e9)
+            if t >= 1e9 { t = -1 }
+        }
+        guard t > 0 else { return nil }
+        let px = rx + vx * t, py = ry + vy * t
+        return (norm(atan2(px, py) * 180 / .pi), t)
+    }
+}
+
+/// Text formatting that follows the Units settings.
+struct Fmt {
+    let s: AppSettings
+
+    func deg(_ d: Double?) -> String {
+        guard let d else { return "–" }
+        return String(format: "%03.0f°", Nav.norm(d.rounded()))
+    }
+    func dist(_ nm: Double) -> (String, String) {
+        let v = nm * s.distanceUnit.factor
+        return (String(format: "%.1f", v), s.distanceUnit.rawValue)  // always 0.1 (Sam, 2026-12-18)
+    }
+    func speed(_ kn: Double) -> (String, String) {
+        let v = kn * s.speedUnit.factor
+        return (v < 10 ? String(format: "%.1f", v) : String(format: "%.0f", v), s.speedUnit.label)
+    }
+    /// Time to target, split into number and small unit.
+    func time(hours h: Double?) -> (String, String) {
+        guard let h, h.isFinite else { return ("–", "") }
+        switch s.timeFormat {
+        case .hms:
+            let t = Int((h * 3600).rounded())
+            return (String(format: "%d:%02d:%02d", t / 3600, (t / 60) % 60, t % 60), "")
+        case .hm:
+            let m = Int((h * 60).rounded())
+            return (String(format: "%d:%02d", m / 60, m % 60), "")
+        case .minutes:
+            let m = Int((h * 60).rounded())
+            return m < 60 ? ("\(m)", "min") : ("\(m / 60) h \(m % 60)", "min")
+        }
+    }
+    func ago(_ a: TimeInterval) -> String {
+        guard a.isFinite else { return "–" }
+        return a < 60 ? "\(Int(a)) s Ago" : "\(Int(a / 60)) min Ago"
+    }
+    func clock(_ date: Date, seconds: Bool = false) -> String {
+        let f = DateFormatter()
+        if s.clockZulu {
+            f.timeZone = TimeZone(identifier: "UTC")
+            f.dateFormat = seconds ? "HHmm:ss'Z'" : "HHmm'Z'"
+        } else {
+            f.dateFormat = s.clock12h ? (seconds ? "h:mm:ss a" : "h:mm a") : (seconds ? "HH:mm:ss" : "HH:mm")
+        }
+        return f.string(from: date)
+    }
+    func coord(_ c: CLLocationCoordinate2D) -> String {
+        func part(_ v: Double, _ pos: String, _ neg: String) -> String {
+            let h = v >= 0 ? pos : neg, a = abs(v)
+            let d = Int(a), m = (a - Double(d)) * 60
+            switch s.coordFormat {
+            case .dm: return String(format: "%d°%06.3f′%@", d, m, h)
+            case .dms: return String(format: "%d°%02d′%02d″%@", d, Int(m), Int(((m - Double(Int(m))) * 60).rounded()) % 60, h)
+            default: return String(format: "%.4f°", v)
+            }
+        }
+        if s.coordFormat == .utm { return UTM.string(c) }
+        return part(c.latitude, "N", "S") + " " + part(c.longitude, "E", "W")
+    }
+}
+
+enum UTM {
+    static func string(_ c: CLLocationCoordinate2D) -> String {
+        let a = 6378137.0, f = 1 / 298.257223563, k0 = 0.9996
+        let e2 = f * (2 - f), ep2 = e2 / (1 - e2)
+        let zone = Int((c.longitude + 180) / 6) + 1
+        let lon0 = Double((zone - 1) * 6 - 180 + 3) * .pi / 180
+        let lat = c.latitude * .pi / 180, lon = c.longitude * .pi / 180
+        let N = a / sqrt(1 - e2 * sin(lat) * sin(lat)), T = tan(lat) * tan(lat), C = ep2 * cos(lat) * cos(lat)
+        let A = cos(lat) * (lon - lon0)
+        let M = a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * pow(e2, 3) / 256) * lat
+            - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * pow(e2, 3) / 1024) * sin(2 * lat)
+            + (15 * e2 * e2 / 256 + 45 * pow(e2, 3) / 1024) * sin(4 * lat) - (35 * pow(e2, 3) / 3072) * sin(6 * lat))
+        let east = k0 * N * (A + (1 - T + C) * pow(A, 3) / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * pow(A, 5) / 120) + 500000
+        var north = k0 * (M + N * tan(lat) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * pow(A, 4) / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * pow(A, 6) / 720))
+        if c.latitude < 0 { north += 10000000 }
+        let bands = Array("CDEFGHJKLMNPQRSTUVWXX")
+        let band = bands[max(0, min(bands.count - 1, Int((c.latitude + 80) / 8)))]
+        return String(format: "%d%@ %.0fE %.0fN", zone, String(band), east, north)
+    }
+}

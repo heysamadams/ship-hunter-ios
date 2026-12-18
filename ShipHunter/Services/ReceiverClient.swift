@@ -1,0 +1,138 @@
+import Foundation
+import Network
+
+/// Connects to the Ship Hunter receiver (Pico + dAISy) and hands each NMEA line to `onLine`.
+/// TCP (default): client to host:port, reconnects every 3 s while on.
+/// UDP: listens on the port for the Pico's broadcast. Receiving broadcast on iOS needs
+/// Apple's com.apple.developer.networking.multicast entitlement, so TCP is the default.
+final class ReceiverClient {
+    enum State: Equatable { case off, connecting, connected, failed(String) }
+
+    var onLine: ((String) -> Void)?
+    var onState: ((State) -> Void)?
+
+    private let queue = DispatchQueue(label: "receiver")
+    private var connection: NWConnection?
+    private var listener: NWListener?
+    private var buffer = Data()
+    private var wanted: (proto: RxProtocol, host: String, port: Int)?
+    private var retry: DispatchWorkItem?
+
+    func start(proto: RxProtocol, host: String, port: Int) {
+        queue.async {
+            self.stopLocked()
+            self.wanted = (proto, host, port)
+            self.connectLocked()
+        }
+    }
+
+    func stop() {
+        queue.async {
+            self.wanted = nil
+            self.stopLocked()
+            self.report(.off)
+        }
+    }
+
+    private func stopLocked() {
+        retry?.cancel(); retry = nil
+        connection?.cancel(); connection = nil
+        listener?.cancel(); listener = nil
+        buffer.removeAll()
+    }
+
+    private func report(_ s: State) {
+        DispatchQueue.main.async { self.onState?(s) }
+    }
+
+    private func scheduleRetry() {
+        guard wanted != nil else { return }
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.wanted != nil else { return }
+            self.stopLocked()
+            self.connectLocked()
+        }
+        retry = w
+        queue.asyncAfter(deadline: .now() + 3, execute: w)
+    }
+
+    private func connectLocked() {
+        guard let w = wanted, let port = NWEndpoint.Port(rawValue: UInt16(clamping: w.port)) else { return }
+        report(.connecting)
+        switch w.proto {
+        case .tcp:
+            let tcp = NWProtocolTCP.Options()
+            tcp.connectionTimeout = 5
+            tcp.enableKeepalive = true
+            tcp.keepaliveIdle = 10
+            let params = NWParameters(tls: nil, tcp: tcp)
+            params.requiredInterfaceType = .wifi   // the receiver is on its own Wi-Fi network
+            let c = NWConnection(host: NWEndpoint.Host(w.host), port: port, using: params)
+            connection = c
+            c.stateUpdateHandler = { [weak self] st in
+                guard let self else { return }
+                switch st {
+                case .ready: self.report(.connected); self.receiveTCP(c)
+                case .failed(let e): self.report(.failed(e.localizedDescription)); self.scheduleRetry()
+                case .waiting(let e): self.report(.failed(e.localizedDescription)); self.scheduleRetry()
+                default: break
+                }
+            }
+            c.start(queue: queue)
+        case .udp:
+            do {
+                let params = NWParameters.udp
+                params.allowLocalEndpointReuse = true
+                let l = try NWListener(using: params, on: port)
+                listener = l
+                l.newConnectionHandler = { [weak self] c in
+                    c.start(queue: self?.queue ?? .main)
+                    self?.receiveUDP(c)
+                }
+                l.stateUpdateHandler = { [weak self] st in
+                    switch st {
+                    case .ready: self?.report(.connected)
+                    case .failed(let e): self?.report(.failed(e.localizedDescription)); self?.scheduleRetry()
+                    default: break
+                    }
+                }
+                l.start(queue: queue)
+            } catch {
+                report(.failed(error.localizedDescription))
+                scheduleRetry()
+            }
+        }
+    }
+
+    private func receiveTCP(_ c: NWConnection) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, done, err in
+            guard let self else { return }
+            if let data, !data.isEmpty { self.consume(data) }
+            if done || err != nil {
+                self.report(.failed(err?.localizedDescription ?? "Receiver closed the connection"))
+                self.scheduleRetry()
+                return
+            }
+            self.receiveTCP(c)
+        }
+    }
+
+    private func receiveUDP(_ c: NWConnection) {
+        c.receiveMessage { [weak self] data, _, _, err in
+            if let data { self?.consume(data + Data([10])) }
+            if err == nil { self?.receiveUDP(c) }
+        }
+    }
+
+    private func consume(_ data: Data) {
+        buffer.append(data)
+        while let nl = buffer.firstIndex(where: { $0 == 10 || $0 == 13 }) {
+            let lineData = buffer[buffer.startIndex..<nl]
+            buffer.removeSubrange(buffer.startIndex...nl)
+            if let s = String(data: lineData, encoding: .ascii), !s.isEmpty {
+                DispatchQueue.main.async { self.onLine?(s) }
+            }
+        }
+        if buffer.count > 65536 { buffer.removeAll() }
+    }
+}

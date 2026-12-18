@@ -1,0 +1,19 @@
+import SwiftUI
+
+@main
+struct ShipHunterApp: App {
+    @State private var store = AppStore()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(store)
+                .environment(store.settings)
+                .onAppear { store.start() }
+                .onChange(of: scenePhase) { _, phase in
+                    store.scenePhaseChanged(phase)
+                }
+        }
+    }
+}
