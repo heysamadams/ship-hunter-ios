@@ -92,7 +92,11 @@ final class ReceiverClient {
                 switch st {
                 case .ready: self.report(.connected); self.receiveTCP(c)
                 case .failed(let e): self.report(.failed(e.localizedDescription)); self.scheduleRetry()
-                case .waiting(let e): self.report(.failed(e.localizedDescription)); self.scheduleRetry()
+                case .waiting(let e):
+                    // iOS reports a blocked Local Network permission as "Network is down" (error 50).
+                    let denied = c.currentPath?.unsatisfiedReason == .localNetworkDenied
+                    self.report(.failed(denied ? "Allow Local Network in iPad Settings" : e.localizedDescription))
+                    self.scheduleRetry()
                 default: break
                 }
             }
