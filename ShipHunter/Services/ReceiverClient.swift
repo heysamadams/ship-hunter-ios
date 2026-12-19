@@ -17,11 +17,29 @@ final class ReceiverClient {
     private var buffer = Data()
     private var wanted: (proto: RxProtocol, host: String, port: Int)?
     private var retry: DispatchWorkItem?
+    private var browser: NWBrowser?
+
+    /// iOS only lists an app under Settings > Privacy > Local Network (and only asks the
+    /// person) after the app really touches the local network. A TCP attempt to 192.168.4.1
+    /// while on another Wi-Fi, or with no Wi-Fi, doesn't count, so the app never showed up.
+    /// A short Bonjour browse always counts, so iOS asks on first launch.
+    private func askForLocalNetworkLocked() {
+        guard browser == nil else { return }
+        let b = NWBrowser(for: .bonjour(type: "_nmea-0183._tcp", domain: nil), using: .tcp)
+        browser = b
+        b.stateUpdateHandler = { _ in }
+        b.browseResultsChangedHandler = { _, _ in }
+        b.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 10) { [weak self] in
+            self?.browser?.cancel()
+        }
+    }
 
     func start(proto: RxProtocol, host: String, port: Int) {
         queue.async {
             self.stopLocked()
             self.wanted = (proto, host, port)
+            self.askForLocalNetworkLocked()
             self.connectLocked()
         }
     }
