@@ -159,7 +159,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.heysamadams.shiphunter;
+				PRODUCT_BUNDLE_IDENTIFIER = com.heysamadams.shiphunter.ios;
 				PRODUCT_NAME = "Ship Hunter";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -193,7 +193,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.heysamadams.shiphunter;
+				PRODUCT_BUNDLE_IDENTIFIER = com.heysamadams.shiphunter.ios;
 				PRODUCT_NAME = "Ship Hunter";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
