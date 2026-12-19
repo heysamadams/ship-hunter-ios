@@ -248,7 +248,7 @@ struct SettingsView: View {
         case .off: return "Off"
         case .connecting: return "Connecting…"
         case .connected: return "Connected"
-        case .failed: return "Not Connected · Retrying"
+        case .failed(let why): return "Not Connected · \(why)"
         }
     }
 }
