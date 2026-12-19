@@ -13,7 +13,8 @@ final class ReceiverClient {
 
     private let queue = DispatchQueue(label: "receiver")
     private var connection: NWConnection?
-    private var listener: NWListener?
+    private var udpSource: DispatchSourceRead?
+    private var udpHeard = false
     private var buffer = Data()
     private var wanted: (proto: RxProtocol, host: String, port: Int)?
     private var retry: DispatchWorkItem?
@@ -55,7 +56,7 @@ final class ReceiverClient {
     private func stopLocked() {
         retry?.cancel(); retry = nil
         connection?.cancel(); connection = nil
-        listener?.cancel(); listener = nil
+        udpSource?.cancel(); udpSource = nil
         buffer.removeAll()
     }
 
@@ -102,27 +103,43 @@ final class ReceiverClient {
             }
             c.start(queue: queue)
         case .udp:
-            do {
-                let params = NWParameters.udp
-                params.allowLocalEndpointReuse = true
-                let l = try NWListener(using: params, on: port)
-                listener = l
-                l.newConnectionHandler = { [weak self] c in
-                    c.start(queue: self?.queue ?? .main)
-                    self?.receiveUDP(c)
+            // The Pico broadcasts each sentence to 192.168.4.255:10110. iOS only delivers
+            // broadcast packets to apps with Apple's multicast entitlement, and Network.framework
+            // listeners don't receive broadcasts, so this uses a plain BSD socket.
+            let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+            guard fd >= 0 else { report(.failed("Can't open UDP socket")); scheduleRetry(); return }
+            var on: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
+            setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &on, socklen_t(MemoryLayout<Int32>.size))
+            setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = in_port_t(UInt16(w.port).bigEndian)
+            addr.sin_addr = in_addr(s_addr: INADDR_ANY)
+            let ok = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
                 }
-                l.stateUpdateHandler = { [weak self] st in
-                    switch st {
-                    case .ready: self?.report(.connected)
-                    case .failed(let e): self?.report(.failed(e.localizedDescription)); self?.scheduleRetry()
-                    default: break
-                    }
-                }
-                l.start(queue: queue)
-            } catch {
-                report(.failed(error.localizedDescription))
-                scheduleRetry()
             }
+            guard ok else {
+                close(fd)
+                report(.failed("Port \(w.port) is busy (\(String(cString: strerror(errno))))"))
+                scheduleRetry(); return
+            }
+            let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            src.setEventHandler { [weak self] in
+                var buf = [UInt8](repeating: 0, count: 2048)
+                let n = recv(fd, &buf, buf.count, 0)
+                guard let self, n > 0 else { return }
+                if !self.udpHeard { self.udpHeard = true; self.report(.connected) }
+                self.consume(Data(buf[0..<n]) + Data([10]))
+            }
+            src.setCancelHandler { close(fd) }
+            udpSource = src
+            udpHeard = false
+            src.resume()
+            report(.connecting)   // shows Connected once the first packet arrives
         }
     }
 
@@ -136,13 +153,6 @@ final class ReceiverClient {
                 return
             }
             self.receiveTCP(c)
-        }
-    }
-
-    private func receiveUDP(_ c: NWConnection) {
-        c.receiveMessage { [weak self] data, _, _, err in
-            if let data { self?.consume(data + Data([10])) }
-            if err == nil { self?.receiveUDP(c) }
         }
     }
 

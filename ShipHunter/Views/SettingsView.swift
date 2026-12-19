@@ -276,7 +276,7 @@ struct ConnectionView: View {
             } footer: {
                 Text(s.rxProtocol == .tcp
                      ? "Join the receiver's Wi‑Fi (AIS-Mini). The receiver accepts up to 4 iPads at once."
-                     : "UDP broadcast needs Apple's multicast permission for this app. Use TCP until it's granted.")
+                     : "Listens for the receiver's broadcast on this port. Any number of iPads can listen at once.")
             }
         }
         .navigationTitle("Ship Hunter Connection")
