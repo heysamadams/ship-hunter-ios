@@ -36,7 +36,8 @@ struct CellFeed {
         return "ShipHunter-iPad/\(v) (https://heysamadams.github.io/ship-hunter/)"
     }()
 
-    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> [CellVessel] {
+    /// Returns the vessels and Open Waters' credit line(s), which must be shown wherever the data appears.
+    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credit: String) {
         let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
         var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m")!)
         req.timeoutInterval = 15
@@ -53,7 +54,8 @@ struct CellFeed {
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let isoPlain = ISO8601DateFormatter()
         let now = Date()
-        return fc.features.compactMap { f in
+        let credit = Array(Set(fc.attribution.values)).sorted().joined(separator: " · ")
+        let vessels: [CellVessel] = fc.features.compactMap { f in
             let q = f.properties
             guard q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
                   let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr),
@@ -65,12 +67,15 @@ struct CellFeed {
                               navStatus: q.nav_status, length: q.length,
                               report: Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: seen))
         }
+        return (vessels, credit.isEmpty ? "Open Waters AIS (openwaters.io/ais)" : credit)
     }
 
     private struct FeatureCollection: Decodable {
         var features: [Feature]
+        var attribution: [String: String] = [:]
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
+            attribution = (try? c.decodeIfPresent([String: String].self, forKey: .attribution)) ?? [:]
             var arr = try c.nestedUnkeyedContainer(forKey: .features)
             var out: [Feature] = []
             while !arr.isAtEnd {
@@ -78,7 +83,7 @@ struct CellFeed {
             }
             features = out
         }
-        enum K: String, CodingKey { case features }
+        enum K: String, CodingKey { case features, attribution }
         struct Skip: Decodable {}
     }
     private struct Feature: Decodable { var properties: Props; var geometry: Geometry? }

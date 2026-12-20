@@ -67,6 +67,24 @@ struct MapScreen: View {
                     Spacer()
                 }
 
+                // Open Waters requires its credit wherever its ship data is shown.
+                if settings.cellOn && !store.cellCredit.isEmpty {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Text("Ships: \(store.cellCredit)")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                        .padding(.trailing, 48)   // clear of MapLibre's (i) attribution button
+                        .padding(.bottom, (store.selected != nil && panelOpen ? sheetHeight : 0) + 6)
+                    }
+                    .allowsHitTesting(false)
+                }
+
                 // Left button stack rides just above the ship panel
                 VStack {
                     Spacer()

@@ -41,6 +41,12 @@ struct ShipListView: View {
                         .zIndex(2)
                     LazyVStack(spacing: 10) {
                         ForEach(list) { s in card(s, f) }
+                        if settings.cellOn && !store.cellCredit.isEmpty {
+                            // Open Waters' terms: show its credit wherever its data appears.
+                            Text("CELL ships: \(store.cellCredit)")
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
+                                .frame(maxWidth: .infinity).padding(.top, 6)
+                        }
                         if sort == .recent {
                             if list.isEmpty {
                                 Text("None Yet · Ships You Open Show Here")
