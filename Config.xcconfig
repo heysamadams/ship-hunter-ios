@@ -1,0 +1,5 @@
+// Shared build settings. Secrets live in Secrets.xcconfig next to this file:
+// it's in .gitignore, so it stays on the Mac and never goes to GitHub.
+// Secrets.xcconfig holds one line:  OPEN_WATERS_TOKEN = ak1....
+OPEN_WATERS_TOKEN =
+#include? "Secrets.xcconfig"

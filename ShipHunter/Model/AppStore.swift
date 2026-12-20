@@ -156,7 +156,7 @@ final class AppStore {
         guard settings.cellOn else { return }
         let box = map.cellBox(me: me?.coord)
         do {
-            let list = try await cellFeed.fetch(provider: settings.cellProvider, box: box, maxAgeMin: settings.cellMaxAgeMin)
+            let list = try await cellFeed.fetch(provider: settings.cellProvider, box: box, maxAgeMin: settings.cellMaxAgeMin, token: settings.cellToken)
             await MainActor.run { self.merge(cell: list) }
         } catch {
             await MainActor.run { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }

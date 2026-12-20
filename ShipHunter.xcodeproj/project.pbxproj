@@ -13,6 +13,7 @@
 /* Begin PBXFileReference section */
 		5A0000000000000000000001 /* Ship Hunter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Ship Hunter.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A0000000000000000000002 /* ShipHunter-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ShipHunter-Info.plist"; sourceTree = "<group>"; };
+		5A0000000000000000000003 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -40,6 +41,7 @@
 			children = (
 				5A0000000000000000000010 /* ShipHunter */,
 				5A0000000000000000000002 /* ShipHunter-Info.plist */,
+				5A0000000000000000000003 /* Config.xcconfig */,
 				5A0000000000000000000031 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -138,6 +140,7 @@
 /* Begin XCBuildConfiguration section */
 		5A0000000000000000000061 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A0000000000000000000003 /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -172,6 +175,7 @@
 		};
 		5A0000000000000000000062 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A0000000000000000000003 /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

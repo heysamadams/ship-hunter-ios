@@ -2,8 +2,11 @@ import Foundation
 import CoreLocation
 
 /// "Cellular AIS": vessels from an internet AIS service.
-/// Open Waters (free, personal use): https://ais.openwaters.io/v1/vessels?bbox=minLat,minLon,maxLat,maxLon
-/// Paid providers are listed in Settings but not wired up yet.
+/// Open Waters: https://ais.openwaters.io/v1/vessels?bbox=minLat,minLon,maxLat,maxLon
+/// Free without a token (personal use, area <= 100 sq deg); Sam's commercial token goes in
+/// `Authorization: Bearer <token>` (spec: https://ais.openwaters.io/openapi.json).
+/// Every request must send a User-Agent naming the app, version and a URL.
+/// Other paid providers are listed in Settings but not wired up yet.
 struct CellVessel {
     var mmsi: Int
     var name: String?
@@ -17,9 +20,11 @@ struct CellVessel {
 enum CellFeedError: LocalizedError {
     case notSupported(String)
     case http(Int)
+    case tokenRefused
     var errorDescription: String? {
         switch self {
         case .notSupported(let p): "\(p) isn't connected yet"
+        case .tokenRefused: "Open Waters refused the token. Check it in Settings"
         case .http(let c): "Server error \(c)"
         }
     }
@@ -29,13 +34,23 @@ struct CellFeed {
     var session: URLSession = .shared
 
     /// box = (south, west, north, east)
-    func fetch(provider: CellProvider, box: (Double, Double, Double, Double), maxAgeMin: Int) async throws -> [CellVessel] {
+    static let userAgent: String = {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        return "ShipHunter-iPad/\(v) (https://heysamadams.github.io/ship-hunter/)"
+    }()
+
+    func fetch(provider: CellProvider, box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> [CellVessel] {
         guard provider == .openWaters else { throw CellFeedError.notSupported(provider.title) }
         let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
-        var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)")!)
+        var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m")!)
         req.timeoutInterval = 15
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, resp) = try await session.data(for: req)
-        if let h = resp as? HTTPURLResponse, h.statusCode != 200 { throw CellFeedError.http(h.statusCode) }
+        if let h = resp as? HTTPURLResponse, h.statusCode != 200 {
+            if !token.isEmpty && (h.statusCode == 401 || h.statusCode == 403) { throw CellFeedError.tokenRefused }
+            throw CellFeedError.http(h.statusCode)
+        }
 
         let fc = try JSONDecoder().decode(FeatureCollection.self, from: data)
         let iso = ISO8601DateFormatter()

@@ -47,7 +47,14 @@ final class AppSettings {
     // Cellular AIS
     var cellOn: Bool { didSet { d.set(cellOn, forKey: "cell") } }
     var cellProvider: CellProvider { didSet { d.set(cellProvider.rawValue, forKey: "cxp") } }
-    var cellAPIKey: String { didSet { d.set(cellAPIKey, forKey: "cxkey") } }
+    /// Token built into the app from Secrets.xcconfig on Sam's Mac (empty if that file is missing).
+    static let builtInToken: String = {
+        let t = (Bundle.main.object(forInfoDictionaryKey: "OpenWatersToken") as? String ?? "").trimmingCharacters(in: .whitespaces)
+        return t.hasPrefix("$(") ? "" : t
+    }()
+    /// What the feed uses: a token typed in Settings wins, else the built-in one.
+    var cellToken: String { cellAPIKey.isEmpty ? Self.builtInToken : cellAPIKey }
+    var cellAPIKey: String { didSet { Keychain.set(cellAPIKey.trimmingCharacters(in: .whitespacesAndNewlines), for: "cxkey") } }   // Keychain, not UserDefaults
     var cellInterval: Int { didSet { d.set(cellInterval, forKey: "cxint") } }   // seconds
     var cellMaxAgeMin: Int { didSet { d.set(cellMaxAgeMin, forKey: "cxage") } }
     var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax") } }
@@ -122,7 +129,12 @@ final class AppSettings {
         rxPort = i("rxport", 10110)
         cellOn = b("cell", true)
         cellProvider = CellProvider(rawValue: s("cxp", "openwaters")) ?? .openWaters
-        cellAPIKey = s("cxkey", "")
+        // Older builds kept the key in UserDefaults; move it into the Keychain once.
+        if let legacy = d.string(forKey: "cxkey"), !legacy.isEmpty, Keychain.get("cxkey").isEmpty {
+            Keychain.set(legacy, for: "cxkey")
+        }
+        d.removeObject(forKey: "cxkey")
+        cellAPIKey = Keychain.get("cxkey")
         cellInterval = i("cxint", 30)
         cellMaxAgeMin = i("cxage", 15)
         cellMaxShips = i("cxmax", 400)
@@ -208,7 +220,7 @@ enum CellProvider: String, CaseIterable, Identifiable {
     var short: String { switch self { case .openWaters: "Open Waters"; case .myShipTracking: "MyShipTracking"; case .datalastic: "Datalastic" } }
     var title: String {
         switch self {
-        case .openWaters: "Open Waters (Free)"
+        case .openWaters: "Open Waters"
         case .myShipTracking: "MyShipTracking (Paid)"
         case .datalastic: "Datalastic (Paid)"
         }

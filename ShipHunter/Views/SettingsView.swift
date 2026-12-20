@@ -302,9 +302,19 @@ struct CellSourceView: View {
         @Bindable var s = settings
         Form {
             Picker("Data Provider", selection: $s.cellProvider) { ForEach(CellProvider.allCases) { Text($0.title).tag($0) } }
-            if s.cellProvider != .openWaters {
-                LabeledContent("API Key") {
-                    SecureField("Key", text: $s.cellAPIKey).multilineTextAlignment(.trailing).frame(width: 200)
+            Section {
+                LabeledContent(s.cellProvider == .openWaters ? "API Token" : "API Key") {
+                    SecureField(s.cellProvider == .openWaters ? (AppSettings.builtInToken.isEmpty ? "Optional" : "Built In") : "Key", text: $s.cellAPIKey)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .multilineTextAlignment(.trailing).frame(width: 240)
+                }
+            } footer: {
+                if s.cellProvider == .openWaters {
+                    Text(!s.cellAPIKey.isEmpty
+                         ? "Using the token typed here. It's kept in this iPad's Keychain and isn't included in Export Settings."
+                         : AppSettings.builtInToken.isEmpty
+                           ? "No token: Open Waters is free for personal use only. Add your commercial token here, or build it into the app."
+                           : "Using the commercial token built into the app. Leave this empty unless you want to use a different one.")
                 }
             }
             Picker("Update Every", selection: $s.cellInterval) {
