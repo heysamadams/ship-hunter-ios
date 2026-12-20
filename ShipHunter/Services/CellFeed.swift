@@ -53,7 +53,7 @@ struct CellFeed {
     }()
 
     /// Returns the vessels and Open Waters' credit line(s), which must be shown wherever the data appears.
-    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String]) {
+    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
         let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
         var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m")!)
         req.timeoutInterval = 15
@@ -89,7 +89,7 @@ struct CellFeed {
         for k in Set(vessels.map(\.sourceKind)) {
             credits[k] = CellLicence.complete(fc.attribution[k] ?? "Open Waters AIS (https://openwaters.io/ais/)")
         }
-        return (vessels, credits)
+        return (vessels, credits, data.count)
     }
 
     private struct FeatureCollection: Decodable {

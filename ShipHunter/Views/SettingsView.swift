@@ -332,6 +332,9 @@ struct CellSourceView: View {
             } footer: {
                 Text("Each iPad or device running Ship Hunter uses 1 stream. Open Waters doesn't report how many are open elsewhere; if all are in use, Cellular AIS says so and this iPad reconnects when one frees up. The selected ship is followed by its ID wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
             }
+            Section {
+                NavigationLink("Diagnostics") { CellDiagnosticsView() }
+            }
         }
         .navigationTitle("Cellular AIS Source")
         .onAppear { tokenAtOpen = settings.cellToken }
@@ -376,5 +379,75 @@ struct DiagnosticsView: View {
             }
         }
         .navigationTitle("Messages Received")
+    }
+}
+
+/// Cellular AIS diagnostics, laid out like SEAiq's AIS Sharing Diagnostics (Sam, 2026-12-20).
+struct CellDiagnosticsView: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        let d = store.cellDiag, now = store.tick
+        Form {
+            Section("AIS") {
+                row("Targets", "\(store.ships.values.filter { $0.cell != nil }.count.formatted())")
+                row("Idle Time", idle(d.lastReport, now), sub: "Time since last AIS message")
+                row("Packets Total", d.packets.formatted())
+                row("AIS Reports Received", d.reports.formatted())
+                row("Errors", d.errors.formatted())
+                row("Last Error", d.lastError ?? "None")
+            }
+            Section("Network") {
+                row("Connected", d.connected ? "Yes" : "No")
+                row("Status", d.status)
+                row("Feed", d.feed)
+                row("Server", d.host)
+                row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
+                row("Data Received", d.totalBytes.formatted(), sub: "Number of bytes transferred so far")
+                row("Data Use", rate(d, now), sub: "Average since the app opened (stream + snapshots)")
+                row("Connection Time", d.connectedAt.map { dur(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to server")
+                row("Idle Time", idle(d.lastData, now), sub: "Time since last data received")
+            }
+            Section {
+                if d.rawLines.isEmpty {
+                    Text("Nothing received yet").foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(d.rawLines.reversed().enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                }
+            } header: {
+                Text("Received Raw Data")
+            } footer: {
+                Text("Byte counts are what the app receives after decompression, so the real cellular use may be a little lower. Newest line first.")
+            }
+        }
+        .navigationTitle("Diagnostics")
+    }
+
+    private func row(_ title: String, _ value: String, sub: String? = nil) -> some View {
+        LabeledContent {
+            Text(value).monospacedDigit()
+        } label: {
+            Text(title)
+            if let sub { Text(sub) }
+        }
+    }
+
+    private func idle(_ t: Date?, _ now: Date) -> String { t.map { dur(max(0, now.timeIntervalSince($0))) } ?? "NA" }
+
+    private func dur(_ s: TimeInterval) -> String {
+        let n = Int(s)
+        if n < 60 { return "\(n)s" }
+        if n < 3600 { return "\(n / 60)m\(n % 60)s" }
+        return "\(n / 3600)h\((n % 3600) / 60)m"
+    }
+
+    private func rate(_ d: CellDiag, _ now: Date) -> String {
+        guard let start = d.firstConnect else { return "NA" }
+        let hours = now.timeIntervalSince(start) / 3600
+        guard hours > 0.005 else { return "Measuring…" }
+        let mb = Double(d.totalBytes) / 1_000_000
+        return String(format: "%.1f MB/h", mb / hours)
     }
 }

@@ -33,8 +33,36 @@ struct CellEvent {
     var isPosition: Bool { Self.positionTypes.contains(msgType) && !isUTCResponse }
 }
 
+/// Counters for Settings → Cellular AIS Source → Diagnostics (like SEAiq's AIS Sharing Diagnostics).
+struct CellDiag {
+    var connected = false
+    var status = "Off"
+    var feed = "Raw AIS"
+    var host = "ais.openwaters.io"
+    var packets = 0                 // frames from the stream
+    var reports = 0                 // AIS reports decoded from them
+    var errors = 0                  // dropped or refused connections, bad sentences
+    var lastError: String?
+    var streamBytes = 0             // stream payload bytes (all connections this session)
+    var snapshotBytes = 0           // /v1/vessels snapshot bytes (as decoded; the wire may be gzip-smaller)
+    var firstConnect: Date?         // for MB per hour
+    var connectedAt: Date?
+    var lastData: Date?
+    var lastReport: Date?
+    var rawLines: [String] = []     // newest last, at most 40
+    var totalBytes: Int { streamBytes + snapshotBytes }
+}
+
 final class CellStream: NSObject, URLSessionWebSocketDelegate {
     enum State: Equatable { case off, connecting, live, failed(String) }
+
+    private(set) var diag = CellDiag()
+    func addSnapshotBytes(_ n: Int) { diag.snapshotBytes += n }
+    private func note(error e: String) { diag.errors += 1; diag.lastError = e }
+    private func keep(line: String) {
+        diag.rawLines.append(line)
+        if diag.rawLines.count > 40 { diag.rawLines.removeFirst(diag.rawLines.count - 40) }
+    }
 
     var onEvent: ((CellEvent) -> Void)?
     var onState: ((State) -> Void)?
@@ -75,6 +103,7 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         ping?.invalidate(); ping = nil
         task?.cancel(with: .goingAway, reason: nil); task = nil
         welcomed = false; sent = ""
+        diag.connected = false; diag.status = "Off"; diag.connectedAt = nil
         onState?(.off)
     }
 
@@ -111,6 +140,9 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         task = t
         welcomed = false; sent = ""
         onState?(.connecting)
+        diag.feed = raw ? "Raw AIS" : "Standard Stream"
+        diag.status = "Connecting"; diag.connected = false; diag.connectedAt = nil
+        if diag.firstConnect == nil { diag.firstConnect = Date() }
         t.resume()
         receive(on: t)
         ping?.invalidate()
@@ -125,6 +157,13 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
                 guard let self, self.task === t else { return }
                 switch result {
                 case .success(let msg):
+                    self.diag.packets += 1
+                    self.diag.lastData = Date()
+                    switch msg {
+                    case .string(let s): self.diag.streamBytes += s.utf8.count
+                    case .data(let d): self.diag.streamBytes += d.count
+                    @unknown default: break
+                    }
                     if self.raw {
                         switch msg {
                         case .string(let s): self.handleRaw(s)
@@ -151,6 +190,9 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         task = nil
         welcomed = false; sent = ""
         guard running else { return }
+        let code = (t.response as? HTTPURLResponse)?.statusCode
+        note(error: code.map { "Connection refused (HTTP \($0))" } ?? (t.error?.localizedDescription ?? "Connection closed"))
+        diag.connected = false; diag.status = "Reconnecting"; diag.connectedAt = nil
         if raw && !rawHeard {
             // Refused before anything arrived. A 401 means the token has no raw feed: use the JSON stream.
             let status = (t.response as? HTTPURLResponse)?.statusCode
@@ -187,6 +229,7 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         case "welcome":
             welcomed = true
             backoff = 1
+            diag.connected = true; diag.status = "Connected"; diag.connectedAt = Date()
             if let lim = o["limits"] as? [String: Any] {
                 onLimits?((lim["conns"] as? NSNumber)?.intValue ?? 0, (lim["area"] as? NSNumber)?.doubleValue ?? 0)
             }
@@ -194,6 +237,7 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
             sendSubscription()
         case "error":
             let e = (o["error"] as? String) ?? "Stream error"
+            note(error: e)
             if e.range(of: "concurrent", options: .caseInsensitive) != nil {
                 // Over the plan's stream limit: every stream is open on other iPads or devices.
                 onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
@@ -203,14 +247,18 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
                 onState?(.failed(e))
             }
         case "event":
-            if let ev = parse(o) { onEvent?(ev) }
+            keep(line: String(decoding: data.prefix(300), as: UTF8.self))
+            if let ev = parse(o) { diag.reports += 1; diag.lastReport = Date(); onEvent?(ev) }
         default: break
         }
     }
 
     /// One raw frame: one AIS message, as one or more TAG-blocked sentences joined by CRLF.
     private func handleRaw(_ text: String) {
-        if !rawHeard { rawHeard = true; rawFailures = 0; backoff = 1; onState?(.live) }
+        if !rawHeard {
+            rawHeard = true; rawFailures = 0; backoff = 1; onState?(.live)
+            diag.connected = true; diag.status = "Connected"; diag.connectedAt = Date()
+        }
         var station = "", time = Date()
         for line in text.split(whereSeparator: { $0 == "\r" || $0 == "\n" }) {
             var sentence = Substring(line)
@@ -222,7 +270,13 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
                 }
                 sentence = line[line.index(after: end)...]
             }
-            guard let m = decoder.decode(line: String(sentence)) else { continue }
+            keep(line: String(line))
+            let text = String(sentence)
+            guard let m = decoder.decode(line: text) else {
+                if !AISDecoder.checksumOK(text) { note(error: "Bad checksum") }
+                continue
+            }
+            diag.reports += 1; diag.lastReport = Date()
             let kind = String(station.split(separator: ":").first ?? "")
             switch m {
             case let .position(mmsi, coord, sog, cog, heading, nav):

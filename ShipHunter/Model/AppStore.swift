@@ -46,6 +46,7 @@ final class AppStore {
     var showDataSources = false
     /// Which Open Waters feed is open: "Raw AIS" (small) or "Standard Stream" (the fallback, about 6x the data).
     var cellFeedName: String { cellStream.raw ? "Raw AIS" : "Standard Stream" }
+    var cellDiag = CellDiag()        // copied from the stream once a second for the Diagnostics page
     var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
     var cellAreaLimit = 0.0          // square degrees the token allows
     var measure: Measure?      // two-finger measure, until the next tap
@@ -181,6 +182,7 @@ final class AppStore {
     private func onTick() {
         tick = Date()
         flushCell()
+        cellDiag = cellStream.diag
         // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"
         let cutoff = Date().addingTimeInterval(-1800)
         let cellCutoff = Date().addingTimeInterval(-Double(settings.cellMaxAgeMin) * 60)
@@ -231,6 +233,7 @@ final class AppStore {
         for b in boxes where b.count == 4 {
             do {
                 let res = try await cellFeed.fetch(box: (b[0], b[1], b[2], b[3]), maxAgeMin: settings.cellMaxAgeMin, token: settings.cellToken)
+                self.cellStream.addSnapshotBytes(res.bytes)
                 self.cellCreditByKind.merge(res.credits) { _, new in new }
                 self.merge(cell: res.vessels)
             } catch {
