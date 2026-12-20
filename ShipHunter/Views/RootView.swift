@@ -15,6 +15,7 @@ struct RootView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: store.screen)
+        .sheet(isPresented: Bindable(store).showDataSources) { DataSourcesView() }
         .preferredColorScheme(scheme)
         .onChange(of: scheme) { _, _ in store.map.applyAppearance() }
         .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
@@ -68,21 +69,25 @@ struct MapScreen: View {
                 }
 
                 // Open Waters requires its credit wherever its ship data is shown.
-                if settings.cellOn && !store.cellCredit.isEmpty {
+                // Tap it for each source with its licence link.
+                if settings.cellOn && !store.cellCredits.isEmpty {
                     VStack {
                         Spacer()
                         HStack {
                             Spacer()
-                            Text("Ships: \(store.cellCredit)")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(.ultraThinMaterial, in: Capsule())
+                            Button { store.showDataSources = true } label: {
+                                Text("Ships: " + store.cellCredits.map(DataSourcesView.name).joined(separator: " · ") + " ⓘ")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(.ultraThinMaterial, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
                         .padding(.trailing, 48)   // clear of MapLibre's (i) attribution button
                         .padding(.bottom, (store.selected != nil && panelOpen ? sheetHeight : 0) + 6)
                     }
-                    .allowsHitTesting(false)
                 }
 
                 // Left button stack rides just above the ship panel
@@ -523,5 +528,52 @@ struct CrosshairGlyph: View {
             }
             ctx.stroke(p, with: .foreground, style: StrokeStyle(lineWidth: 2.2 * k, lineCap: .round))
         }
+    }
+}
+
+
+/// "Data sources": every source behind the CELL ships on screen, each with its licence link.
+struct DataSourcesView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    /// The credit line without its URL, e.g. "AISHub (https://...)" -> "AISHub".
+    static func name(_ credit: String) -> String {
+        guard let u = url(credit) else { return credit }
+        return credit.replacingOccurrences(of: u.absoluteString, with: "")
+            .replacingOccurrences(of: "()", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "-–—:")))
+    }
+
+    static func url(_ credit: String) -> URL? {
+        let d = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        return d?.firstMatch(in: credit, range: NSRange(credit.startIndex..., in: credit))?.url
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(store.cellCredits, id: \.self) { c in
+                        if let u = Self.url(c) {
+                            Link(destination: u) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Self.name(c)).font(.body.weight(.semibold))
+                                    Text(u.absoluteString).font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                        } else {
+                            Text(c)
+                        }
+                    }
+                } header: { Text("CELL Ships On Screen") } footer: {
+                    Text("Internet AIS positions come from Open Waters, which gathers them from these sources. Tap a source to see its licence.")
+                }
+            }
+            .navigationTitle("Data Sources")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium])
     }
 }

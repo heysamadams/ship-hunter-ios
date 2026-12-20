@@ -36,7 +36,8 @@ final class AppStore {
     var receiverState: ReceiverClient.State = .off
     var cellStatus = "Off"
     /// Open Waters credit line, shown on the map while cell ships are on it (their terms require it).
-    var cellCredit = ""
+    var cellCredits: [String] = []
+    var showDataSources = false
     var cellUpdated: Date?
     var tick = Date()          // drives once-a-second redraws (ages, clock)
 
@@ -105,7 +106,7 @@ final class AppStore {
 
     func restartCell() {
         cellTask?.cancel()
-        guard settings.cellOn else { cellStatus = "Off"; cellCredit = ""; removeCellOnly(); return }
+        guard settings.cellOn else { cellStatus = "Off"; cellCredits = []; removeCellOnly(); return }
         cellTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.pollCell()
@@ -159,7 +160,7 @@ final class AppStore {
         let box = map.cellBox(me: me?.coord)
         do {
             let res = try await cellFeed.fetch(box: box, maxAgeMin: settings.cellMaxAgeMin, token: settings.cellToken)
-            await MainActor.run { self.cellCredit = res.credit; self.merge(cell: res.vessels) }
+            await MainActor.run { self.cellCredits = res.credits; self.merge(cell: res.vessels) }
         } catch {
             await MainActor.run { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }
         }
