@@ -43,6 +43,14 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             tap.require(toFail: g)
         }
         mv.addGestureRecognizer(tap)
+        // Two-finger measure (prototype, ForeFlight style): hold two fingers still for 0.3 s.
+        // Moving them more than 14 pt first is a normal pinch-zoom instead.
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(measureHold(_:)))
+        hold.numberOfTouchesRequired = 2
+        hold.minimumPressDuration = 0.3
+        hold.allowableMovement = 14
+        hold.delegate = self
+        mv.addGestureRecognizer(hold)
         mapView = mv
         return mv
     }
@@ -438,18 +446,46 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
         if store?.mapBearing != mapView.direction { store?.mapBearing = mapView.direction }
+        if store?.measure != nil { store?.mapTick &+= 1 }
         refreshOverlays()
     }
 
     func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
         store?.mapBearing = mapView.direction
+        if store?.measure != nil { store?.mapTick &+= 1 }
         store?.mapMoved()
         refreshOverlays()
+    }
+
+    @objc private func measureHold(_ g: UILongPressGestureRecognizer) {
+        guard let mv = mapView, let store else { return }
+        func ends() -> Measure? {
+            guard g.numberOfTouches >= 2 else { return nil }
+            return Measure(a: mv.convert(g.location(ofTouch: 0, in: mv), toCoordinateFrom: mv),
+                           b: mv.convert(g.location(ofTouch: 1, in: mv), toCoordinateFrom: mv))
+        }
+        switch g.state {
+        case .began:
+            // While measuring, the fingers move the ends, not the map.
+            mv.isZoomEnabled = false; mv.isScrollEnabled = false; mv.isRotateEnabled = false
+            if let m = ends() { store.measure = m }
+        case .changed:
+            if let m = ends() { store.measure = m }
+        default:
+            mv.isZoomEnabled = true; mv.isScrollEnabled = true; mv.isRotateEnabled = true
+        }
+    }
+
+    /// Screen point of a coordinate, for SwiftUI overlays drawn over the map.
+    func point(_ c: CLLocationCoordinate2D) -> CGPoint? {
+        guard let mv = mapView else { return nil }
+        return mv.convert(c, toPointTo: mv)
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard let mv = mapView, let store else { return }
         if store.showMarks { store.showMarks = false; return }
+        if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
         let feats = mv.visibleFeatures(in: rect, styleLayerIdentifiers: ["shipLayer", "parkedLayer"])

@@ -43,6 +43,8 @@ final class AppStore {
         return Array(Set(kinds.compactMap { cellCreditByKind[$0] })).sorted()
     }
     var showDataSources = false
+    var measure: Measure?      // two-finger measure, until the next tap
+    var mapTick = 0            // bumped while the map moves, so overlays drawn in SwiftUI follow it
     var cellUpdated: Date?
     var tick = Date()          // drives once-a-second redraws (ages, clock)
 
@@ -453,5 +455,14 @@ struct CellArea: Equatable {
     /// True while the new area is still mostly the old one (no new snapshot needed).
     func heliBoxCovers(_ o: CellArea) -> Bool {
         abs(centre[0] - o.centre[0]) < 0.3 && abs(centre[1] - o.centre[1]) < 0.5 && view == o.view
+    }
+}
+
+/// The two ends of the two-finger measure.
+struct Measure: Equatable {
+    var a: CLLocationCoordinate2D
+    var b: CLLocationCoordinate2D
+    static func == (l: Measure, r: Measure) -> Bool {
+        l.a.latitude == r.a.latitude && l.a.longitude == r.a.longitude && l.b.latitude == r.b.latitude && l.b.longitude == r.b.longitude
     }
 }

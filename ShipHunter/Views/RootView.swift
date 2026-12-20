@@ -49,6 +49,9 @@ struct MapScreen: View {
             ZStack(alignment: .top) {
                 MapContainer(controller: store.map)
                     .ignoresSafeArea()
+                if store.measure != nil {
+                    MeasureOverlay().ignoresSafeArea().allowsHitTesting(false)
+                }
 
                 VStack(spacing: 0) {
                     TopStrip()
@@ -574,5 +577,85 @@ struct DataSourcesView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium])
+    }
+}
+
+
+/// Two-finger measure, drawn like the prototype's `.meas`: white-cased navy line with a crosshair
+/// and circle at each end, and one label along the line, never upside down:
+/// "← 321°T 305°M | 5.9 nm | 0:36 @10 kn | 140°T 125°M →". Each arrow points at the end its
+/// bearing goes to. Time uses the selected ship's speed, else a standard 10 kn.
+struct MeasureOverlay: View {
+    struct Layout { var lineAng, ang, v, bl, br, d: Double; var mid: CGPoint; var spText, hm: String }
+
+    static func layout(_ m: Measure, _ A: CGPoint, _ B: CGPoint, sog: Double?, unit: SpeedUnit) -> Layout {
+        let lineAng = atan2(B.y - A.y, B.x - A.x) * 180 / .pi
+        var ang = lineAng
+        var La = m.a, Ra = m.b
+        if ang > 90 || ang < -90 { ang += 180; La = m.b; Ra = m.a }   // never upside down
+        let nr = (ang - 90) * .pi / 180                               // label sits beside the line
+        let mid = CGPoint(x: (A.x + B.x) / 2 + cos(nr) * 20, y: (A.y + B.y) / 2 + sin(nr) * 20)
+        let d = Nav.distanceNM(m.a, m.b)
+        let sp = (sog ?? 0) > 0.5 ? sog! : 10
+        let spv = sp * unit.factor
+        let spText = abs(sp - sp.rounded()) < 0.05 ? String(format: "%.0f", spv) : String(format: "%.1f", spv)
+        let mins = Int((d / sp * 60).rounded())
+        return Layout(lineAng: lineAng, ang: ang, v: Nav.magvar(m.a), bl: Nav.bearing(Ra, La), br: Nav.bearing(La, Ra), d: d,
+                      mid: mid, spText: spText, hm: String(format: "%d:%02d", mins / 60, mins % 60))
+    }
+
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let _ = store.mapTick
+        let dark = scheme == .dark
+        if let m = store.measure, let A = store.map.point(m.a), let B = store.map.point(m.b) {
+            let f = Fmt(s: settings)
+            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, unit: settings.speedUnit)
+            let lineAng = g.lineAng, ang = g.ang, mid = g.mid, v = g.v, bl = g.bl, br = g.br
+            let dist = f.dist(g.d), spText = g.spText, hm = g.hm
+            let ink = dark ? Color(hex: "#E9ECEF") : Color(hex: "#121C28")
+            let mag = dark ? Color(hex: "#FF9A5C") : Color(hex: "#C2410C")
+            let muted = dark ? Color(hex: "#9AA4AF") : Color(hex: "#6E737A")
+            let sep = Rectangle().fill(dark ? Color.white.opacity(0.2) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.18)).frame(width: 1, height: 11)
+
+            ZStack(alignment: .topLeading) {
+                Canvas { ctx, _ in
+                    var p = Path(); p.move(to: A); p.addLine(to: B)
+                    for e in [A, B] {
+                        let r = lineAng * .pi / 180
+                        func rot(_ dx: CGFloat, _ dy: CGFloat) -> CGPoint {
+                            CGPoint(x: e.x + dx * cos(r) - dy * sin(r), y: e.y + dx * sin(r) + dy * cos(r))
+                        }
+                        p.move(to: rot(-14, 0)); p.addLine(to: rot(14, 0))
+                        p.move(to: rot(0, -14)); p.addLine(to: rot(0, 14))
+                        p.addEllipse(in: CGRect(x: e.x - 9, y: e.y - 9, width: 18, height: 18))
+                    }
+                    let style = { (w: CGFloat) in StrokeStyle(lineWidth: w, lineCap: .round) }
+                    ctx.stroke(p, with: .color(dark ? Color(hex: "#0B1015") : .white), style: style(7))
+                    ctx.stroke(p, with: .color(dark ? Color(hex: "#E9ECEF") : Color(hex: "#0B2545")), style: style(3))
+                }
+                HStack(spacing: 4) {
+                    (Text("←\u{200A}" + f.deg(bl) + "T ") + Text(f.deg(bl - v) + "M").foregroundColor(mag))
+                    sep
+                    (Text(dist.0) + Text(dist.1).font(.system(size: 10, weight: .bold)).foregroundColor(muted))
+                    sep
+                    (Text(hm) + Text("@" + spText + settings.speedUnit.label).font(.system(size: 10, weight: .bold)).foregroundColor(muted))
+                    sep
+                    (Text(f.deg(br) + "T ") + Text(f.deg(br - v) + "M").foregroundColor(mag) + Text("\u{200A}→"))
+                }
+                .font(.system(size: 13, weight: .heavy).monospacedDigit())
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .background(dark ? Color(hex: "#1C232C") : .white, in: RoundedRectangle(cornerRadius: 7))
+                .shadow(color: .black.opacity(dark ? 0.6 : 0.25), radius: dark ? 5 : 4, y: 2)
+                .rotationEffect(.degrees(ang))
+                .position(mid)
+            }
+        }
     }
 }
