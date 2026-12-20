@@ -324,7 +324,7 @@ struct CellSourceView: View {
             Picker("Most Ships Shown", selection: $s.cellMaxShips) {
                 ForEach([100, 200, 400], id: \.self) { Text("\($0)").tag($0) }
             }
-            LabeledContent("Area", value: "About 90 × 120 nm Around You + Map on Screen")
+            LabeledContent("Area", value: "100 nm Around You + Map on Screen")
         }
         .navigationTitle("Cellular AIS Source")
         .onAppear { tokenAtOpen = settings.cellToken }

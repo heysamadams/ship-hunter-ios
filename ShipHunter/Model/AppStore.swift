@@ -177,7 +177,10 @@ final class AppStore {
         let cellCutoff = Date().addingTimeInterval(-Double(settings.cellMaxAgeMin) * 60)
         ships = ships.filter { k, s in
             if k == selectedID { return true }
-            if s.direct == nil, let c = s.cell { return c.time > cellCutoff }
+            if s.direct == nil, let c = s.cell {
+                if let a = lastArea, !a.keeps(c.coord) { return false }
+                return c.time > cellCutoff
+            }
             return (s.report?.time ?? .distantPast) > cutoff
         }
         map.refreshShips()
@@ -240,7 +243,8 @@ final class AppStore {
             let known = ships[e.mmsi]
             // A ship not on the map yet needs a position, and room under "Most Ships Shown".
             if known?.cell == nil && known?.direct == nil {
-                guard e.lat != nil, cellCount < settings.cellMaxShips || e.mmsi == selectedID else { continue }
+                guard let lat = e.lat, let lon = e.lon, cellCount < settings.cellMaxShips || e.mmsi == selectedID else { continue }
+                if e.mmsi != selectedID, let a = lastArea, !a.keeps(CLLocationCoordinate2D(latitude: lat, longitude: lon)) { continue }
             }
             var s = known ?? Ship(id: e.mmsi)
             // AISHub lags minutes behind the live feeds, so a late report never drags a ship backwards.
@@ -270,6 +274,7 @@ final class AppStore {
         let nearest = list.sorted { Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord) }
             .prefix(settings.cellMaxShips)
         for v in nearest {
+            if v.mmsi != selectedID, ships[v.mmsi]?.direct == nil, let a = lastArea, !a.keeps(v.report.coord) { continue }
             var s = ships[v.mmsi] ?? Ship(id: v.mmsi)
             let changed = s.cell?.time != v.report.time
             // Never replace a newer streamed position with an older snapshot one.
@@ -409,21 +414,26 @@ final class AppStore {
 }
 
 
-/// What the CELL stream watches: a fixed box around the helicopter (about 90 nm north-south and
-/// 120 nm east-west at 49°N), the map on screen when it reaches further, and the selected ship
-/// anywhere by MMSI. Well inside the plan's 2,500 square degrees.
+/// What the CELL stream watches: everything within 100 nm of the helicopter (Sam, 2026-12-20),
+/// plus the map on screen when it reaches further, plus the selected ship anywhere by MMSI.
+/// The stream only takes boxes, so it subscribes to the box around the 100 nm circle and the app
+/// keeps just the ships inside the circle (or on screen). About 17 square degrees at 49°N.
 struct CellArea: Equatable {
-    var heli: [Double]          // s, w, n, e
+    var centre: [Double]        // lat, lon (snapped)
+    var heli: [Double]          // s, w, n, e: the box around the circle
     var view: [Double]?
     var selected: Int?
 
-    static let halfLat = 0.75, halfLon = 1.4
+    static let radiusNM = 100.0
 
     init(around c: CLLocationCoordinate2D?, view v: (Double, Double, Double, Double), selected: Int?) {
         let c = c ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
-        // Snap the centre to a 0.25° grid so small moves don't re-subscribe.
-        let lat = (c.latitude * 4).rounded() / 4, lon = (c.longitude * 4).rounded() / 4
-        heli = [lat - Self.halfLat, lon - Self.halfLon, lat + Self.halfLat, lon + Self.halfLon]
+        // Snap the centre to a 0.1° grid so small moves don't re-subscribe.
+        let lat = (c.latitude * 10).rounded() / 10, lon = (c.longitude * 10).rounded() / 10
+        centre = [lat, lon]
+        let dLat = Self.radiusNM / 60
+        let dLon = min(Self.radiusNM / (60 * max(cos(lat * .pi / 180), 0.2)), 20)
+        heli = [lat - dLat, lon - dLon, lat + dLat, lon + dLon]
         let vb = [v.0, v.1, v.2, v.3].map { ($0 * 4).rounded() / 4 }
         let inside = vb[0] >= heli[0] && vb[1] >= heli[1] && vb[2] <= heli[2] && vb[3] <= heli[3]
         view = inside ? nil : vb
@@ -433,8 +443,15 @@ struct CellArea: Equatable {
     var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) }
     var mmsi: [Int] { selected.map { [$0] } ?? [] }
 
+    /// Inside the 100 nm circle, or on the map on screen.
+    func keeps(_ p: CLLocationCoordinate2D) -> Bool {
+        if Nav.distanceNM(CLLocationCoordinate2D(latitude: centre[0], longitude: centre[1]), p) <= Self.radiusNM { return true }
+        if let v = view { return p.latitude >= v[0] && p.latitude <= v[2] && p.longitude >= v[1] && p.longitude <= v[3] }
+        return false
+    }
+
     /// True while the new area is still mostly the old one (no new snapshot needed).
     func heliBoxCovers(_ o: CellArea) -> Bool {
-        abs(heli[0] - o.heli[0]) < 0.3 && abs(heli[1] - o.heli[1]) < 0.5 && view == o.view
+        abs(centre[0] - o.centre[0]) < 0.3 && abs(centre[1] - o.centre[1]) < 0.5 && view == o.view
     }
 }
