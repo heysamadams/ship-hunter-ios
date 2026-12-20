@@ -10,6 +10,8 @@ final class ReceiverClient {
 
     var onLine: ((String) -> Void)?
     var onState: ((State) -> Void)?
+    /// Bytes as they arrive (for Diagnostics).
+    var onBytes: ((Int) -> Void)?
 
     private let queue = DispatchQueue(label: "receiver")
     private var connection: NWConnection?
@@ -148,6 +150,8 @@ final class ReceiverClient {
 
     private func consume(_ data: Data) {
         buffer.append(data)
+        let n = data.count
+        DispatchQueue.main.async { self.onBytes?(n) }
         while let nl = buffer.firstIndex(where: { $0 == 10 || $0 == 13 }) {
             let lineData = buffer[buffer.startIndex..<nl]
             buffer.removeSubrange(buffer.startIndex...nl)

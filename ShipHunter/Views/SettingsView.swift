@@ -59,7 +59,9 @@ struct SettingsView: View {
                     NavigationLink { CellSourceView() } label: {
                         LabeledContent("Cellular AIS Source", value: "Open Waters · Live")
                     }
-                    LabeledContent("Messages Received", value: (store.logCounts.values.reduce(0, +)).formatted())
+                    NavigationLink { DiagnosticsView() } label: {
+                        LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
+                    }
                 } header: { Text("Receiver") } footer: {
                     Text("Join the AIS-Mini Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
@@ -126,12 +128,6 @@ struct SettingsView: View {
                         Text("12-Hour (2:30 PM)").tag(true)
                     }
                     Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
-                }
-
-                Section("Diagnostics") {
-                    NavigationLink { DiagnosticsView() } label: {
-                        LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
-                    }
                 }
 
                 Section(store.savedTimes.isEmpty ? "Saved Times" : "Saved Times · \(store.savedTimes.count) of 50") {
@@ -277,6 +273,9 @@ struct ConnectionView: View {
                 Text(s.rxProtocol == .tcp
                      ? "Join the receiver's Wi‑Fi (AIS-Mini). The receiver accepts up to 4 iPads at once."
                      : "UDP broadcast needs Apple's multicast permission for this app. Use TCP until it's granted.")
+            }
+            Section {
+                NavigationLink("Diagnostics") { ReceiverDiagnosticsView() }
             }
         }
         .navigationTitle("Ship Hunter Connection")
@@ -450,4 +449,83 @@ struct CellDiagnosticsView: View {
         let mb = Double(d.totalBytes) / 1_000_000
         return String(format: "%.1f MB/h", mb / hours)
     }
+}
+
+/// Receiver diagnostics, laid out like SEAiq's NMEA/AIS Diagnostics (Sam, 2026-12-20).
+struct ReceiverDiagnosticsView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        let d = store.rxDiag, now = store.tick
+        let connected = store.receiverState == .connected
+        Form {
+            Section("Network") {
+                row("Connected", connected ? "Yes" : "No")
+                row("Status", status)
+                row("Receiver", settings.rxProtocol == .tcp ? "TCP · \(settings.rxHost) : \(settings.rxPort)" : "UDP · Port \(settings.rxPort)")
+                row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
+                row("Data Received", d.bytes.formatted(), sub: "Number of bytes transferred so far")
+                row("Connection Time", d.connectedAt.map { diagDuration(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to receiver")
+                row("Idle Time", d.lastData.map { diagDuration(max(0, now.timeIntervalSince($0))) } ?? "NA", sub: "Time since last data received")
+            }
+            Section("NMEA") {
+                row("Total Sentences", d.sentences.formatted(), sub: "Number of NMEA sentences processed")
+                row("Valid Sentences", d.valid.formatted(), sub: "Number of NMEA sentences processed without errors")
+                row("Sentences with Errors", d.errors.formatted(), sub: "Number of NMEA sentences with errors")
+                row("Checksum Errors", d.checksumErrors.formatted(), sub: "Number of sentences with checksum error")
+                row("Last Error Sentence", d.lastErrorSentence ?? "NA", sub: "NMEA sentence that generated last error")
+                row("Last Error Description", d.lastErrorDescription ?? "NA", sub: "Last NMEA error")
+                row("Recognized Prefixes", d.recognized.isEmpty ? "NA" : d.recognized.sorted().joined(separator: ", "))
+                row("Unrecognized Prefixes", d.unrecognized.isEmpty ? "NA" : d.unrecognized.sorted().joined(separator: ", "),
+                    sub: "List of NMEA prefixes that weren't recognized")
+            }
+            Section("AIS") {
+                row("Targets", store.ships.values.filter { $0.direct != nil }.count.formatted())
+                row("Idle Time", d.lastReport.map { diagDuration(max(0, now.timeIntervalSince($0))) } ?? "NA", sub: "Time since last AIS message")
+                row("AIS Reports Received", d.reports.formatted())
+                row("Texts", d.texts.formatted(), sub: "Number of AIS texts")
+                row("Age of Last Text", d.lastText.map { diagDuration(max(0, now.timeIntervalSince($0))) } ?? "NA", sub: "Time since last AIS text")
+            }
+            Section {
+                if d.rawLines.isEmpty {
+                    Text("No Data").foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(d.rawLines.reversed().enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                }
+            } header: {
+                Text("Received Raw Data")
+            } footer: {
+                Text("Newest line first. Counts start when the app opens.")
+            }
+        }
+        .navigationTitle("Diagnostics")
+    }
+
+    private var status: String {
+        switch store.receiverState {
+        case .off: "Off"
+        case .connecting: "Connecting"
+        case .connected: "OK"
+        case .failed(let why): why
+        }
+    }
+
+    private func row(_ title: String, _ value: String, sub: String? = nil) -> some View {
+        LabeledContent {
+            Text(value).monospacedDigit()
+        } label: {
+            Text(title)
+            if let sub { Text(sub) }
+        }
+    }
+}
+
+func diagDuration(_ s: TimeInterval) -> String {
+    let n = Int(s)
+    if n < 60 { return "\(n)s" }
+    if n < 3600 { return "\(n / 60)m\(n % 60)s" }
+    return "\(n / 3600)h\((n % 3600) / 60)m"
 }

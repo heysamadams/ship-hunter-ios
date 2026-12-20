@@ -46,6 +46,7 @@ final class AppStore {
     var showDataSources = false
     /// Which Open Waters feed is open: "Raw AIS" (small) or "Standard Stream" (the fallback, about 6x the data).
     var cellFeedName: String { cellStream.raw ? "Raw AIS" : "Standard Stream" }
+    var rxDiag = RxDiag()            // receiver (Pico) counters for Settings → Ship Hunter Connection → Diagnostics
     var cellDiag = CellDiag()        // copied from the stream once a second for the Diagnostics page
     var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
     var cellAreaLimit = 0.0          // square degrees the token allows
@@ -95,7 +96,15 @@ final class AppStore {
         started = true
         map.store = self
         receiver.onLine = { [weak self] in self?.handle(line: $0) }
-        receiver.onState = { [weak self] in self?.receiverState = $0 }
+        receiver.onState = { [weak self] st in
+            guard let self else { return }
+            self.receiverState = st
+            switch st {
+            case .connected: if self.rxDiag.connectedAt == nil { self.rxDiag.connectedAt = Date() }
+            default: self.rxDiag.connectedAt = nil
+            }
+        }
+        receiver.onBytes = { [weak self] n in self?.rxDiag.packets += 1; self?.rxDiag.bytes += n; self?.rxDiag.lastData = Date() }
         location.onUpdate = { [weak self] in self?.handle(me: $0) }
         cellStream.onEvent = { [weak self] in self?.pendingCell.append($0) }
         cellStream.onLimits = { [weak self] streams, area in self?.cellStreamLimit = streams; self?.cellAreaLimit = area }
@@ -200,7 +209,9 @@ final class AppStore {
     // MARK: - Receiver
 
     private func handle(line: String) {
+        rxDiag.note(line)
         guard let m = decoder.decode(line: line) else { return }
+        rxDiag.reports += 1; rxDiag.lastReport = Date()
         switch m {
         case let .position(mmsi, coord, sog, cog, heading, nav):
             var s = ships[mmsi] ?? Ship(id: mmsi)
@@ -489,5 +500,52 @@ struct Measure: Equatable {
     var b: CLLocationCoordinate2D
     static func == (l: Measure, r: Measure) -> Bool {
         l.a.latitude == r.a.latitude && l.a.longitude == r.a.longitude && l.b.latitude == r.b.latitude && l.b.longitude == r.b.longitude
+    }
+}
+
+/// Receiver counters, laid out like SEAiq's NMEA/AIS Diagnostics (Sam, 2026-12-20).
+struct RxDiag {
+    var connectedAt: Date?
+    var lastData: Date?
+    var packets = 0                 // network reads
+    var bytes = 0
+    var sentences = 0
+    var valid = 0
+    var errors = 0
+    var checksumErrors = 0
+    var lastErrorSentence: String?
+    var lastErrorDescription: String?
+    var recognized: Set<String> = []
+    var unrecognized: Set<String> = []
+    var reports = 0                 // AIS reports decoded
+    var lastReport: Date?
+    var texts = 0                   // AIS safety texts (types 12 and 14)
+    var lastText: Date?
+    var rawLines: [String] = []     // newest last, at most 40
+
+    mutating func note(_ line: String) {
+        sentences += 1
+        rawLines.append(line)
+        if rawLines.count > 40 { rawLines.removeFirst(rawLines.count - 40) }
+        guard line.hasPrefix("!") || line.hasPrefix("$"), line.count >= 6 else {
+            fail(line, "Not an NMEA sentence"); return
+        }
+        let prefix = String(line.prefix(6))
+        guard AISDecoder.checksumOK(line) else {
+            checksumErrors += 1; fail(line, "Checksum error"); return
+        }
+        let kind = prefix.suffix(3)
+        if kind == "VDM" || kind == "VDO" {
+            recognized.insert(prefix)
+            let f = line.split(separator: ",", omittingEmptySubsequences: false)
+            if f.count > 5, f[2] == "1", let c = f[5].first, c == "<" || c == ">" { texts += 1; lastText = Date() }
+        } else {
+            unrecognized.insert(prefix)
+        }
+        valid += 1
+    }
+
+    private mutating func fail(_ line: String, _ why: String) {
+        errors += 1; lastErrorSentence = line; lastErrorDescription = why
     }
 }
