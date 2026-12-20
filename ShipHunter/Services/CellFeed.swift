@@ -13,7 +13,23 @@ struct CellVessel {
     var destination: String?
     var navStatus: Int?
     var length: Double?
+    var sourceKind: String   // Open Waters `source` before the colon: aishub, udp, station, ...
     var report: Report
+}
+
+/// Licence rules from https://openwaters.io/ais/faq/license/ (see README "Data licences").
+enum CellLicence {
+    /// aisstream.io publishes no terms and shuts down 31 Dec 2026: its records are not shown.
+    static func allowed(_ sourceKind: String) -> Bool { sourceKind != "aisstream" }
+
+    /// BarentsWatch data must credit both BarentsWatch and the Norwegian Coastal Administration.
+    static func complete(_ credit: String) -> String {
+        let c = credit.lowercased()
+        if c.contains("barentswatch") && !(c.contains("norwegian coastal administration") || c.contains("kystverket")) {
+            return credit + ". Norwegian Coastal Administration (NLOD 2.0, https://data.norge.no/nlod/en/2.0)"
+        }
+        return credit
+    }
 }
 
 enum CellFeedError: LocalizedError {
@@ -37,7 +53,7 @@ struct CellFeed {
     }()
 
     /// Returns the vessels and Open Waters' credit line(s), which must be shown wherever the data appears.
-    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credits: [String]) {
+    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String]) {
         let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
         var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m")!)
         req.timeoutInterval = 15
@@ -54,22 +70,26 @@ struct CellFeed {
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let isoPlain = ISO8601DateFormatter()
         let now = Date()
-        // One credit line per data source in this answer (AISHub, volunteer stations under ODbL, ...),
-        // each with its licence link, as https://openwaters.io/ais/faq/license/ asks.
-        let credits = Array(Set(fc.attribution.values)).sorted()
         let vessels: [CellVessel] = fc.features.compactMap { f in
             let q = f.properties
-            guard q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
+            let kind = String((q.source ?? "").split(separator: ":").first ?? "")
+            guard CellLicence.allowed(kind), q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
                   let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr),
                   now.timeIntervalSince(seen) < Double(maxAgeMin) * 60 else { return nil }
             let cog = (q.cog ?? 360) >= 360 ? nil : q.cog
             let sog = (q.sog ?? 102.3) >= 102 ? 0 : (q.sog ?? 0)
             let hdg = (q.heading ?? 511) < 360 ? q.heading : cog
             return CellVessel(mmsi: mmsi, name: q.name, typeCode: q.type, destination: q.destination?.trimmingCharacters(in: .whitespaces),
-                              navStatus: q.nav_status, length: q.length,
+                              navStatus: q.nav_status, length: q.length, sourceKind: kind,
                               report: Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: seen))
         }
-        return (vessels, credits.isEmpty ? ["Open Waters AIS (https://openwaters.io/ais/)"] : credits)
+        // One credit line per data source (keyed by source kind, as the answer keys them), each with
+        // its licence link, as https://openwaters.io/ais/faq/license/ asks.
+        var credits: [String: String] = [:]
+        for k in Set(vessels.map(\.sourceKind)) {
+            credits[k] = CellLicence.complete(fc.attribution[k] ?? "Open Waters AIS (https://openwaters.io/ais/)")
+        }
+        return (vessels, credits)
     }
 
     private struct FeatureCollection: Decodable {
@@ -102,14 +122,15 @@ struct CellFeed {
         var sog: Double?
         var heading: Double?
         var seen: String?
+        var source: String?
 
-        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen }
+        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen, source }
         /// Lenient: a field with an unexpected type is treated as missing instead of failing the whole batch.
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             func v<T: Decodable>(_ k: K) -> T? { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil }
             kind = v(.kind); mmsi = v(.mmsi); name = v(.name); type = v(.type); destination = v(.destination)
-            nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen)
+            nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen); source = v(.source)
         }
     }
 }

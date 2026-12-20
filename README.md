@@ -1,7 +1,7 @@
 # Ship Hunter for iPad (native, v0.1)
 
 A fully native SwiftUI app for iPad mini. The web prototype (heysamadams.github.io/ship-hunter) is the spec.
-It uses MapLibre for the chart, connects over TCP to the Ship Hunter receiver (192.168.4.1:10110), polls Open Waters for Cellular AIS,
+It uses MapLibre for the chart, connects over TCP to the Ship Hunter receiver (192.168.4.1:10110), streams Cellular AIS live from Open Waters,
 and takes the helicopter position from the iPad's own GPS.
 
 ## What you need
@@ -56,3 +56,21 @@ the two-finger measure tool, Export and Import Settings, and the World Magnetic 
 - `ShipHunter/Views`: map screen, top bar, ship panel, ship list, settings
 
 Files dropped into the `ShipHunter` folder are added to the app automatically (Xcode synchronized folder).
+
+
+## Data licences (Open Waters CELL ships)
+
+CELL ships come from Open Waters (`wss://ais.openwaters.io/v1/stream`, plus `/v1/vessels` snapshots) on Sam's paid
+Region plan (commercial use, 2,500 square degrees, 10 streams). The app follows https://openwaters.io/ais/faq/license/:
+
+| Rule | How the app meets it |
+|---|---|
+| Credit each source used in the view, with its licence link | Each Open Waters answer and stream event names its source and credit line. The app keeps the `source` with every ship (`Ship.cellSource`) and credits only the sources of CELL ships being shown: a line beside the map (bottom right) and under the ship list. Tapping it opens **Data Sources**, one row per source with its licence link. |
+| Screenshots keep the credit | The credit is drawn on the map itself whenever CELL ships are shown. |
+| BarentsWatch (NLOD 2.0) must credit both BarentsWatch and the Norwegian Coastal Administration | `CellLicence.complete` adds the Norwegian Coastal Administration if a BarentsWatch credit lacks it. |
+| Digitraffic (CC BY 4.0), volunteer receivers (ODbL 1.0) | Credited as above. The app builds no public derivative database, so ODbL share-alike doesn't apply. |
+| AISHub: display with credit only, no passing on of messages, positions or tracks | The app only displays ships. It has no export, share, feed or API for ship data (Export Settings holds settings only). |
+| aisstream.io: no published terms, shuts down 31 Dec 2026 | Records whose source is `aisstream` are dropped and never shown (`CellLicence.allowed`). |
+| No redistribution (feed, API response or download) | None in the app. The token stays on the iPad (Keychain) or in a git-ignored `Secrets.xcconfig`. |
+| Indicate changes (e.g. smoothing or interpolating positions) | The app draws each ship where it last reported. It doesn't smooth, interpolate or predict positions. A late AISHub report is ignored rather than moving a ship backwards; nothing is altered. If prediction is ever added, label it on screen. |
+| Commercial use needs a paid plan | Sam has the Region plan. |

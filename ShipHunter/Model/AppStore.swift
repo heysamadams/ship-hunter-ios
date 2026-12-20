@@ -35,15 +35,20 @@ final class AppStore {
     var me: OwnShip?
     var receiverState: ReceiverClient.State = .off
     var cellStatus = "Off"
-    /// Open Waters credit line, shown on the map while cell ships are on it (their terms require it).
-    var cellCredits: [String] = []
+    /// Open Waters credit line per source kind; only sources of CELL ships being shown are credited
+    /// (https://openwaters.io/ais/faq/license/).
+    var cellCreditByKind: [String: String] = [:]
+    var cellCredits: [String] {
+        let kinds = Set(ships.values.compactMap { $0.source == .cell ? $0.cellSource : nil })
+        return Array(Set(kinds.compactMap { cellCreditByKind[$0] })).sorted()
+    }
     var showDataSources = false
     var cellUpdated: Date?
     var tick = Date()          // drives once-a-second redraws (ages, clock)
 
     // UI state
     var screen: Screen = .map
-    var selectedID: Int?
+    var selectedID: Int? { didSet { if oldValue != selectedID { mapMoved() } } }   // stream follows the target by MMSI
     var followShipID: Int?
     var followMe = false
     var trackUp = false
@@ -64,6 +69,11 @@ final class AppStore {
     private let decoder = AISDecoder()
     private let location = LocationProvider()
     private let cellFeed = CellFeed()
+    private let cellStream = CellStream()
+    @ObservationIgnored private var pendingCell: [CellEvent] = []
+    @ObservationIgnored private var streamLive = false
+    @ObservationIgnored private var lastArea: CellArea?
+    @ObservationIgnored private var lastSnapshot = Date.distantPast
     private var timer: Timer?
     private var cellTask: Task<Void, Never>?
     private var started = false
@@ -79,6 +89,16 @@ final class AppStore {
         receiver.onLine = { [weak self] in self?.handle(line: $0) }
         receiver.onState = { [weak self] in self?.receiverState = $0 }
         location.onUpdate = { [weak self] in self?.handle(me: $0) }
+        cellStream.onEvent = { [weak self] in self?.pendingCell.append($0) }
+        cellStream.onState = { [weak self] st in
+            guard let self else { return }
+            switch st {
+            case .live: self.streamLive = true
+            case .failed(let why): self.streamLive = false; if self.settings.cellOn { self.cellStatus = why }
+            case .connecting: self.streamLive = false; if self.settings.cellOn { self.cellStatus = "Connecting…" }
+            case .off: self.streamLive = false
+            }
+        }
         restartReceiver()
         restartLocation()
         restartCell()
@@ -104,23 +124,62 @@ final class AppStore {
 
     func applyScreenOn() { UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn }
 
+    /// CELL ships: a live Open Waters stream for a large fixed area around the helicopter (plus the
+    /// map on screen and the selected ship by MMSI, so a target never drops off when it's off screen).
+    /// A one-off /v1/vessels snapshot fills in the starting picture (names, types, parked ships),
+    /// and again only when the area moves or every 5 minutes.
     func restartCell() {
         cellTask?.cancel()
-        guard settings.cellOn else { cellStatus = "Off"; cellCredits = []; removeCellOnly(); return }
+        cellStream.stop()
+        lastArea = nil
+        pendingCell.removeAll()
+        guard settings.cellOn else { cellStatus = "Off"; cellCreditByKind = [:]; removeCellOnly(); return }
+        cellStatus = "Connecting…"
+        cellStream.start(token: settings.cellToken)
         cellTask = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.pollCell()
-                let s = self?.settings.cellInterval ?? 30
-                try? await Task.sleep(for: .seconds(s))
+                await self?.refreshCellArea()
+                try? await Task.sleep(for: .seconds(10))
             }
+        }
+    }
+
+    /// Called when the map stops moving: after a short pause, snapshot the new view right away
+    /// (ships show in about a second) and extend the stream to it.
+    @ObservationIgnored private var moveTask: Task<Void, Never>?
+    func mapMoved() {
+        guard settings.cellOn else { return }
+        moveTask?.cancel()
+        moveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            await self?.refreshCellArea()
+        }
+    }
+
+    /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots when it moved a lot or every 5 min.
+    private func refreshCellArea() async {
+        guard settings.cellOn else { return }
+        let area = CellArea(around: me?.coord ?? map.centre, view: map.cellBox(me: nil), selected: selectedID)
+        let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
+        if area != lastArea { cellStream.subscribe(boxes: area.boxes, mmsi: area.mmsi); lastArea = area }
+        if moved || Date().timeIntervalSince(lastSnapshot) > 300 {
+            lastSnapshot = Date()
+            await pollCell(boxes: area.boxes)
         }
     }
 
     private func onTick() {
         tick = Date()
-        // drop ships not heard from either feed for 30 min
+        flushCell()
+        // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"
         let cutoff = Date().addingTimeInterval(-1800)
-        ships = ships.filter { ($0.value.report?.time ?? .distantPast) > cutoff || $0.key == selectedID }
+        let cellCutoff = Date().addingTimeInterval(-Double(settings.cellMaxAgeMin) * 60)
+        ships = ships.filter { k, s in
+            if k == selectedID { return true }
+            if s.direct == nil, let c = s.cell { return c.time > cellCutoff }
+            return (s.report?.time ?? .distantPast) > cutoff
+        }
         map.refreshShips()
     }
 
@@ -155,15 +214,55 @@ final class AppStore {
 
     // MARK: - Cellular AIS
 
-    private func pollCell() async {
+    private func pollCell(boxes: [[Double]]) async {
         guard settings.cellOn else { return }
-        let box = map.cellBox(me: me?.coord)
-        do {
-            let res = try await cellFeed.fetch(box: box, maxAgeMin: settings.cellMaxAgeMin, token: settings.cellToken)
-            await MainActor.run { self.cellCredits = res.credits; self.merge(cell: res.vessels) }
-        } catch {
-            await MainActor.run { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }
+        for b in boxes where b.count == 4 {
+            do {
+                let res = try await cellFeed.fetch(box: (b[0], b[1], b[2], b[3]), maxAgeMin: settings.cellMaxAgeMin, token: settings.cellToken)
+                self.cellCreditByKind.merge(res.credits) { _, new in new }
+                self.merge(cell: res.vessels)
+            } catch {
+                if !streamLive { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }
+            }
         }
+    }
+
+    /// Folds the stream's events in once a second (a busy area sends dozens a second).
+    private func flushCell() {
+        guard !pendingCell.isEmpty else { return }
+        let batch = pendingCell
+        pendingCell.removeAll()
+        var cellCount = ships.values.filter { $0.cell != nil }.count
+        for e in batch where CellLicence.allowed(e.sourceKind) {
+            if let a = e.attribution, cellCreditByKind[e.sourceKind] == nil {
+                cellCreditByKind[e.sourceKind] = CellLicence.complete(a)
+            }
+            let known = ships[e.mmsi]
+            // A ship not on the map yet needs a position, and room under "Most Ships Shown".
+            if known?.cell == nil && known?.direct == nil {
+                guard e.lat != nil, cellCount < settings.cellMaxShips || e.mmsi == selectedID else { continue }
+            }
+            var s = known ?? Ship(id: e.mmsi)
+            // AISHub lags minutes behind the live feeds, so a late report never drags a ship backwards.
+            let stale = (s.cell?.time).map { e.time < $0.addingTimeInterval(-1) } ?? false
+            if let lat = e.lat, let lon = e.lon, !stale, !e.isUTCResponse {
+                var r = s.cell ?? Report(coord: CLLocationCoordinate2D(latitude: lat, longitude: lon), cog: nil, sog: 0, heading: nil, time: e.time)
+                r.coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+                r.time = e.time
+                if e.isPosition { r.cog = e.cog; r.sog = e.sog ?? 0; r.heading = e.heading ?? e.cog }
+                if s.cell == nil { cellCount += 1 }
+                s.cell = r
+                s.cellSource = e.sourceKind
+                addLog(.cell, s, r, raw: "{\"mmsi\":\(e.mmsi),\"source\":\"\(e.sourceKind)\",\"msg\":\"\(e.msgType)\",\"lat\":\(lat),\"lon\":\(lon),\"sog\":\(r.sog),\"cog\":\(r.cog ?? -1)}")
+            }
+            if !stale, let n = e.navStatus { s.navStatus = n }
+            if let n = e.name { s.name = n }
+            if let t = e.shipType { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
+            if let d = e.destination { s.destination = d }
+            ships[e.mmsi] = s
+        }
+        cellUpdated = Date()
+        cellStatus = "Live Stream · \(cellCount) Ships"
     }
 
     @MainActor private func merge(cell list: [CellVessel]) {
@@ -173,7 +272,10 @@ final class AppStore {
         for v in nearest {
             var s = ships[v.mmsi] ?? Ship(id: v.mmsi)
             let changed = s.cell?.time != v.report.time
+            // Never replace a newer streamed position with an older snapshot one.
+            if let old = s.cell, old.time > v.report.time { ships[v.mmsi] = s; continue }
             s.cell = v.report
+            s.cellSource = v.sourceKind
             if s.name == nil { s.name = v.name }
             if s.aisTypeCode == nil, let t = v.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = v.destination, !d.isEmpty { s.destination = d }
@@ -185,7 +287,7 @@ final class AppStore {
             }
         }
         cellUpdated = Date()
-        cellStatus = "Live · \(nearest.count) Ships"
+        if !streamLive { cellStatus = "Live · \(nearest.count) Ships" }
         map.refreshShips()
     }
 
@@ -303,5 +405,36 @@ final class AppStore {
         case .night: true
         case .automatic: UITraitCollection.current.userInterfaceStyle == .dark
         }
+    }
+}
+
+
+/// What the CELL stream watches: a fixed box around the helicopter (about 90 nm north-south and
+/// 120 nm east-west at 49°N), the map on screen when it reaches further, and the selected ship
+/// anywhere by MMSI. Well inside the plan's 2,500 square degrees.
+struct CellArea: Equatable {
+    var heli: [Double]          // s, w, n, e
+    var view: [Double]?
+    var selected: Int?
+
+    static let halfLat = 0.75, halfLon = 1.4
+
+    init(around c: CLLocationCoordinate2D?, view v: (Double, Double, Double, Double), selected: Int?) {
+        let c = c ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
+        // Snap the centre to a 0.25° grid so small moves don't re-subscribe.
+        let lat = (c.latitude * 4).rounded() / 4, lon = (c.longitude * 4).rounded() / 4
+        heli = [lat - Self.halfLat, lon - Self.halfLon, lat + Self.halfLat, lon + Self.halfLon]
+        let vb = [v.0, v.1, v.2, v.3].map { ($0 * 4).rounded() / 4 }
+        let inside = vb[0] >= heli[0] && vb[1] >= heli[1] && vb[2] <= heli[2] && vb[3] <= heli[3]
+        view = inside ? nil : vb
+        self.selected = selected
+    }
+
+    var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) }
+    var mmsi: [Int] { selected.map { [$0] } ?? [] }
+
+    /// True while the new area is still mostly the old one (no new snapshot needed).
+    func heliBoxCovers(_ o: CellArea) -> Bool {
+        abs(heli[0] - o.heli[0]) < 0.3 && abs(heli[1] - o.heli[1]) < 0.5 && view == o.view
     }
 }

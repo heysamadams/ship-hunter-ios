@@ -121,7 +121,7 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Source", value: "Open Waters · \(s.cellInterval) s")
+                        LabeledContent("Cellular AIS Source", value: "Open Waters · Live")
                     }
                     LabeledContent("Messages Received", value: (store.logCounts.values.reduce(0, +)).formatted())
                 } header: { Text("Receiver") } footer: {
@@ -297,6 +297,8 @@ struct ConnectionView: View {
 
 struct CellSourceView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(AppStore.self) private var store
+    @State private var tokenAtOpen = ""
 
     var body: some View {
         @Bindable var s = settings
@@ -315,18 +317,18 @@ struct CellSourceView: View {
                            ? "No token: Open Waters is free for personal use only. Add your commercial token here, or build it into the app."
                            : "Using the commercial token built into the app. Leave this empty unless you want to use a different one.")
             }
-            Picker("Update Every", selection: $s.cellInterval) {
-                Text("15 s").tag(15); Text("30 s").tag(30); Text("1 min").tag(60); Text("2 min").tag(120)
-            }
+            LabeledContent("Updates", value: "Live Stream")
             Picker("Hide Ships Not Heard For", selection: $s.cellMaxAgeMin) {
                 ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
             }
             Picker("Most Ships Shown", selection: $s.cellMaxShips) {
                 ForEach([100, 200, 400], id: \.self) { Text("\($0)").tag($0) }
             }
-            LabeledContent("Area", value: "Map on Screen + Helicopter Area")
+            LabeledContent("Area", value: "About 90 × 120 nm Around You + Map on Screen")
         }
         .navigationTitle("Cellular AIS Source")
+        .onAppear { tokenAtOpen = settings.cellToken }
+        .onDisappear { if settings.cellToken != tokenAtOpen { store.restartCell() } }   // reconnect with the new token
     }
 }
 

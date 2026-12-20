@@ -80,6 +80,7 @@ struct Ship: Identifiable {
     var length: Double?
     var direct: Report?   // from our receiver
     var cell: Report?     // from the internet feed
+    var cellSource: String?  // Open Waters source kind of that report (kept per record, for the credit)
 
     /// Direct (our receiver) wins while it has heard the ship in the last 3 minutes.
     var source: Source {

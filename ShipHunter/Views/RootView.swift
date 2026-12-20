@@ -26,7 +26,6 @@ struct RootView: View {
         .onChange(of: settings.demoMode) { _, _ in store.restartLocation() }
         .onChange(of: settings.aisOn) { _, _ in store.restartReceiver() }
         .onChange(of: settings.cellOn) { _, _ in store.restartCell() }
-        .onChange(of: settings.cellInterval) { _, _ in store.restartCell() }
     }
 
     private var scheme: ColorScheme? {

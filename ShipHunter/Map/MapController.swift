@@ -431,6 +431,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
         store?.mapBearing = mapView.direction
+        store?.mapMoved()
         refreshOverlays()
     }
 
