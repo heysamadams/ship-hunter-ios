@@ -60,12 +60,14 @@ Files dropped into the `ShipHunter` folder are added to the app automatically (X
 
 ## Data licences (Open Waters CELL ships)
 
-CELL ships come from Open Waters (`wss://ais.openwaters.io/v1/stream`, plus `/v1/vessels` snapshots) on Sam's paid
+CELL ships come from Open Waters on Sam's paid Region plan: the raw AIS feed (`wss://ais.openwaters.io/v1/nmea?bbox=...`,
+about 120 bytes a report, decoded by `AISDecoder`), plus `/v1/vessels` snapshots. If the raw feed is refused the app falls back
+to the JSON stream (`/v1/stream`, about 780 bytes a report) by itself. Plan:
 Region plan (commercial use, 2,500 square degrees, 10 streams). The app follows https://openwaters.io/ais/faq/license/:
 
 | Rule | How the app meets it |
 |---|---|
-| Credit each source used in the view, with its licence link | Each Open Waters answer and stream event names its source and credit line. The app keeps the `source` with every ship (`Ship.cellSource`) and credits only the sources of CELL ships being shown: a line beside the map (bottom right) and under the ship list. Tapping it opens **Data Sources**, one row per source with its licence link. |
+| Credit each source used in the view, with its licence link | Each Open Waters answer names its sources and credit lines; each raw sentence names its station in its TAG block (`s:`). The app keeps the `source` with every ship (`Ship.cellSource`) and credits only the sources of CELL ships being shown: a line beside the map (bottom right) and under the ship list. Tapping it opens **Data Sources**, one row per source with its licence link. |
 | Screenshots keep the credit | The credit is drawn on the map itself whenever CELL ships are shown. |
 | BarentsWatch (NLOD 2.0) must credit both BarentsWatch and the Norwegian Coastal Administration | `CellLicence.complete` adds the Norwegian Coastal Administration if a BarentsWatch credit lacks it. |
 | Digitraffic (CC BY 4.0), volunteer receivers (ODbL 1.0) | Credited as above. The app builds no public derivative database, so ODbL share-alike doesn't apply. |

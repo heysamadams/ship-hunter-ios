@@ -1,6 +1,12 @@
 import Foundation
 
-/// Live Open Waters stream: wss://ais.openwaters.io/v1/stream (aiscast protocol).
+/// Live Open Waters stream. Two wire formats:
+/// - RAW (default): wss://ais.openwaters.io/v1/nmea?bbox=s,w,n,e (repeatable). Plain AIS sentences, each
+///   with a TAG block `\s:<station>,c:<unix time>,t:<licence>*hh\!AIVDM,...`. About 120 bytes a report
+///   instead of ~780, so roughly a sixth of the cellular data (Sam, 2026-12-20, to get near SEAiq's ~7.5 MB/h).
+///   Plans include it ("The feeder and plan allowances come with the raw NMEA feed", aiscast docs/limits.md).
+///   Boxes are in the URL, so a new area means a reconnect (rare: the area is snapped to a grid).
+/// - JSON (fallback if RAW is refused): wss://ais.openwaters.io/v1/stream, described below.
 /// Server says `welcome` (with the token's limits), we send
 /// `{"type":"subscribe","bbox":[[s,w,n,e],...],"mmsi":[...]}` (boxes and MMSIs are ORed),
 /// then every AIS message in those boxes, or from those MMSIs, arrives as an `event` frame.
@@ -45,6 +51,10 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
     private var welcomed = false
     private var running = false
     private var backoff: Double = 1
+    private(set) var raw = true          // RAW NMEA feed; false after it's refused, for the rest of the session
+    private var rawHeard = false
+    private var rawFailures = 0
+    private let decoder = AISDecoder()
     private var ping: Timer?
     private let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
@@ -56,7 +66,8 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         self.token = token
         running = true
         backoff = 1
-        connect()
+        raw = true; rawFailures = 0
+        connect()   // waits for the first area when nothing is known yet
     }
 
     func stop() {
@@ -69,14 +80,30 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
 
     /// boxes = [south, west, north, east]
     func subscribe(boxes: [[Double]], mmsi: [Int]) {
+        let changed = boxes != self.boxes
         self.boxes = boxes
         self.mmsi = mmsi
-        sendSubscription()
+        if raw {
+            // The raw feed takes its boxes in the URL: reconnect when they change.
+            guard running, changed || task == nil else { return }
+            task?.cancel(with: .goingAway, reason: nil); task = nil
+            connect()
+        } else {
+            sendSubscription()
+        }
     }
 
     private func connect() {
         guard running else { return }
-        var req = URLRequest(url: URL(string: "wss://ais.openwaters.io/v1/stream")!)
+        var url = URL(string: "wss://ais.openwaters.io/v1/stream")!
+        if raw {
+            guard !boxes.isEmpty else { return }
+            var c = URLComponents(string: "wss://ais.openwaters.io/v1/nmea")!
+            c.queryItems = boxes.map { b in URLQueryItem(name: "bbox", value: b.map { String(format: "%.3f", $0) }.joined(separator: ",")) }
+            url = c.url!
+            rawHeard = false
+        }
+        var req = URLRequest(url: url)
         req.setValue(CellFeed.userAgent, forHTTPHeaderField: "User-Agent")
         if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let t = session.webSocketTask(with: req)
@@ -98,10 +125,18 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
                 guard let self, self.task === t else { return }
                 switch result {
                 case .success(let msg):
-                    switch msg {
-                    case .string(let s): self.handle(Data(s.utf8))
-                    case .data(let d): self.handle(d)
-                    @unknown default: break
+                    if self.raw {
+                        switch msg {
+                        case .string(let s): self.handleRaw(s)
+                        case .data(let d): self.handleRaw(String(decoding: d, as: UTF8.self))
+                        @unknown default: break
+                        }
+                    } else {
+                        switch msg {
+                        case .string(let s): self.handle(Data(s.utf8))
+                        case .data(let d): self.handle(d)
+                        @unknown default: break
+                        }
                     }
                     self.receive(on: t)
                 case .failure:
@@ -116,7 +151,20 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         task = nil
         welcomed = false; sent = ""
         guard running else { return }
-        onState?(.failed("Reconnecting…"))
+        if raw && !rawHeard {
+            // Refused before anything arrived. A 401 means the token has no raw feed: use the JSON stream.
+            let status = (t.response as? HTTPURLResponse)?.statusCode
+            if status == 429 {
+                // Every stream on the plan is open elsewhere; keep trying the raw feed.
+                onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
+            } else {
+                rawFailures += 1
+                if status == 401 || status == 403 || rawFailures >= 3 { raw = false }
+                onState?(.failed("Reconnecting…"))
+            }
+        } else {
+            onState?(.failed("Reconnecting…"))
+        }
         let wait = backoff
         backoff = min(backoff * 2, 30)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
@@ -157,6 +205,36 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         case "event":
             if let ev = parse(o) { onEvent?(ev) }
         default: break
+        }
+    }
+
+    /// One raw frame: one AIS message, as one or more TAG-blocked sentences joined by CRLF.
+    private func handleRaw(_ text: String) {
+        if !rawHeard { rawHeard = true; rawFailures = 0; backoff = 1; onState?(.live) }
+        var station = "", time = Date()
+        for line in text.split(whereSeparator: { $0 == "\r" || $0 == "\n" }) {
+            var sentence = Substring(line)
+            if line.hasPrefix("\\"), let end = line.dropFirst().firstIndex(of: "\\") {
+                let tag = line[line.index(after: line.startIndex)..<end].split(separator: "*").first ?? ""
+                for field in tag.split(separator: ",") {
+                    if field.hasPrefix("s:") { station = String(field.dropFirst(2)) }
+                    if field.hasPrefix("c:"), let t = Double(field.dropFirst(2)) { time = Date(timeIntervalSince1970: t) }
+                }
+                sentence = line[line.index(after: end)...]
+            }
+            guard let m = decoder.decode(line: String(sentence)) else { continue }
+            let kind = String(station.split(separator: ":").first ?? "")
+            switch m {
+            case let .position(mmsi, coord, sog, cog, heading, nav):
+                onEvent?(CellEvent(mmsi: mmsi, time: time, sourceKind: kind, attribution: nil, msgType: "PositionReport",
+                                   lat: coord.latitude, lon: coord.longitude, cog: cog, sog: sog, heading: heading,
+                                   navStatus: (nav == 15) ? nil : nav, name: nil, shipType: nil, destination: nil, isUTCResponse: false))
+            case let .staticData(mmsi, name, type, dest, _):
+                onEvent?(CellEvent(mmsi: mmsi, time: time, sourceKind: kind, attribution: nil, msgType: "ShipStaticData",
+                                   lat: nil, lon: nil, cog: nil, sog: nil, heading: nil, navStatus: nil,
+                                   name: (name?.isEmpty == false) ? name : nil, shipType: (type ?? 0) > 0 ? type : nil,
+                                   destination: (dest?.isEmpty == false) ? dest : nil, isUTCResponse: false))
+            }
         }
     }
 

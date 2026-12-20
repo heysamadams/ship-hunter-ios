@@ -14,8 +14,9 @@ final class AISDecoder {
 
     func decode(line raw: String) -> AISMessage? {
         let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard line.hasPrefix("!AIVDM") || line.hasPrefix("!AIVDO") || line.hasPrefix("!BSVDM") || line.hasPrefix("!ABVDM"),
-              Self.checksumOK(line) else { return nil }
+        // Any talker (!AI, !BS, !AB, !SA ...) with VDM or VDO.
+        let kind = line.dropFirst(3).prefix(3)
+        guard line.hasPrefix("!"), kind == "VDM" || kind == "VDO", Self.checksumOK(line) else { return nil }
         let body = line.split(separator: "*", maxSplits: 1)[0]
         let f = body.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
         guard f.count >= 7, let total = Int(f[1]), let num = Int(f[2]) else { return nil }

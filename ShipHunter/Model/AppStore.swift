@@ -40,7 +40,8 @@ final class AppStore {
     var cellCreditByKind: [String: String] = [:]
     var cellCredits: [String] {
         let kinds = Set(ships.values.compactMap { $0.source == .cell ? $0.cellSource : nil })
-        return Array(Set(kinds.compactMap { cellCreditByKind[$0] })).sorted()
+        // A source heard on the stream before a snapshot named its licence still gets credited.
+        return Array(Set(kinds.map { cellCreditByKind[$0] ?? "Open Waters AIS (https://openwaters.io/ais/)" })).sorted()
     }
     var showDataSources = false
     var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
@@ -165,7 +166,8 @@ final class AppStore {
     /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots when it moved a lot or every 5 min.
     private func refreshCellArea() async {
         guard settings.cellOn else { return }
-        let area = CellArea(around: me?.coord ?? map.centre, view: map.cellBox(me: nil), selected: selectedID)
+        let area = CellArea(around: me?.coord ?? map.centre, view: map.cellBox(me: nil), selected: selectedID,
+                            selectedAt: selectedID.flatMap { ships[$0]?.report?.coord })
         let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
         if area != lastArea { cellStream.subscribe(boxes: area.boxes, mmsi: area.mmsi); lastArea = area }
         if moved || Date().timeIntervalSince(lastSnapshot) > 300 {
@@ -431,7 +433,9 @@ struct CellArea: Equatable {
 
     static let radiusNM = 100.0
 
-    init(around c: CLLocationCoordinate2D?, view v: (Double, Double, Double, Double), selected: Int?) {
+    var selBox: [Double]?       // s, w, n, e: around the selected ship when it's outside both (the raw feed can't follow an MMSI)
+
+    init(around c: CLLocationCoordinate2D?, view v: (Double, Double, Double, Double), selected: Int?, selectedAt: CLLocationCoordinate2D? = nil) {
         let c = c ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
         // Snap the centre to a 0.1° grid so small moves don't re-subscribe.
         let lat = (c.latitude * 10).rounded() / 10, lon = (c.longitude * 10).rounded() / 10
@@ -443,15 +447,28 @@ struct CellArea: Equatable {
         let inside = vb[0] >= heli[0] && vb[1] >= heli[1] && vb[2] <= heli[2] && vb[3] <= heli[3]
         view = inside ? nil : vb
         self.selected = selected
+        selBox = nil
+        if let p = selectedAt {
+            let a = CellArea.box(heli, has: p) || (view.map { CellArea.box($0, has: p) } ?? false)
+            if !a {
+                // 1° square on a 0.5° grid, so a moving ship only re-subscribes every 30 nm or so.
+                let la = (p.latitude * 2).rounded() / 2, lo = (p.longitude * 2).rounded() / 2
+                selBox = [la - 0.5, lo - 0.5, la + 0.5, lo + 0.5]
+            }
+        }
     }
 
-    var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) }
+    private static func box(_ b: [Double], has p: CLLocationCoordinate2D) -> Bool {
+        p.latitude >= b[0] && p.latitude <= b[2] && p.longitude >= b[1] && p.longitude <= b[3]
+    }
+
+    var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) + (selBox.map { [$0] } ?? []) }
     var mmsi: [Int] { selected.map { [$0] } ?? [] }
 
     /// Inside the 100 nm circle, or on the map on screen.
     func keeps(_ p: CLLocationCoordinate2D) -> Bool {
         if Nav.distanceNM(CLLocationCoordinate2D(latitude: centre[0], longitude: centre[1]), p) <= Self.radiusNM { return true }
-        if let v = view { return p.latitude >= v[0] && p.latitude <= v[2] && p.longitude >= v[1] && p.longitude <= v[3] }
+        if let v = view, CellArea.box(v, has: p) { return true }
         return false
     }
 
