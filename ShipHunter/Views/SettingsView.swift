@@ -317,7 +317,7 @@ struct CellSourceView: View {
                            ? "No token: Open Waters is free for personal use only. Add your commercial token here, or build it into the app."
                            : "Using the commercial token built into the app. Leave this empty unless you want to use a different one.")
             }
-            LabeledContent("Updates", value: "Live Stream")
+            LabeledContent("Updates", value: store.cellFeedName)
             Picker("Hide Ships Not Heard For", selection: $s.cellMaxAgeMin) {
                 ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
             }

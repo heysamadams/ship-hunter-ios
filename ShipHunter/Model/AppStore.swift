@@ -44,6 +44,8 @@ final class AppStore {
         return Array(Set(kinds.map { cellCreditByKind[$0] ?? "Open Waters AIS (https://openwaters.io/ais/)" })).sorted()
     }
     var showDataSources = false
+    /// Which Open Waters feed is open: "Raw AIS" (small) or "Standard Stream" (the fallback, about 6x the data).
+    var cellFeedName: String { cellStream.raw ? "Raw AIS" : "Standard Stream" }
     var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
     var cellAreaLimit = 0.0          // square degrees the token allows
     var measure: Measure?      // two-finger measure, until the next tap
@@ -273,7 +275,7 @@ final class AppStore {
             ships[e.mmsi] = s
         }
         cellUpdated = Date()
-        cellStatus = "Live Stream · \(cellCount) Ships"
+        cellStatus = "Live · \(cellFeedName) · \(cellCount) Ships"
     }
 
     @MainActor private func merge(cell list: [CellVessel]) {
