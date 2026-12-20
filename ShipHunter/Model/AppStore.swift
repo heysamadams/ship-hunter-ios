@@ -43,6 +43,8 @@ final class AppStore {
         return Array(Set(kinds.compactMap { cellCreditByKind[$0] })).sorted()
     }
     var showDataSources = false
+    var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
+    var cellAreaLimit = 0.0          // square degrees the token allows
     var measure: Measure?      // two-finger measure, until the next tap
     var mapTick = 0            // bumped while the map moves, so overlays drawn in SwiftUI follow it
     var cellUpdated: Date?
@@ -92,6 +94,7 @@ final class AppStore {
         receiver.onState = { [weak self] in self?.receiverState = $0 }
         location.onUpdate = { [weak self] in self?.handle(me: $0) }
         cellStream.onEvent = { [weak self] in self?.pendingCell.append($0) }
+        cellStream.onLimits = { [weak self] streams, area in self?.cellStreamLimit = streams; self?.cellAreaLimit = area }
         cellStream.onState = { [weak self] st in
             guard let self else { return }
             switch st {

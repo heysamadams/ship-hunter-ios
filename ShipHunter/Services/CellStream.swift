@@ -32,6 +32,9 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
 
     var onEvent: ((CellEvent) -> Void)?
     var onState: ((State) -> Void)?
+    /// The token's limits from the welcome frame: streams allowed at once (0 = unlimited) and square degrees.
+    /// Open Waters doesn't say how many streams are open on other devices, only refuses one over the limit.
+    var onLimits: ((_ streams: Int, _ area: Double) -> Void)?
 
     private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
     private var task: URLSessionWebSocketTask?
@@ -136,11 +139,17 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         case "welcome":
             welcomed = true
             backoff = 1
+            if let lim = o["limits"] as? [String: Any] {
+                onLimits?((lim["conns"] as? NSNumber)?.intValue ?? 0, (lim["area"] as? NSNumber)?.doubleValue ?? 0)
+            }
             onState?(.live)
             sendSubscription()
         case "error":
             let e = (o["error"] as? String) ?? "Stream error"
-            if e.range(of: "token", options: .caseInsensitive) != nil {
+            if e.range(of: "concurrent", options: .caseInsensitive) != nil {
+                // Over the plan's stream limit: every stream is open on other iPads or devices.
+                onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
+            } else if e.range(of: "token", options: .caseInsensitive) != nil {
                 onState?(.failed("Open Waters refused the token. Check it in Settings"))
             } else {
                 onState?(.failed(e))

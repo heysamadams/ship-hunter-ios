@@ -327,10 +327,10 @@ struct CellSourceView: View {
             LabeledContent("Area", value: "100 nm Around You + Map on Screen")
             Section {
                 LabeledContent("Plan", value: "Open Waters Region")
-                LabeledContent("Streams Used", value: "1 of 10 (this iPad)")
-                LabeledContent("Area Used", value: "About 17 of 2,500 sq deg")
+                LabeledContent("This iPad Uses", value: "1 Stream of \(store.cellStreamLimit > 0 ? "\(store.cellStreamLimit)" : "10")")
+                LabeledContent("Area Used", value: "About 17 of \(store.cellAreaLimit > 0 ? store.cellAreaLimit.formatted(.number.precision(.fractionLength(0))) : "2,500") sq deg")
             } footer: {
-                Text("The selected ship is followed by its ID wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
+                Text("Each iPad or device running Ship Hunter uses 1 stream. Open Waters doesn't report how many are open elsewhere; if all are in use, Cellular AIS says so and this iPad reconnects when one frees up. The selected ship is followed by its ID wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
             }
         }
         .navigationTitle("Cellular AIS Source")
