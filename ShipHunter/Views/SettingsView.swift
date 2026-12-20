@@ -322,9 +322,16 @@ struct CellSourceView: View {
                 ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
             }
             Picker("Most Ships Shown", selection: $s.cellMaxShips) {
-                ForEach([100, 200, 400], id: \.self) { Text("\($0)").tag($0) }
+                ForEach([200, 400, 800, 2000], id: \.self) { Text($0.formatted()).tag($0) }
             }
             LabeledContent("Area", value: "100 nm Around You + Map on Screen")
+            Section {
+                LabeledContent("Plan", value: "Open Waters Region")
+                LabeledContent("Streams Used", value: "1 of 10 (this iPad)")
+                LabeledContent("Area Used", value: "About 17 of 2,500 sq deg")
+            } footer: {
+                Text("The selected ship is followed by its ID wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
+            }
         }
         .navigationTitle("Cellular AIS Source")
         .onAppear { tokenAtOpen = settings.cellToken }

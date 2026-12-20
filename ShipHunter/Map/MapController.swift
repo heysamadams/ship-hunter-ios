@@ -108,6 +108,18 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             style.addLayer(l)
         }
 
+        // Source dot (prototype .mk .src): 12 pt, white 2 pt edge, blue = AIS (our receiver),
+        // green = CELL; upper right of the ship, hidden when zoomed out past 10.
+        image("src-ais") { MapImages.dot(hex: "#0A7CFF") }
+        image("src-cell") { MapImages.dot(hex: "#2FA84F") }
+        for (id, src, minZ) in [("psrc", parked, 13.0), ("ssrc", ships, 10.0)] {
+            let l = MLNSymbolStyleLayer(identifier: id, source: src)
+            configureIcon(l, image: NSExpression(forKeyPath: "src"), rotate: false)
+            l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 18, dy: -16)))
+            l.minimumZoomLevel = Float(minZ)
+            style.addLayer(l)
+        }
+
         // Names (images, below the icon). Names show from zoom 13; the selected ship always.
         for (id, src, pred, minZ) in [("names", ships, "sel == NO", 13.0), ("pnames", parked, "sel == NO", 13.0), ("selname", ships, "sel == YES", 0.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
@@ -267,7 +279,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             let sel = s.id == store.selectedID
             let rot = isMoving ? (r.cog ?? r.heading ?? 0) : (mapView?.direction ?? 0)
             f.attributes = ["id": s.id, "icon": iconName, "label": labelName, "rot": rot,
-                            "sel": sel, "old": s.isOld]
+                            "sel": sel, "old": s.isOld, "src": s.source == .cell ? "src-cell" : "src-ais"]
             if isMoving, !s.isOld, let cog = r.cog {
                 var c = [r.coord, Nav.destination(r.coord, nm: r.sog * 0.1, bearing: cog)]
                 let l = MLNPolylineFeature(coordinates: &c, count: 2)

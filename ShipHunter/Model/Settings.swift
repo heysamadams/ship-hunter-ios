@@ -54,7 +54,6 @@ final class AppSettings {
     /// What the feed uses: a token typed in Settings wins, else the built-in one.
     var cellToken: String { cellAPIKey.isEmpty ? Self.builtInToken : cellAPIKey }
     var cellAPIKey: String { didSet { Keychain.set(cellAPIKey.trimmingCharacters(in: .whitespacesAndNewlines), for: "cxkey") } }   // Keychain, not UserDefaults
-    var cellInterval: Int { didSet { d.set(cellInterval, forKey: "cxint") } }   // seconds
     var cellMaxAgeMin: Int { didSet { d.set(cellMaxAgeMin, forKey: "cxage") } }
     var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax") } }
 
@@ -63,7 +62,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
                        "appear", "wake", "clk", "clkz", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "cell", "cxint", "cxage", "cxmax"]
+                       "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -87,7 +86,7 @@ final class AppSettings {
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
-        cellOn = fresh.cellOn; cellInterval = fresh.cellInterval
+        cellOn = fresh.cellOn
         cellMaxAgeMin = fresh.cellMaxAgeMin; cellMaxShips = fresh.cellMaxShips
         return true
     }
@@ -134,7 +133,7 @@ final class AppSettings {
         }
         d.removeObject(forKey: "cxkey")
         cellAPIKey = Keychain.get("cxkey")
-        cellInterval = i("cxint", 30)
+        d.removeObject(forKey: "cxint")   // polling interval removed: CELL is a live stream now
         cellMaxAgeMin = i("cxage", 15)
         cellMaxShips = i("cxmax", 400)
         demoMode = b("demo", false)

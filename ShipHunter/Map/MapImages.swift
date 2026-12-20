@@ -94,6 +94,16 @@ enum MapImages {
     }
 
     /// A text pill (ship names, ring tags "5 nm").
+    /// Source dot: 12 pt circle with a 2 pt white edge (prototype `.mk .src`).
+    static func dot(hex: String) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { _ in
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 16, height: 16)).fill()
+            UIColor(hex: hex).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 2, y: 2, width: 12, height: 12)).fill()
+        }
+    }
+
     static func pill(_ text: String, dark: Bool, bold: Bool = true, size: CGFloat = 13, pad: CGSize = CGSize(width: 7, height: 2)) -> UIImage {
         let font = UIFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
         let fg = dark ? UIColor(hex: "#F2F3F5") : UIColor(hex: "#1B2230")
