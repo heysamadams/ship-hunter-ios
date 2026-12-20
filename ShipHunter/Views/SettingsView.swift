@@ -121,7 +121,7 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Source", value: "\(s.cellProvider.short) · \(s.cellInterval) s")
+                        LabeledContent("Cellular AIS Source", value: "Open Waters · \(s.cellInterval) s")
                     }
                     LabeledContent("Messages Received", value: (store.logCounts.values.reduce(0, +)).formatted())
                 } header: { Text("Receiver") } footer: {
@@ -301,21 +301,19 @@ struct CellSourceView: View {
     var body: some View {
         @Bindable var s = settings
         Form {
-            Picker("Data Provider", selection: $s.cellProvider) { ForEach(CellProvider.allCases) { Text($0.title).tag($0) } }
+            LabeledContent("Data Provider", value: "Open Waters")
             Section {
-                LabeledContent(s.cellProvider == .openWaters ? "API Token" : "API Key") {
-                    SecureField(s.cellProvider == .openWaters ? (AppSettings.builtInToken.isEmpty ? "Optional" : "Built In") : "Key", text: $s.cellAPIKey)
+                LabeledContent("API Token") {
+                    SecureField(AppSettings.builtInToken.isEmpty ? "Optional" : "Built In", text: $s.cellAPIKey)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .multilineTextAlignment(.trailing).frame(width: 240)
                 }
             } footer: {
-                if s.cellProvider == .openWaters {
-                    Text(!s.cellAPIKey.isEmpty
+                Text(!s.cellAPIKey.isEmpty
                          ? "Using the token typed here. It's kept in this iPad's Keychain and isn't included in Export Settings."
                          : AppSettings.builtInToken.isEmpty
                            ? "No token: Open Waters is free for personal use only. Add your commercial token here, or build it into the app."
                            : "Using the commercial token built into the app. Leave this empty unless you want to use a different one.")
-                }
             }
             Picker("Update Every", selection: $s.cellInterval) {
                 Text("15 s").tag(15); Text("30 s").tag(30); Text("1 min").tag(60); Text("2 min").tag(120)

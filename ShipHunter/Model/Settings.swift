@@ -46,7 +46,6 @@ final class AppSettings {
 
     // Cellular AIS
     var cellOn: Bool { didSet { d.set(cellOn, forKey: "cell") } }
-    var cellProvider: CellProvider { didSet { d.set(cellProvider.rawValue, forKey: "cxp") } }
     /// Token built into the app from Secrets.xcconfig on Sam's Mac (empty if that file is missing).
     static let builtInToken: String = {
         let t = (Bundle.main.object(forInfoDictionaryKey: "OpenWatersToken") as? String ?? "").trimmingCharacters(in: .whitespaces)
@@ -64,7 +63,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
                        "appear", "wake", "clk", "clkz", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "cell", "cxp", "cxint", "cxage", "cxmax"]
+                       "ais", "rxp", "rxip", "rxport", "cell", "cxint", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -88,7 +87,7 @@ final class AppSettings {
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
-        cellOn = fresh.cellOn; cellProvider = fresh.cellProvider; cellInterval = fresh.cellInterval
+        cellOn = fresh.cellOn; cellInterval = fresh.cellInterval
         cellMaxAgeMin = fresh.cellMaxAgeMin; cellMaxShips = fresh.cellMaxShips
         return true
     }
@@ -128,7 +127,7 @@ final class AppSettings {
         rxHost = s("rxip", "192.168.4.1")
         rxPort = i("rxport", 10110)
         cellOn = b("cell", true)
-        cellProvider = CellProvider(rawValue: s("cxp", "openwaters")) ?? .openWaters
+        d.removeObject(forKey: "cxp")   // provider choice removed: Open Waters only (Sam, 2026-12-20)
         // Older builds kept the key in UserDefaults; move it into the Keychain once.
         if let legacy = d.string(forKey: "cxkey"), !legacy.isEmpty, Keychain.get("cxkey").isEmpty {
             Keychain.set(legacy, for: "cxkey")
@@ -213,16 +212,4 @@ enum RxProtocol: String, CaseIterable, Identifiable {
     case tcp, udp
     var id: String { rawValue }
     var title: String { rawValue.uppercased() }
-}
-enum CellProvider: String, CaseIterable, Identifiable {
-    case openWaters = "openwaters", myShipTracking = "mst", datalastic
-    var id: String { rawValue }
-    var short: String { switch self { case .openWaters: "Open Waters"; case .myShipTracking: "MyShipTracking"; case .datalastic: "Datalastic" } }
-    var title: String {
-        switch self {
-        case .openWaters: "Open Waters"
-        case .myShipTracking: "MyShipTracking (Paid)"
-        case .datalastic: "Datalastic (Paid)"
-        }
-    }
 }

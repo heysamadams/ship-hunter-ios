@@ -6,7 +6,6 @@ import CoreLocation
 /// Free without a token (personal use, area <= 100 sq deg); Sam's commercial token goes in
 /// `Authorization: Bearer <token>` (spec: https://ais.openwaters.io/openapi.json).
 /// Every request must send a User-Agent naming the app, version and a URL.
-/// Other paid providers are listed in Settings but not wired up yet.
 struct CellVessel {
     var mmsi: Int
     var name: String?
@@ -18,12 +17,10 @@ struct CellVessel {
 }
 
 enum CellFeedError: LocalizedError {
-    case notSupported(String)
     case http(Int)
     case tokenRefused
     var errorDescription: String? {
         switch self {
-        case .notSupported(let p): "\(p) isn't connected yet"
         case .tokenRefused: "Open Waters refused the token. Check it in Settings"
         case .http(let c): "Server error \(c)"
         }
@@ -39,8 +36,7 @@ struct CellFeed {
         return "ShipHunter-iPad/\(v) (https://heysamadams.github.io/ship-hunter/)"
     }()
 
-    func fetch(provider: CellProvider, box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> [CellVessel] {
-        guard provider == .openWaters else { throw CellFeedError.notSupported(provider.title) }
+    func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> [CellVessel] {
         let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
         var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m")!)
         req.timeoutInterval = 15
