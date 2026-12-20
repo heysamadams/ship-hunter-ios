@@ -40,6 +40,31 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle(isOn: $s.aisOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Hunter AIS")
+                            Text(s.aisOn ? statusText : "Off · Using CELL Only").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    NavigationLink { ConnectionView() } label: {
+                        LabeledContent("Ship Hunter Connection",
+                                       value: s.rxProtocol.title + " · " + (s.rxProtocol == .tcp ? "\(s.rxHost) : \(s.rxPort)" : "Port \(s.rxPort)"))
+                    }
+                    Toggle(isOn: $s.cellOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Cellular AIS")
+                            Text(store.cellStatus).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    NavigationLink { CellSourceView() } label: {
+                        LabeledContent("Cellular AIS Source", value: "Open Waters · Live")
+                    }
+                    LabeledContent("Messages Received", value: (store.logCounts.values.reduce(0, +)).formatted())
+                } header: { Text("Receiver") } footer: {
+                    Text("Join the AIS-Mini Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
+                }
+
+                Section {
                     LabeledContent("Offline Map", value: "Coming Soon")
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle("Depth Lines", isOn: $s.showDepth)
@@ -101,31 +126,6 @@ struct SettingsView: View {
                         Text("12-Hour (2:30 PM)").tag(true)
                     }
                     Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
-                }
-
-                Section {
-                    Toggle(isOn: $s.aisOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Hunter AIS")
-                            Text(s.aisOn ? statusText : "Off · Using CELL Only").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    NavigationLink { ConnectionView() } label: {
-                        LabeledContent("Ship Hunter Connection",
-                                       value: s.rxProtocol.title + " · " + (s.rxProtocol == .tcp ? "\(s.rxHost) : \(s.rxPort)" : "Port \(s.rxPort)"))
-                    }
-                    Toggle(isOn: $s.cellOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Cellular AIS")
-                            Text(store.cellStatus).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Source", value: "Open Waters · Live")
-                    }
-                    LabeledContent("Messages Received", value: (store.logCounts.values.reduce(0, +)).formatted())
-                } header: { Text("Receiver") } footer: {
-                    Text("Join the AIS-Mini Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
                 Section("Diagnostics") {
