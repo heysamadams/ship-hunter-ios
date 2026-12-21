@@ -61,8 +61,7 @@ Files dropped into the `ShipHunter` folder are added to the app automatically (X
 ## Data licences (Open Waters CELL ships)
 
 CELL ships come from Open Waters on Sam's paid Region plan: the raw AIS feed (`wss://ais.openwaters.io/v1/nmea?bbox=...`,
-about 120 bytes a report, decoded by `AISDecoder`), plus `/v1/vessels` snapshots. If the raw feed is refused the app falls back
-to the JSON stream (`/v1/stream`, about 780 bytes a report) by itself. Plan:
+about 120 bytes a report, decoded by `AISDecoder`), plus `/v1/vessels` snapshots. The stream is compressed (permessage-deflate). There is no JSON fallback. Plan:
 Region plan (commercial use, 2,500 square degrees, 10 streams). The app follows https://openwaters.io/ais/faq/license/:
 
 | Rule | How the app meets it |

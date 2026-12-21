@@ -1,15 +1,10 @@
 import Foundation
 
-/// Live Open Waters stream. Two wire formats:
-/// - RAW (default): wss://ais.openwaters.io/v1/nmea?bbox=s,w,n,e (repeatable). Plain AIS sentences, each
-///   with a TAG block `\s:<station>,c:<unix time>,t:<licence>*hh\!AIVDM,...`. About 120 bytes a report
-///   instead of ~780, so roughly a sixth of the cellular data (Sam, 2026-12-20, to get near SEAiq's ~7.5 MB/h).
-///   Plans include it ("The feeder and plan allowances come with the raw NMEA feed", aiscast docs/limits.md).
-///   Boxes are in the URL, so a new area means a reconnect (rare: the area is snapped to a grid).
-/// - JSON (fallback if RAW is refused): wss://ais.openwaters.io/v1/stream, described below.
-/// Server says `welcome` (with the token's limits), we send
-/// `{"type":"subscribe","bbox":[[s,w,n,e],...],"mmsi":[...]}` (boxes and MMSIs are ORed),
-/// then every AIS message in those boxes, or from those MMSIs, arrives as an `event` frame.
+/// Live Open Waters raw AIS feed: wss://ais.openwaters.io/v1/nmea?bbox=s,w,n,e (repeatable), compressed
+/// (permessage-deflate, see DeflateSocket). Plain AIS sentences, each with a TAG block
+/// `\s:<station>,c:<unix time>,t:<licence>*hh\!AIVDM,...`. Plans include it ("The feeder and plan allowances
+/// come with the raw NMEA feed", aiscast docs/limits.md). Boxes are in the URL, so a new area means a
+/// reconnect (rare: the area is snapped to a grid). Raw only, no JSON fallback (Sam, 2026-12-21).
 /// One socket per iPad (Sam's plan allows 10 streams, 2,500 square degrees).
 struct CellEvent {
     var mmsi: Int
@@ -80,28 +75,19 @@ final class CellStream {
     private var token = ""
     private var boxes: [[Double]] = []
     private var mmsi: [Int] = []
-    private var sent = ""
-    private var welcomed = false
     private var running = false
     private var backoff: Double = 1
-    private(set) var raw = true          // RAW NMEA feed; false after it's refused, for the rest of the session
     private var rawHeard = false
-    private var rawFailures = 0
     private var deflate = true           // ask for compression; off for the session if inflating ever fails
     private let decoder = AISDecoder()
     private var ping: Timer?
     private var lastHeard = Date()
-    private let iso: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
-    }()
-    private let isoPlain = ISO8601DateFormatter()
 
     func start(token: String) {
         stop()
         self.token = token
         running = true
         backoff = 1
-        raw = true; rawFailures = 0
         connect()   // waits for the first area when nothing is known yet
     }
 
@@ -109,7 +95,6 @@ final class CellStream {
         running = false
         ping?.invalidate(); ping = nil
         sock?.cancel(); sock = nil
-        welcomed = false; sent = ""
         diag.connected = false; diag.status = "Off"; diag.connectedAt = nil
         onState?(.off)
     }
@@ -119,26 +104,19 @@ final class CellStream {
         let changed = boxes != self.boxes
         self.boxes = boxes
         self.mmsi = mmsi
-        if raw {
-            // The raw feed takes its boxes in the URL: reconnect when they change.
-            guard running, changed || sock == nil else { return }
-            sock?.cancel(); sock = nil
-            connect()
-        } else {
-            sendSubscription()
-        }
+        // The raw feed takes its boxes in the URL: reconnect when they change.
+        guard running, changed || sock == nil else { return }
+        sock?.cancel(); sock = nil
+        connect()
     }
 
     private func connect() {
         guard running else { return }
-        var url = URL(string: "wss://ais.openwaters.io/v1/stream")!
-        if raw {
-            guard !boxes.isEmpty else { return }
-            var c = URLComponents(string: "wss://ais.openwaters.io/v1/nmea")!
-            c.queryItems = boxes.map { b in URLQueryItem(name: "bbox", value: b.map { String(format: "%.3f", $0) }.joined(separator: ",")) }
-            url = c.url!
-            rawHeard = false
-        }
+        guard !boxes.isEmpty else { return }
+        var c = URLComponents(string: "wss://ais.openwaters.io/v1/nmea")!
+        c.queryItems = boxes.map { b in URLQueryItem(name: "bbox", value: b.map { String(format: "%.3f", $0) }.joined(separator: ",")) }
+        let url = c.url!
+        rawHeard = false
         var headers = ["User-Agent": CellFeed.userAgent]
         if !token.isEmpty { headers["Authorization"] = "Bearer \(token)" }
         let s = DeflateSocket(url: url, headers: headers, deflate: deflate)
@@ -158,14 +136,13 @@ final class CellStream {
                 self.diag.packets += 1
                 self.diag.lastData = Date()
                 self.diag.decodedBytes += text.utf8.count
-                if self.raw { self.handleRaw(text) } else { self.handle(Data(text.utf8)) }
+                self.handleRaw(text)
             case .closed(let status, let reason):
                 self.dropped(s, status: status, reason: reason)
             }
         }
-        welcomed = false; sent = ""
         onState?(.connecting)
-        diag.feed = raw ? "Raw AIS" : "Standard Stream"
+        diag.feed = "Raw AIS"
         diag.status = "Connecting"; diag.connected = false; diag.connectedAt = nil
         if diag.firstConnect == nil { diag.firstConnect = Date() }
         lastHeard = Date()
@@ -186,21 +163,15 @@ final class CellStream {
     private func dropped(_ s: DeflateSocket, status: Int?, reason: String) {
         guard sock === s else { return }
         sock = nil
-        welcomed = false; sent = ""
         guard running else { return }
         note(error: status.map { "Connection refused (HTTP \($0))" } ?? reason)
         if reason == "Decompression failed" { deflate = false }
         diag.connected = false; diag.status = "Reconnecting"; diag.connectedAt = nil
-        if raw && !rawHeard {
-            // Refused before anything arrived. A 401 means the token has no raw feed: use the JSON stream.
-            if status == 429 {
-                // Every stream on the plan is open elsewhere; keep trying the raw feed.
-                onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
-            } else {
-                rawFailures += 1
-                if status == 401 || status == 403 || rawFailures >= 3 { raw = false }
-                onState?(.failed("Reconnecting…"))
-            }
+        if status == 429 {
+            // Every stream on the plan is open elsewhere; keeps trying.
+            onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
+        } else if status == 401 || status == 403 {
+            onState?(.failed("Open Waters refused the token. Check it in Settings"))
         } else {
             onState?(.failed("Reconnecting…"))
         }
@@ -212,48 +183,10 @@ final class CellStream {
         }
     }
 
-    private func sendSubscription() {
-        guard welcomed, let s = sock, !(boxes.isEmpty && mmsi.isEmpty) else { return }
-        let sub: [String: Any] = ["type": "subscribe", "bbox": boxes, "mmsi": mmsi]
-        guard let d = try? JSONSerialization.data(withJSONObject: sub), let str = String(data: d, encoding: .utf8), str != sent else { return }
-        sent = str
-        s.send(text: str)
-    }
-
-    private func handle(_ data: Data) {
-        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let type = o["type"] as? String else { return }
-        switch type {
-        case "welcome":
-            welcomed = true
-            backoff = 1
-            diag.connected = true; diag.status = "Connected"; diag.connectedAt = Date()
-            if let lim = o["limits"] as? [String: Any] {
-                onLimits?((lim["conns"] as? NSNumber)?.intValue ?? 0, (lim["area"] as? NSNumber)?.doubleValue ?? 0)
-            }
-            onState?(.live)
-            sendSubscription()
-        case "error":
-            let e = (o["error"] as? String) ?? "Stream error"
-            note(error: e)
-            if e.range(of: "concurrent", options: .caseInsensitive) != nil {
-                // Over the plan's stream limit: every stream is open on other iPads or devices.
-                onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
-            } else if e.range(of: "token", options: .caseInsensitive) != nil {
-                onState?(.failed("Open Waters refused the token. Check it in Settings"))
-            } else {
-                onState?(.failed(e))
-            }
-        case "event":
-            keep(line: String(decoding: data.prefix(300), as: UTF8.self))
-            if let ev = parse(o) { diag.reports += 1; diag.lastReport = Date(); onEvent?(ev) }
-        default: break
-        }
-    }
-
     /// One raw frame: one AIS message, as one or more TAG-blocked sentences joined by CRLF.
     private func handleRaw(_ text: String) {
         if !rawHeard {
-            rawHeard = true; rawFailures = 0; backoff = 1; onState?(.live)
+            rawHeard = true; backoff = 1; onState?(.live)
             diag.connected = true; diag.status = "Connected"; diag.connectedAt = Date()
         }
         var station = "", time = Date()
@@ -287,33 +220,5 @@ final class CellStream {
                                    destination: (dest?.isEmpty == false) ? dest : nil, isUTCResponse: false))
             }
         }
-    }
-
-    private func parse(_ o: [String: Any]) -> CellEvent? {
-        guard let mmsi = (o["mmsi"] as? NSNumber)?.intValue,
-              let ts = o["time"] as? String, let time = iso.date(from: ts) ?? isoPlain.date(from: ts) else { return nil }
-        let source = (o["source"] as? String) ?? ""
-        let m = (o["message"] as? [String: Any]) ?? [:]
-        let msgType = (o["msg_type"] as? String) ?? ""
-        func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
-        let lr = msgType == "LongRangeAisBroadcastMessage"
-        let cog = num(m["Cog"]).flatMap { $0 < (lr ? 511 : 360) ? $0 : nil }
-        let sog = num(m["Sog"]).flatMap { $0 < (lr ? 63 : 102.3) ? $0 : nil }
-        let hdg = num(m["TrueHeading"]).flatMap { $0 < 360 ? $0 : nil }
-        let nav = (m["NavigationalStatus"] as? NSNumber)?.intValue
-        let reportA = m["ReportA"] as? [String: Any], reportB = m["ReportB"] as? [String: Any]
-        let name = ((m["Name"] as? String) ?? (reportA?["Name"] as? String))?.trimmingCharacters(in: .whitespaces)
-        let type = (m["Type"] as? NSNumber)?.intValue ?? (reportB?["ShipType"] as? NSNumber)?.intValue
-        let dest = (m["Destination"] as? String)?.trimmingCharacters(in: .whitespaces)
-        return CellEvent(mmsi: mmsi, time: time,
-                         sourceKind: String(source.split(separator: ":").first ?? ""),
-                         attribution: o["attribution"] as? String,
-                         msgType: msgType, lat: num(o["lat"]), lon: num(o["lon"]),
-                         cog: cog, sog: sog, heading: hdg,
-                         navStatus: (nav == 15) ? nil : nav,
-                         name: (name?.isEmpty == false) ? name : nil,
-                         shipType: (type ?? 0) > 0 ? type : nil,
-                         destination: (dest?.isEmpty == false) ? dest : nil,
-                         isUTCResponse: msgType == "BaseStationReport" && (m["MessageID"] as? NSNumber)?.intValue == 11)
     }
 }

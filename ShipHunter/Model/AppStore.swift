@@ -44,8 +44,7 @@ final class AppStore {
         return Array(Set(kinds.map { cellCreditByKind[$0] ?? "Open Waters AIS (https://openwaters.io/ais/)" })).sorted()
     }
     var showDataSources = false
-    /// Which Open Waters feed is open: "Raw AIS" (small) or "Standard Stream" (the fallback, about 6x the data).
-    var cellFeedName: String { cellStream.raw ? "Raw AIS" : "Standard Stream" }
+    var cellFeedName: String { "Raw AIS" }
     var rxDiag = RxDiag()            // receiver (Pico) counters for Settings → Ship Hunter Connection → Diagnostics
     var cellDiag = CellDiag()        // copied from the stream once a second for the Diagnostics page
     var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
