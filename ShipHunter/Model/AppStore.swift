@@ -175,16 +175,23 @@ final class AppStore {
         }
     }
 
-    /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots when it moved a lot or every 5 min.
+    /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots what's new.
     private func refreshCellArea() async {
         guard settings.cellOn else { return }
         let area = CellArea(around: me?.coord ?? map.centre, view: map.cellBox(me: nil), selected: selectedID,
                             selectedAt: selectedID.flatMap { ships[$0]?.report?.coord })
         let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
+        let oldBoxes = lastArea?.boxes ?? []
         if area != lastArea { cellStream.subscribe(boxes: area.boxes, mmsi: area.mmsi); lastArea = area }
-        if moved || Date().timeIntervalSince(lastSnapshot) > 300 {
+        // A full snapshot at start, after a big move, and every 15 min (every 5 while the stream is down).
+        // A pan that only adds a map box fetches just that box: the stream already covers the rest.
+        let every: TimeInterval = streamLive ? 900 : 300
+        if moved || Date().timeIntervalSince(lastSnapshot) > every {
             lastSnapshot = Date()
             await pollCell(boxes: area.boxes)
+        } else {
+            let added = area.boxes.filter { !oldBoxes.contains($0) && $0 != area.heli }
+            if !added.isEmpty { await pollCell(boxes: added) }
         }
     }
 
@@ -490,7 +497,7 @@ struct CellArea: Equatable {
 
     /// True while the new area is still mostly the old one (no new snapshot needed).
     func heliBoxCovers(_ o: CellArea) -> Bool {
-        abs(centre[0] - o.centre[0]) < 0.3 && abs(centre[1] - o.centre[1]) < 0.5 && view == o.view
+        abs(centre[0] - o.centre[0]) < 0.3 && abs(centre[1] - o.centre[1]) < 0.5
     }
 }
 

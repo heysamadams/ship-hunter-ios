@@ -395,6 +395,7 @@ struct CellDiagnosticsView: View {
                 row("AIS Reports Received", d.reports.formatted())
                 row("Errors", d.errors.formatted())
                 row("Last Error", d.lastError ?? "None")
+                if let l = d.lastErrorLine { row("Last Error Sentence", l) }
             }
             Section("Network") {
                 row("Connected", d.connected ? "Yes" : "No")
@@ -402,7 +403,8 @@ struct CellDiagnosticsView: View {
                 row("Feed", d.feed)
                 row("Server", d.host)
                 row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
-                row("Data Received", d.totalBytes.formatted(), sub: "Number of bytes transferred so far")
+                row("Compression", d.compressed ? String(format: "On · %.1fx smaller", d.streamBytes > 0 ? Double(d.decodedBytes) / Double(d.streamBytes) : 1) : "Off")
+                row("Data Received", d.totalBytes.formatted(), sub: "Bytes over the network so far (stream + snapshots)")
                 row("Data Use", rate(d, now), sub: "Average since the app opened (stream + snapshots)")
                 row("Connection Time", d.connectedAt.map { dur(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to server")
                 row("Idle Time", idle(d.lastData, now), sub: "Time since last data received")
@@ -418,7 +420,7 @@ struct CellDiagnosticsView: View {
             } header: {
                 Text("Received Raw Data")
             } footer: {
-                Text("Byte counts are what the app receives after decompression, so the real cellular use may be a little lower. Newest line first.")
+                Text("Byte counts are what came over the network, compressed. Newest line first.")
             }
         }
         .navigationTitle("Diagnostics")

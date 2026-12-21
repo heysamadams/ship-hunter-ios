@@ -43,8 +43,11 @@ struct CellDiag {
     var reports = 0                 // AIS reports decoded from them
     var errors = 0                  // dropped or refused connections, bad sentences
     var lastError: String?
-    var streamBytes = 0             // stream payload bytes (all connections this session)
-    var snapshotBytes = 0           // /v1/vessels snapshot bytes (as decoded; the wire may be gzip-smaller)
+    var lastErrorLine: String?
+    var compressed = false          // permessage-deflate agreed with the server
+    var streamBytes = 0             // stream bytes on the wire, compressed (all connections this session)
+    var decodedBytes = 0            // the same messages after decompression
+    var snapshotBytes = 0           // /v1/vessels snapshot bytes on the wire (gzip)
     var firstConnect: Date?         // for MB per hour
     var connectedAt: Date?
     var lastData: Date?
@@ -53,12 +56,15 @@ struct CellDiag {
     var totalBytes: Int { streamBytes + snapshotBytes }
 }
 
-final class CellStream: NSObject, URLSessionWebSocketDelegate {
+final class CellStream {
     enum State: Equatable { case off, connecting, live, failed(String) }
 
     private(set) var diag = CellDiag()
     func addSnapshotBytes(_ n: Int) { diag.snapshotBytes += n }
-    private func note(error e: String) { diag.errors += 1; diag.lastError = e }
+    private func note(error e: String, line: String? = nil) {
+        diag.errors += 1; diag.lastError = e
+        if let line { diag.lastErrorLine = line }
+    }
     private func keep(line: String) {
         diag.rawLines.append(line)
         if diag.rawLines.count > 40 { diag.rawLines.removeFirst(diag.rawLines.count - 40) }
@@ -70,8 +76,7 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
     /// Open Waters doesn't say how many streams are open on other devices, only refuses one over the limit.
     var onLimits: ((_ streams: Int, _ area: Double) -> Void)?
 
-    private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
-    private var task: URLSessionWebSocketTask?
+    private var sock: DeflateSocket?
     private var token = ""
     private var boxes: [[Double]] = []
     private var mmsi: [Int] = []
@@ -82,8 +87,10 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
     private(set) var raw = true          // RAW NMEA feed; false after it's refused, for the rest of the session
     private var rawHeard = false
     private var rawFailures = 0
+    private var deflate = true           // ask for compression; off for the session if inflating ever fails
     private let decoder = AISDecoder()
     private var ping: Timer?
+    private var lastHeard = Date()
     private let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
@@ -101,7 +108,7 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
     func stop() {
         running = false
         ping?.invalidate(); ping = nil
-        task?.cancel(with: .goingAway, reason: nil); task = nil
+        sock?.cancel(); sock = nil
         welcomed = false; sent = ""
         diag.connected = false; diag.status = "Off"; diag.connectedAt = nil
         onState?(.off)
@@ -114,8 +121,8 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         self.mmsi = mmsi
         if raw {
             // The raw feed takes its boxes in the URL: reconnect when they change.
-            guard running, changed || task == nil else { return }
-            task?.cancel(with: .goingAway, reason: nil); task = nil
+            guard running, changed || sock == nil else { return }
+            sock?.cancel(); sock = nil
             connect()
         } else {
             sendSubscription()
@@ -132,70 +139,60 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
             url = c.url!
             rawHeard = false
         }
-        var req = URLRequest(url: url)
-        req.setValue(CellFeed.userAgent, forHTTPHeaderField: "User-Agent")
-        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let t = session.webSocketTask(with: req)
-        t.maximumMessageSize = 4 << 20
-        task = t
+        var headers = ["User-Agent": CellFeed.userAgent]
+        if !token.isEmpty { headers["Authorization"] = "Bearer \(token)" }
+        let s = DeflateSocket(url: url, headers: headers, deflate: deflate)
+        sock = s
+        s.onWireBytes = { [weak self, weak s] n in
+            guard let self, let s, self.sock === s else { return }
+            self.diag.streamBytes += n
+        }
+        s.onEvent = { [weak self, weak s] ev in
+            guard let self, let s, self.sock === s else { return }
+            switch ev {
+            case .open(let compressed):
+                self.diag.compressed = compressed
+                self.lastHeard = Date()
+            case .text(let text):
+                self.lastHeard = Date()
+                self.diag.packets += 1
+                self.diag.lastData = Date()
+                self.diag.decodedBytes += text.utf8.count
+                if self.raw { self.handleRaw(text) } else { self.handle(Data(text.utf8)) }
+            case .closed(let status, let reason):
+                self.dropped(s, status: status, reason: reason)
+            }
+        }
         welcomed = false; sent = ""
         onState?(.connecting)
         diag.feed = raw ? "Raw AIS" : "Standard Stream"
         diag.status = "Connecting"; diag.connected = false; diag.connectedAt = nil
         if diag.firstConnect == nil { diag.firstConnect = Date() }
-        t.resume()
-        receive(on: t)
+        lastHeard = Date()
+        s.start()
         ping?.invalidate()
-        ping = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { [weak self, weak t] _ in
-            t?.sendPing { err in if err != nil { DispatchQueue.main.async { self?.dropped(t) } } }
-        }
-    }
-
-    private func receive(on t: URLSessionWebSocketTask) {
-        t.receive { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self, self.task === t else { return }
-                switch result {
-                case .success(let msg):
-                    self.diag.packets += 1
-                    self.diag.lastData = Date()
-                    switch msg {
-                    case .string(let s): self.diag.streamBytes += s.utf8.count
-                    case .data(let d): self.diag.streamBytes += d.count
-                    @unknown default: break
-                    }
-                    if self.raw {
-                        switch msg {
-                        case .string(let s): self.handleRaw(s)
-                        case .data(let d): self.handleRaw(String(decoding: d, as: UTF8.self))
-                        @unknown default: break
-                        }
-                    } else {
-                        switch msg {
-                        case .string(let s): self.handle(Data(s.utf8))
-                        case .data(let d): self.handle(d)
-                        @unknown default: break
-                        }
-                    }
-                    self.receive(on: t)
-                case .failure:
-                    self.dropped(t)
-                }
+        ping = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { [weak self, weak s] _ in
+            guard let self, let s, self.sock === s else { return }
+            // Nothing for 90 s (the server pings every so often too): treat the link as dead.
+            if Date().timeIntervalSince(self.lastHeard) > 90 {
+                s.cancel()
+                self.dropped(s, status: nil, reason: "No data for 90 s")
+            } else {
+                s.ping()
             }
         }
     }
 
-    private func dropped(_ t: URLSessionWebSocketTask?) {
-        guard let t, task === t else { return }
-        task = nil
+    private func dropped(_ s: DeflateSocket, status: Int?, reason: String) {
+        guard sock === s else { return }
+        sock = nil
         welcomed = false; sent = ""
         guard running else { return }
-        let code = (t.response as? HTTPURLResponse)?.statusCode
-        note(error: code.map { "Connection refused (HTTP \($0))" } ?? (t.error?.localizedDescription ?? "Connection closed"))
+        note(error: status.map { "Connection refused (HTTP \($0))" } ?? reason)
+        if reason == "Decompression failed" { deflate = false }
         diag.connected = false; diag.status = "Reconnecting"; diag.connectedAt = nil
         if raw && !rawHeard {
             // Refused before anything arrived. A 401 means the token has no raw feed: use the JSON stream.
-            let status = (t.response as? HTTPURLResponse)?.statusCode
             if status == 429 {
                 // Every stream on the plan is open elsewhere; keep trying the raw feed.
                 onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
@@ -210,17 +207,17 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
         let wait = backoff
         backoff = min(backoff * 2, 30)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-            guard let self, self.running, self.task == nil else { return }
+            guard let self, self.running, self.sock == nil else { return }
             self.connect()
         }
     }
 
     private func sendSubscription() {
-        guard welcomed, let t = task, !(boxes.isEmpty && mmsi.isEmpty) else { return }
+        guard welcomed, let s = sock, !(boxes.isEmpty && mmsi.isEmpty) else { return }
         let sub: [String: Any] = ["type": "subscribe", "bbox": boxes, "mmsi": mmsi]
-        guard let d = try? JSONSerialization.data(withJSONObject: sub), let s = String(data: d, encoding: .utf8), s != sent else { return }
-        sent = s
-        t.send(.string(s)) { _ in }
+        guard let d = try? JSONSerialization.data(withJSONObject: sub), let str = String(data: d, encoding: .utf8), str != sent else { return }
+        sent = str
+        s.send(text: str)
     }
 
     private func handle(_ data: Data) {
@@ -273,7 +270,7 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
             keep(line: String(line))
             let text = String(sentence)
             guard let m = decoder.decode(line: text) else {
-                if !AISDecoder.checksumOK(text) { note(error: "Bad checksum") }
+                if !AISDecoder.checksumOK(text) { note(error: "Bad checksum", line: String(line)) }
                 continue
             }
             diag.reports += 1; diag.lastReport = Date()
@@ -318,9 +315,5 @@ final class CellStream: NSObject, URLSessionWebSocketDelegate {
                          shipType: (type ?? 0) > 0 ? type : nil,
                          destination: (dest?.isEmpty == false) ? dest : nil,
                          isUTCResponse: msgType == "BaseStationReport" && (m["MessageID"] as? NSNumber)?.intValue == 11)
-    }
-
-    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
-        dropped(webSocketTask)
     }
 }

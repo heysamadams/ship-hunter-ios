@@ -59,7 +59,8 @@ struct CellFeed {
         req.timeoutInterval = 15
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, resp) = try await session.data(for: req)
+        let meter = ByteMeter()
+        let (data, resp) = try await session.data(for: req, delegate: meter)
         if let h = resp as? HTTPURLResponse, h.statusCode != 200 {
             if !token.isEmpty && (h.statusCode == 401 || h.statusCode == 403) { throw CellFeedError.tokenRefused }
             throw CellFeedError.http(h.statusCode)
@@ -89,7 +90,8 @@ struct CellFeed {
         for k in Set(vessels.map(\.sourceKind)) {
             credits[k] = CellLicence.complete(fc.attribution[k] ?? "Open Waters AIS (https://openwaters.io/ais/)")
         }
-        return (vessels, credits, data.count)
+        // Bytes on the wire (gzip), from the task's metrics; the decoded size is about 6x bigger.
+        return (vessels, credits, meter.bytes > 0 ? meter.bytes : data.count / 6)
     }
 
     private struct FeatureCollection: Decodable {
@@ -132,5 +134,13 @@ struct CellFeed {
             kind = v(.kind); mmsi = v(.mmsi); name = v(.name); type = v(.type); destination = v(.destination)
             nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen); source = v(.source)
         }
+    }
+}
+
+/// Reads how many body bytes a request really received (before gzip is undone).
+private final class ByteMeter: NSObject, URLSessionTaskDelegate {
+    var bytes = 0
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        bytes = metrics.transactionMetrics.reduce(0) { $0 + Int($1.countOfResponseBodyBytesReceived) }
     }
 }
