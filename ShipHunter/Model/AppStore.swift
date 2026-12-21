@@ -177,7 +177,7 @@ final class AppStore {
     /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots what's new.
     private func refreshCellArea() async {
         guard settings.cellOn else { return }
-        let area = CellArea(around: me?.coord ?? map.centre, view: map.cellBox(me: nil), selected: selectedID,
+        let area = CellArea(around: map.centre, view: map.cellBox(me: nil), selected: selectedID,
                             selectedAt: selectedID.flatMap { ships[$0]?.report?.coord })
         let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
         let oldBoxes = lastArea?.boxes ?? []
@@ -443,31 +443,37 @@ final class AppStore {
 }
 
 
-/// What the CELL stream watches: everything within 100 nm of the helicopter (Sam, 2026-12-20),
-/// plus the map on screen when it reaches further, plus the selected ship anywhere by MMSI.
-/// The stream only takes boxes, so it subscribes to the box around the 100 nm circle and the app
-/// keeps just the ships inside the circle (or on screen). About 17 square degrees at 49°N.
+/// What the CELL stream watches: everything within `radiusNM` of the MAP CENTRE, like SEAiq
+/// (Sam, 2026-12-21; was 100 nm around the helicopter), plus a box around the selected ship when it's outside.
+/// The stream only takes boxes, so it subscribes to the box around the circle and the app keeps just the
+/// ships inside the circle. About 4 square degrees at 49°N for 50 nm.
 struct CellArea: Equatable {
     var centre: [Double]        // lat, lon (snapped)
     var heli: [Double]          // s, w, n, e: the box around the circle
     var view: [Double]?
     var selected: Int?
 
-    static let radiusNM = 100.0
+    /// Change the CELL area here. 50 nm until Sam confirms SEAiq's radius.
+    static let radiusNM = 50.0
+
+    /// Square degrees of the area's box (for Settings → Plan).
+    static var sqDeg: Double {
+        let dLat = radiusNM / 60, dLon = radiusNM / (60 * cos(49.2 * .pi / 180))
+        return 4 * dLat * dLon
+    }
 
     var selBox: [Double]?       // s, w, n, e: around the selected ship when it's outside both (the raw feed can't follow an MMSI)
 
     init(around c: CLLocationCoordinate2D?, view v: (Double, Double, Double, Double), selected: Int?, selectedAt: CLLocationCoordinate2D? = nil) {
         let c = c ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
-        // Snap the centre to a 0.1° grid so small moves don't re-subscribe.
-        let lat = (c.latitude * 10).rounded() / 10, lon = (c.longitude * 10).rounded() / 10
+        // Snap the centre to a 0.2° grid (about 12 nm) so small pans don't reconnect the stream.
+        let lat = (c.latitude * 5).rounded() / 5, lon = (c.longitude * 5).rounded() / 5
         centre = [lat, lon]
         let dLat = Self.radiusNM / 60
         let dLon = min(Self.radiusNM / (60 * max(cos(lat * .pi / 180), 0.2)), 20)
         heli = [lat - dLat, lon - dLon, lat + dLat, lon + dLon]
-        let vb = [v.0, v.1, v.2, v.3].map { ($0 * 4).rounded() / 4 }
-        let inside = vb[0] >= heli[0] && vb[1] >= heli[1] && vb[2] <= heli[2] && vb[3] <= heli[3]
-        view = inside ? nil : vb
+        // No extra box for the map on screen when zoomed out: the circle follows the map centre instead.
+        view = nil
         self.selected = selected
         selBox = nil
         if let p = selectedAt {
@@ -487,7 +493,7 @@ struct CellArea: Equatable {
     var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) + (selBox.map { [$0] } ?? []) }
     var mmsi: [Int] { selected.map { [$0] } ?? [] }
 
-    /// Inside the 100 nm circle, or on the map on screen.
+    /// Inside the circle around the map centre.
     func keeps(_ p: CLLocationCoordinate2D) -> Bool {
         if Nav.distanceNM(CLLocationCoordinate2D(latitude: centre[0], longitude: centre[1]), p) <= Self.radiusNM { return true }
         if let v = view, CellArea.box(v, has: p) { return true }

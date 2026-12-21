@@ -323,13 +323,13 @@ struct CellSourceView: View {
             Picker("Most Ships Shown", selection: $s.cellMaxShips) {
                 ForEach([200, 400, 800, 2000], id: \.self) { Text($0.formatted()).tag($0) }
             }
-            LabeledContent("Area", value: "100 nm Around You + Map on Screen")
+            LabeledContent("Area", value: "\(Int(CellArea.radiusNM)) nm Around the Map Centre")
             Section {
                 LabeledContent("Plan", value: "Open Waters Region")
                 LabeledContent("This iPad Uses", value: "1 Stream of \(store.cellStreamLimit > 0 ? "\(store.cellStreamLimit)" : "10")")
-                LabeledContent("Area Used", value: "About 17 of \(store.cellAreaLimit > 0 ? store.cellAreaLimit.formatted(.number.precision(.fractionLength(0))) : "2,500") sq deg")
+                LabeledContent("Area Used", value: "About \(Int(CellArea.sqDeg.rounded())) of \(store.cellAreaLimit > 0 ? store.cellAreaLimit.formatted(.number.precision(.fractionLength(0))) : "2,500") sq deg")
             } footer: {
-                Text("Each iPad or device running Ship Hunter uses 1 stream. Open Waters doesn't report how many are open elsewhere; if all are in use, Cellular AIS says so and this iPad reconnects when one frees up. The selected ship is followed by its ID wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
+                Text("Each iPad or device running Ship Hunter uses 1 stream. Open Waters doesn't report how many are open elsewhere; if all are in use, Cellular AIS says so and this iPad reconnects when one frees up. The selected ship keeps updating wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
             }
             Section {
                 NavigationLink("Diagnostics") { CellDiagnosticsView() }
