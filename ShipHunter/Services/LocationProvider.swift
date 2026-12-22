@@ -1,13 +1,14 @@
 import Foundation
 import CoreLocation
 import CoreMotion
+import UIKit
 
 /// The helicopter: the iPad's own GPS (iPad mini Wi-Fi + Cellular has GPS).
 /// In Demo Mode it flies the prototype's loop: YVR -> Sand Heads -> East Point -> shore -> YVR at 90 kn.
 struct OwnShip {
     var coord: CLLocationCoordinate2D
     var track: Double?     // true course over ground
-    var heading: Double?   // true direction from HeadingTracker (GPS course, gyro in a hover, trusted compass); nil = unknown
+    var heading: Double?   // true direction from HeadingTracker (GPS course, gyro in a hover); nil = unknown
     var groundSpeed: Double?  // kn; nil = unknown (moving but GPS speed unreliable)
     var time: Date
 }
@@ -17,7 +18,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     var onAuth: ((CLAuthorizationStatus) -> Void)?
 
     private let lm = CLLocationManager()
-    private var lastHeading: Double?
     private var demoTimer: Timer?
     private var demo = DemoFlight()
     private var steady = SteadyFix()
@@ -26,6 +26,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private var lastFix: SteadyFix.Fix?
     private var lastSentDir: Double?
     private var lastSentAt: Date?
+    private var orientationObs: NSObjectProtocol?
+    private var lastOrientation: UIDeviceOrientation?
 
     override init() {
         super.init()
@@ -33,7 +35,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         lm.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         lm.activityType = .airborne
         lm.distanceFilter = kCLDistanceFilterNone
-        lm.headingFilter = 1
     }
 
     func start(demo isDemo: Bool) {
@@ -49,7 +50,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
             if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
             lm.startUpdatingLocation()
-            if CLLocationManager.headingAvailable() { lm.startUpdatingHeading() }
             startGyro()
         }
     }
@@ -58,6 +58,16 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     /// so it works however the iPad is mounted (portrait, landscape, tilted).
     private func startGyro() {
         guard motion.isDeviceMotionAvailable else { return }
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        if orientationObs == nil {
+            orientationObs = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                let o = UIDevice.current.orientation
+                guard o.isPortrait || o.isLandscape, o != self.lastOrientation else { return }
+                if self.lastOrientation != nil { self.dir.deviceRotated(at: Date()); if let f = self.lastFix { self.send(f) } }
+                self.lastOrientation = o
+            }
+        }
         motion.deviceMotionUpdateInterval = 1.0 / 20
         motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] m, _ in
             guard let self, let m else { return }
@@ -89,11 +99,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             lastFix = fix
             send(fix)
         }
-    }
-
-    func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
-        if h.headingAccuracy >= 0 { lastHeading = h.trueHeading >= 0 ? h.trueHeading : nil }
-        dir.compass(h)
     }
 
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
@@ -170,28 +175,35 @@ struct SteadyFix {
 
 /// The helicopter's direction (true), for track up and the icon:
 /// - Moving (good GPS course, 5 kn+): GPS course, exactly as before.
-/// - Hovering or slow: the last direction turned by the gyro, so a pedal turn in the hover turns the map.
-///   Rotation is measured around gravity, so the iPad's mount (portrait, landscape, tilted) doesn't matter.
-///   Turns slower than 0.5°/s are ignored, so the map stays still when parked and the gyro can't drift.
-/// - Compass: only used when iOS rates it within 15°, the airframe can upset it. It sets a first
-///   direction if there is none, and gently corrects gyro drift (5%/s) once it has been steady.
-/// - No GPS course yet and no trusted compass: nil, shown as "–", never a made-up heading.
+/// - Hovering or slow: the last GPS direction turned by the gyro, so a pedal turn in the hover turns the map.
+///   Rotation is measured around gravity, so tilting the iPad on its pivot (rotation about a level axis)
+///   doesn't count. Turns slower than 0.5°/s are ignored, so the map stays still when parked.
+/// - Turning the iPad between portrait and landscape: when iOS reports the new orientation, the
+///   gyro turn of the last 2 s is taken back out (with the screen tilted back, part of that
+///   rotation is around gravity and would otherwise look like a helicopter turn).
+/// - Swivelling the mount left/right in a hover can't be told apart from a helicopter turn;
+///   the next good GPS course (5 kn+) corrects it.
+/// - Compass not used: the iPad is angled toward the pilot on a pivot mount and sits beside the
+///   airframe's metal and electrics, so its reading isn't the helicopter's heading.
+/// - No GPS course yet: nil, shown as "–", never a made-up heading.
 struct HeadingTracker {
     private(set) var value: Double?
     private var lastGyro: Date?
     private var gpsAt: Date?
-    private var compassOK: Double?
+    private var recent: [(t: Date, d: Double)] = []
 
     static let deadband = 0.5        // °/s
-    static let compassAcc = 15.0     // °
-    static let compassPull = 0.05    // per second
+    static let undoWindow = 2.0      // s
 
-    mutating func gps(_ t: Double) { value = t; gpsAt = Date() }
+    mutating func gps(_ t: Double) { value = t; gpsAt = Date(); recent.removeAll() }
 
-    mutating func compass(_ h: CLHeading) {
-        guard h.headingAccuracy >= 0, h.headingAccuracy <= Self.compassAcc, h.trueHeading >= 0 else { compassOK = nil; return }
-        compassOK = h.trueHeading
-        if value == nil { value = h.trueHeading }
+    /// iPad turned between portrait and landscape: take back the gyro turn of the last 2 s.
+    mutating func deviceRotated(at now: Date) {
+        guard var v = value else { return }
+        let back = recent.filter { now.timeIntervalSince($0.t) <= Self.undoWindow }.reduce(0) { $0 + $1.d }
+        v -= back
+        value = Nav.norm(v)
+        recent.removeAll()
     }
 
     mutating func gyro(_ m: CMDeviceMotion, at now: Date) {
@@ -205,11 +217,11 @@ struct HeadingTracker {
         guard n > 0.5 else { return }
         // Rate around the down axis = clockwise seen from above = heading increasing.
         let rate = (r.x * g.x + r.y * g.y + r.z * g.z) / n * 180 / .pi
-        if abs(rate) >= Self.deadband { v += rate * dt }
-        if let c = compassOK {
-            let diff = Nav.norm(c - v + 180) - 180
-            v += diff * min(1, Self.compassPull * dt)
-        }
+        guard abs(rate) >= Self.deadband else { return }
+        let d = rate * dt
+        v += d
+        recent.append((now, d))
+        recent.removeAll { now.timeIntervalSince($0.t) > Self.undoWindow }
         value = Nav.norm(v)
     }
 }
