@@ -194,7 +194,7 @@ struct TopStrip: View {
             box(label: "HDG", value: hdg.map { f.deg($0) } ?? "–", unit: "", badge: "T", mag: false, grow: true)
             box(label: "HDG", value: hdg.flatMap { h in me.map { f.deg(Nav.toMag(h, at: $0.coord)) } } ?? "–", unit: "", badge: "M", mag: true, grow: true)
             let gs = f.speed(me?.groundSpeed ?? 0)
-            box(label: "GS", value: me == nil ? "–" : gs.0, unit: gs.1, badge: nil, mag: false, grow: true)
+            box(label: "GS", value: me?.groundSpeed == nil ? "–" : gs.0, unit: gs.1, badge: nil, mag: false, grow: true)
             Button { store.locateTapped() } label: {
                 CrosshairGlyph()
                     .frame(width: 28, height: 28)

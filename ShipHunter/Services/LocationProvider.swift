@@ -1,13 +1,14 @@
 import Foundation
 import CoreLocation
+import CoreMotion
 
 /// The helicopter: the iPad's own GPS (iPad mini Wi-Fi + Cellular has GPS).
 /// In Demo Mode it flies the prototype's loop: YVR -> Sand Heads -> East Point -> shore -> YVR at 90 kn.
 struct OwnShip {
     var coord: CLLocationCoordinate2D
     var track: Double?     // true course over ground
-    var heading: Double?   // true heading (device compass; demo = track)
-    var groundSpeed: Double  // kn
+    var heading: Double?   // true direction from HeadingTracker (GPS course, gyro in a hover, trusted compass); nil = unknown
+    var groundSpeed: Double?  // kn; nil = unknown (moving but GPS speed unreliable)
     var time: Date
 }
 
@@ -20,6 +21,11 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private var demoTimer: Timer?
     private var demo = DemoFlight()
     private var steady = SteadyFix()
+    private var dir = HeadingTracker()
+    private let motion = CMMotionManager()
+    private var lastFix: SteadyFix.Fix?
+    private var lastSentDir: Double?
+    private var lastSentAt: Date?
 
     override init() {
         super.init()
@@ -40,28 +46,54 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             }
             onUpdate?(demo.step(dt: 0))
         } else {
-            steady = SteadyFix()
+            steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
             if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
             lm.startUpdatingLocation()
             if CLLocationManager.headingAvailable() { lm.startUpdatingHeading() }
+            startGyro()
         }
+    }
+
+    /// Gyro turns the heading while hovering (GPS course needs speed). Uses only gyro + gravity,
+    /// so it works however the iPad is mounted (portrait, landscape, tilted).
+    private func startGyro() {
+        guard motion.isDeviceMotionAvailable else { return }
+        motion.deviceMotionUpdateInterval = 1.0 / 20
+        motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] m, _ in
+            guard let self, let m else { return }
+            self.dir.gyro(m, at: Date())
+            // Re-send between GPS fixes so the map and helicopter turn smoothly in a hover.
+            guard let d = self.dir.value, let f = self.lastFix else { return }
+            if let s = self.lastSentDir, abs(Nav.norm(d - s + 180) - 180) < 1 { return }
+            if let t = self.lastSentAt, Date().timeIntervalSince(t) < 0.1 { return }   // max 10 redraws a second
+            self.send(f)
+        }
+    }
+
+    private func send(_ f: SteadyFix.Fix) {
+        lastSentDir = dir.value; lastSentAt = Date()
+        onUpdate?(OwnShip(coord: f.coord, track: dir.value, heading: dir.value, groundSpeed: f.kn, time: f.time))
     }
 
     func stop() {
         demoTimer?.invalidate(); demoTimer = nil
         lm.stopUpdatingLocation()
         lm.stopUpdatingHeading()
+        motion.stopDeviceMotionUpdates()
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
         for l in locs {
-            if let fix = steady.take(l) { onUpdate?(OwnShip(coord: fix.coord, track: fix.track, heading: lastHeading,
-                                                            groundSpeed: fix.kn, time: l.timestamp)) }
+            guard let fix = steady.take(l) else { continue }
+            if fix.gpsTrack, let t = fix.track { dir.gps(t) }
+            lastFix = fix
+            send(fix)
         }
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
         if h.headingAccuracy >= 0 { lastHeading = h.trueHeading >= 0 ? h.trueHeading : nil }
+        dir.compass(h)
     }
 
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
@@ -76,46 +108,109 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 /// - Drops cached fixes (older than 10 s) and poor fixes (worse than 100 m) while a good one is
 ///   recent; if accuracy stays poor for 20 s, the poor fixes are shown so the real position is never hidden.
 /// - Speed only counts when iOS says it's accurate (indoors it can report a false 2-5 kn).
-/// - Below 3 kn the position is held until a fix is clearly somewhere else (further than both
+/// - Parked vs moving: once a good speed says 3 kn or more we stay "moving" until a good speed
+///   says otherwise, so poor GPS in flight never freezes the helicopter or shows a false 0 kn.
+/// - Parked: the position is held until a fix is clearly somewhere else (further than both
 ///   accuracy circles) or is much more accurate. At 3 kn and above every fix goes straight through, no lag.
 /// - Track only comes from GPS course at 5 kn and above; below that the last good track is kept,
 ///   so the map (track up) and helicopter icon don't spin while parked.
 struct SteadyFix {
-    struct Fix { var coord: CLLocationCoordinate2D; var acc: Double; var track: Double?; var kn: Double; var time: Date }
+    struct Fix { var coord: CLLocationCoordinate2D; var acc: Double; var track: Double?; var kn: Double?; var time: Date; var gpsTrack = false }
     static let maxAge = 10.0, poorAcc = 100.0, poorWait = 20.0
-    static let holdBelowKn = 3.0, trackFromKn = 5.0, movingAcc = 50.0
+    static let holdBelowKn = 3.0, trackFromKn = 5.0, movingAcc = 50.0, unknownToParked = 120.0
 
     private(set) var held: Fix?
     private var lastGood: Date?
     private var track: Double?
+    private var moving = false
+    private var lastTrusted: Date?
 
     mutating func take(_ l: CLLocation) -> Fix? {
         let now = Date()
         guard l.horizontalAccuracy >= 0, now.timeIntervalSince(l.timestamp) < Self.maxAge else { return nil }
         let acc = l.horizontalAccuracy
-        if acc > Self.poorAcc, let g = lastGood, now.timeIntervalSince(g) < Self.poorWait { return nil }
+        if acc > Self.poorAcc, !moving, let g = lastGood, now.timeIntervalSince(g) < Self.poorWait { return nil }
         if acc <= Self.poorAcc { lastGood = now }
 
         // Indoors or with a weak signal iOS can report a false 2-5 kn. Only trust the speed
         // when its own accuracy is good (within 1.5 m/s) and the fix is reasonably sharp.
         let speedOK = l.speed >= 0 && l.speedAccuracy >= 0 && l.speedAccuracy <= 1.5 && acc <= Self.movingAcc
-        let kn = speedOK ? l.speed * 1.943844 : 0
-        var courseOK = speedOK && l.course >= 0 && kn >= Self.trackFromKn
+        if speedOK {
+            lastTrusted = now
+            moving = l.speed * 1.943844 >= Self.holdBelowKn
+        } else if moving, let t = lastTrusted, now.timeIntervalSince(t) > Self.unknownToParked {
+            moving = false   // no good speed for 2 min: treat as parked again
+        }
+        // Speed shown: trusted speed; if we were moving and GPS got worse, iOS's own speed when it's
+        // roughly right (within 5 m/s), otherwise unknown (nil, shown as "–"), never a false 0.
+        let kn: Double?
+        if speedOK { kn = l.speed * 1.943844 }
+        else if moving { kn = (l.speed >= 0 && l.speedAccuracy >= 0 && l.speedAccuracy <= 5) ? l.speed * 1.943844 : nil }
+        else { kn = 0 }
+
+        var courseOK = speedOK && l.course >= 0 && l.speed * 1.943844 >= Self.trackFromKn
         if l.courseAccuracy < 0 || l.courseAccuracy > 20 { courseOK = false }
         if courseOK { track = l.course }
 
-        if kn < Self.holdBelowKn, let h = held {
+        // Parked: hold still. Moving (even with poor GPS): every fix goes straight through.
+        if !moving, let h = held {
             let moved = Nav.distanceNM(h.coord, l.coordinate) * 1852
             let elsewhere = moved > h.acc + acc
             let sharper = acc < h.acc * 0.5
             if !elsewhere && !sharper {
-                held?.track = track; held?.kn = 0; held?.time = l.timestamp
+                held?.track = track; held?.kn = 0; held?.time = l.timestamp; held?.gpsTrack = false
                 return held
             }
         }
-        let f = Fix(coord: l.coordinate, acc: acc, track: track, kn: kn < 1 ? 0 : kn, time: l.timestamp)
+        let f = Fix(coord: l.coordinate, acc: acc, track: track, kn: kn.map { $0 < 1 ? 0 : $0 }, time: l.timestamp, gpsTrack: courseOK)
         held = f
         return f
+    }
+}
+
+/// The helicopter's direction (true), for track up and the icon:
+/// - Moving (good GPS course, 5 kn+): GPS course, exactly as before.
+/// - Hovering or slow: the last direction turned by the gyro, so a pedal turn in the hover turns the map.
+///   Rotation is measured around gravity, so the iPad's mount (portrait, landscape, tilted) doesn't matter.
+///   Turns slower than 0.5°/s are ignored, so the map stays still when parked and the gyro can't drift.
+/// - Compass: only used when iOS rates it within 15°, the airframe can upset it. It sets a first
+///   direction if there is none, and gently corrects gyro drift (5%/s) once it has been steady.
+/// - No GPS course yet and no trusted compass: nil, shown as "–", never a made-up heading.
+struct HeadingTracker {
+    private(set) var value: Double?
+    private var lastGyro: Date?
+    private var gpsAt: Date?
+    private var compassOK: Double?
+
+    static let deadband = 0.5        // °/s
+    static let compassAcc = 15.0     // °
+    static let compassPull = 0.05    // per second
+
+    mutating func gps(_ t: Double) { value = t; gpsAt = Date() }
+
+    mutating func compass(_ h: CLHeading) {
+        guard h.headingAccuracy >= 0, h.headingAccuracy <= Self.compassAcc, h.trueHeading >= 0 else { compassOK = nil; return }
+        compassOK = h.trueHeading
+        if value == nil { value = h.trueHeading }
+    }
+
+    mutating func gyro(_ m: CMDeviceMotion, at now: Date) {
+        defer { lastGyro = now }
+        guard let last = lastGyro, var v = value else { return }
+        let dt = min(now.timeIntervalSince(last), 0.2)
+        // GPS course is fresher while moving: don't fight it.
+        if let g = gpsAt, now.timeIntervalSince(g) < 2 { return }
+        let r = m.rotationRate, g = m.gravity
+        let n = sqrt(g.x * g.x + g.y * g.y + g.z * g.z)
+        guard n > 0.5 else { return }
+        // Rate around the down axis = clockwise seen from above = heading increasing.
+        let rate = (r.x * g.x + r.y * g.y + r.z * g.z) / n * 180 / .pi
+        if abs(rate) >= Self.deadband { v += rate * dt }
+        if let c = compassOK {
+            let diff = Nav.norm(c - v + 180) - 180
+            v += diff * min(1, Self.compassPull * dt)
+        }
+        value = Nav.norm(v)
     }
 }
 

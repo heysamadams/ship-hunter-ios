@@ -358,7 +358,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
                 p.attributes = ["icon": tag, "rot": mv.direction]
                 pts.append(p)
                 // Green arrow where the ring crosses the track line
-                if me.groundSpeed > 5 {
+                if (me.groundSpeed ?? 0) > 5 {
                     let a = MLNPointFeature()
                     a.coordinate = Nav.destination(me.coord, nm: nm, bearing: track)
                     a.attributes = ["icon": "ring-arrow", "rot": track]
@@ -367,7 +367,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             }
         }
         // Track vector
-        if s.trackVectorOn, me.groundSpeed > 5 {
+        if s.trackVectorOn, (me.groundSpeed ?? 0) > 5 {
             var c = [me.coord, Nav.destination(me.coord, nm: s.trackVectorNM, bearing: track)]
             let l = MLNPolylineFeature(coordinates: &c, count: 2)
             l.attributes = ["kind": "vector"]

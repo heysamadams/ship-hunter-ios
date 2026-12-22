@@ -15,7 +15,7 @@ struct ShipPanel: View {
         let r = ship.report
         let me = store.me
         let dist = me.flatMap { m in r.map { Nav.distanceNM(m.coord, $0.coord) } }
-        let ic = (me != nil && r != nil) ? Nav.intercept(me: me!.coord, gs: me!.groundSpeed, ship: r!) : nil
+        let ic = (me != nil && r != nil && me!.groundSpeed != nil) ? Nav.intercept(me: me!.coord, gs: me!.groundSpeed!, ship: r!) : nil
         let at = r?.coord ?? me?.coord
         let _ = store.tick  // redraw every second for the age
 
