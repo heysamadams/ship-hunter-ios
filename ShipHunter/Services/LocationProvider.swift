@@ -75,6 +75,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 /// Keeps the map still while the iPad sits still and the GPS is settling (like ForeFlight).
 /// - Drops cached fixes (older than 10 s) and poor fixes (worse than 100 m) while a good one is
 ///   recent; if accuracy stays poor for 20 s, the poor fixes are shown so the real position is never hidden.
+/// - Speed only counts when iOS says it's accurate (indoors it can report a false 2-5 kn).
 /// - Below 3 kn the position is held until a fix is clearly somewhere else (further than both
 ///   accuracy circles) or is much more accurate. At 3 kn and above every fix goes straight through, no lag.
 /// - Track only comes from GPS course at 5 kn and above; below that the last good track is kept,
@@ -82,7 +83,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 struct SteadyFix {
     struct Fix { var coord: CLLocationCoordinate2D; var acc: Double; var track: Double?; var kn: Double; var time: Date }
     static let maxAge = 10.0, poorAcc = 100.0, poorWait = 20.0
-    static let holdBelowKn = 3.0, trackFromKn = 5.0
+    static let holdBelowKn = 3.0, trackFromKn = 5.0, movingAcc = 50.0
 
     private(set) var held: Fix?
     private var lastGood: Date?
@@ -95,8 +96,11 @@ struct SteadyFix {
         if acc > Self.poorAcc, let g = lastGood, now.timeIntervalSince(g) < Self.poorWait { return nil }
         if acc <= Self.poorAcc { lastGood = now }
 
-        let kn = max(0, l.speed) * 1.943844
-        var courseOK = l.course >= 0 && kn >= Self.trackFromKn
+        // Indoors or with a weak signal iOS can report a false 2-5 kn. Only trust the speed
+        // when its own accuracy is good (within 1.5 m/s) and the fix is reasonably sharp.
+        let speedOK = l.speed >= 0 && l.speedAccuracy >= 0 && l.speedAccuracy <= 1.5 && acc <= Self.movingAcc
+        let kn = speedOK ? l.speed * 1.943844 : 0
+        var courseOK = speedOK && l.course >= 0 && kn >= Self.trackFromKn
         if l.courseAccuracy < 0 || l.courseAccuracy > 20 { courseOK = false }
         if courseOK { track = l.course }
 
