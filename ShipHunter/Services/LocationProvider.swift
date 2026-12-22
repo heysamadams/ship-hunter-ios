@@ -19,6 +19,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private var lastHeading: Double?
     private var demoTimer: Timer?
     private var demo = DemoFlight()
+    private var steady = SteadyFix()
 
     override init() {
         super.init()
@@ -39,6 +40,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             }
             onUpdate?(demo.step(dt: 0))
         } else {
+            steady = SteadyFix()
             if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
             lm.startUpdatingLocation()
             if CLLocationManager.headingAvailable() { lm.startUpdatingHeading() }
@@ -52,10 +54,10 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
-        guard let l = locs.last, l.horizontalAccuracy >= 0 else { return }
-        let kn = max(0, l.speed) * 1.943844
-        onUpdate?(OwnShip(coord: l.coordinate, track: l.course >= 0 ? l.course : nil, heading: lastHeading,
-                          groundSpeed: kn, time: l.timestamp))
+        for l in locs {
+            if let fix = steady.take(l) { onUpdate?(OwnShip(coord: fix.coord, track: fix.track, heading: lastHeading,
+                                                            groundSpeed: fix.kn, time: l.timestamp)) }
+        }
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
@@ -67,6 +69,49 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         if m.authorizationStatus == .authorizedWhenInUse || m.authorizationStatus == .authorizedAlways {
             m.startUpdatingLocation()
         }
+    }
+}
+
+/// Keeps the map still while the iPad sits still and the GPS is settling (like ForeFlight).
+/// - Drops cached fixes (older than 10 s) and poor fixes (worse than 100 m) while a good one is
+///   recent; if accuracy stays poor for 20 s, the poor fixes are shown so the real position is never hidden.
+/// - Below 3 kn the position is held until a fix is clearly somewhere else (further than both
+///   accuracy circles) or is much more accurate. At 3 kn and above every fix goes straight through, no lag.
+/// - Track only comes from GPS course at 5 kn and above; below that the last good track is kept,
+///   so the map (track up) and helicopter icon don't spin while parked.
+struct SteadyFix {
+    struct Fix { var coord: CLLocationCoordinate2D; var acc: Double; var track: Double?; var kn: Double; var time: Date }
+    static let maxAge = 10.0, poorAcc = 100.0, poorWait = 20.0
+    static let holdBelowKn = 3.0, trackFromKn = 5.0
+
+    private(set) var held: Fix?
+    private var lastGood: Date?
+    private var track: Double?
+
+    mutating func take(_ l: CLLocation) -> Fix? {
+        let now = Date()
+        guard l.horizontalAccuracy >= 0, now.timeIntervalSince(l.timestamp) < Self.maxAge else { return nil }
+        let acc = l.horizontalAccuracy
+        if acc > Self.poorAcc, let g = lastGood, now.timeIntervalSince(g) < Self.poorWait { return nil }
+        if acc <= Self.poorAcc { lastGood = now }
+
+        let kn = max(0, l.speed) * 1.943844
+        var courseOK = l.course >= 0 && kn >= Self.trackFromKn
+        if l.courseAccuracy < 0 || l.courseAccuracy > 20 { courseOK = false }
+        if courseOK { track = l.course }
+
+        if kn < Self.holdBelowKn, let h = held {
+            let moved = Nav.distanceNM(h.coord, l.coordinate) * 1852
+            let elsewhere = moved > h.acc + acc
+            let sharper = acc < h.acc * 0.5
+            if !elsewhere && !sharper {
+                held?.track = track; held?.kn = 0; held?.time = l.timestamp
+                return held
+            }
+        }
+        let f = Fix(coord: l.coordinate, acc: acc, track: track, kn: kn < 1 ? 0 : kn, time: l.timestamp)
+        held = f
+        return f
     }
 }
 
