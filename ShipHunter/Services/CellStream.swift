@@ -190,7 +190,9 @@ final class CellStream {
             diag.connected = true; diag.status = "Connected"; diag.connectedAt = Date()
         }
         var station = "", time = Date()
-        for line in text.split(whereSeparator: { $0 == "\r" || $0 == "\n" }) {
+        // Split with isNewline: in Swift "\r\n" is ONE Character, so testing for "\r" or "\n" never split
+        // the two parts of a multi-sentence message (ship names, type 5), and both failed the checksum.
+        for line in text.split(whereSeparator: \.isNewline) {
             var sentence = Substring(line)
             if line.hasPrefix("\\"), let end = line.dropFirst().firstIndex(of: "\\") {
                 let tag = line[line.index(after: line.startIndex)..<end].split(separator: "*").first ?? ""
