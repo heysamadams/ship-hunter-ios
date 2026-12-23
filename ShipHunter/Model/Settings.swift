@@ -30,6 +30,7 @@ final class AppSettings {
     var keepScreenOn: Bool { didSet { d.set(keepScreenOn, forKey: "wake") } }
     var clockOn: Bool { didSet { d.set(clockOn, forKey: "clk") } }
     var clockZulu: Bool { didSet { d.set(clockZulu, forKey: "clkz") } }
+    var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
 
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
@@ -61,7 +62,7 @@ final class AppSettings {
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
     static let keys = ["hiddenTypes", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
-                       "appear", "wake", "clk", "clkz", "units", "spdu", "timeu", "coord", "clkf12",
+                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
@@ -84,6 +85,7 @@ final class AppSettings {
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
+        scratchpadOn = fresh.scratchpadOn
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         cellOn = fresh.cellOn
@@ -116,6 +118,7 @@ final class AppSettings {
         keepScreenOn = b("wake", true)
         clockOn = b("clk", true)
         clockZulu = b("clkz", false)
+        scratchpadOn = b("pad", true)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes

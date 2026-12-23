@@ -416,6 +416,14 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         mv.setZoomLevel(min(16, max(4, mv.zoomLevel + d)), animated: true)
     }
 
+    /// Moves the map up (or back down) when something covers its lower part, so the middle stays in view.
+    /// While following, `bottomInset` already does this.
+    func shiftUp(by pts: CGFloat) {
+        guard let mv = mapView, let store, !store.followMe, store.followShipID == nil else { return }
+        let c = mv.convert(mv.centerCoordinate, toPointTo: mv)
+        mv.setCenter(mv.convert(CGPoint(x: c.x, y: c.y + pts), toCoordinateFrom: mv), animated: true)
+    }
+
     func show(_ coord: CLLocationCoordinate2D, minZoom: Double = 12) {
         guard let mv = mapView else { return }
         mv.setCenter(coord, zoomLevel: max(mv.zoomLevel, minZoom), animated: true)

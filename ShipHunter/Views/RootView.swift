@@ -43,6 +43,24 @@ struct MapScreen: View {
     @State private var sheetHeight: CGFloat = 0
     @State private var panelOpen = true
     @State private var drag: CGFloat = 0
+    @State private var padOpen = false
+    @State private var padShift: CGFloat = 0
+
+    /// How much of the bottom of the map the scratchpad or the ship panel covers.
+    private func cover(_ geo: GeometryProxy) -> CGFloat {
+        padOpen ? geo.size.height / 2 : (store.selected != nil && panelOpen ? sheetHeight : 0)
+    }
+
+    private func updateMapInset(_ geo: GeometryProxy) {
+        store.map.bottomInset = cover(geo) + (padOpen ? geo.safeAreaInsets.bottom : 0)
+    }
+
+    private func setPad(_ open: Bool, _ geo: GeometryProxy) {
+        guard open != padOpen else { return }
+        if open { padShift = (geo.size.height / 2 - cover(geo)) / 2 }
+        withAnimation(.snappy(duration: 0.28)) { padOpen = open }
+        store.map.shiftUp(by: open ? padShift : -padShift)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -88,7 +106,7 @@ struct MapScreen: View {
                             .buttonStyle(.plain)
                         }
                         .padding(.trailing, 48)   // clear of MapLibre's (i) attribution button
-                        .padding(.bottom, (store.selected != nil && panelOpen ? sheetHeight : 0) + 6)
+                        .padding(.bottom, cover(geo) + 6)
                     }
                 }
 
@@ -96,14 +114,34 @@ struct MapScreen: View {
                 VStack {
                     Spacer()
                     HStack {
-                        LeftButtons()
+                        // Sideways there is no room for + and − above the pad; pinching still zooms.
+                        LeftButtons(showZoom: !(padOpen && geo.size.width > geo.size.height))
                         Spacer()
                     }
                     .padding(.leading, 12)
-                    .padding(.bottom, (store.selected != nil && panelOpen ? sheetHeight : 0) + 16)
+                    .padding(.bottom, cover(geo) + 16)
                 }
 
-                if let s = store.selected {
+                if settings.scratchpadOn {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
+                        }
+                    }
+                    .padding(.trailing, 12)
+                    .padding(.bottom, cover(geo) + 30)   // clear of the ship credits
+                }
+
+                if padOpen {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        ScratchpadPanel(pad: store.scratchpad) { setPad(false, geo) }
+                            .frame(height: geo.size.height / 2)
+                    }
+                    .transition(.move(edge: .bottom))
+                } else if let s = store.selected {
                     VStack {
                         Spacer()
                         if panelOpen {
@@ -151,17 +189,16 @@ struct MapScreen: View {
                 }
             }
             .animation(.snappy(duration: 0.25), value: store.selectedID)
-            .onChange(of: store.selectedID == nil) { _, closed in
-                store.map.bottomInset = closed ? 0 : sheetHeight
-            }
+            .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
             .onChange(of: store.selectedID) { _, _ in panelOpen = true }
-            .onChange(of: panelOpen) { _, open in
-                store.map.bottomInset = (open && store.selectedID != nil) ? sheetHeight : 0
+            .onChange(of: panelOpen) { _, _ in updateMapInset(geo) }
+            .onChange(of: padOpen) { _, _ in updateMapInset(geo) }
+            .onChange(of: sheetHeight) { _, _ in updateMapInset(geo) }
+            .onChange(of: settings.scratchpadOn) { _, on in if !on { setPad(false, geo) } }
+            .onChange(of: geo.size) { _, _ in
+                updateMapInset(geo)
+                store.map.ownShipMoved()
             }
-            .onChange(of: sheetHeight) { _, h in
-                if store.selectedID != nil { store.map.bottomInset = h }
-            }
-            .onChange(of: geo.size) { _, _ in store.map.ownShipMoved() }
         }
     }
 }
@@ -404,9 +441,31 @@ struct OrientationButton: View {
     }
 }
 
+/// Round pencil button in the bottom right corner (Sam's pick, 2026-12-22): opens and closes the scratchpad.
+/// Rides above the ship panel and the pad. Blue while the pad is open.
+struct ScratchpadButton: View {
+    let open: Bool
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Button(action: action) {
+            Icon24(.pencil)
+                .foregroundStyle(open ? (scheme == .dark ? SH.blueNight : Color(hex: "#007AFF"))
+                                      : (scheme == .dark ? .white : Color(hex: "#1C1C1E")))
+                .frame(width: 60, height: 60)
+                .liquidGlass(30)
+                .contentShape(Rectangle().inset(by: -14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(open ? "Close Scratchpad" : "Scratchpad")
+    }
+}
+
 /// Prototype .zoombtns: two Liquid Glass groups (radius 18) of 56×54 buttons with hairline separators:
 /// [Settings gear, map style, course line] and [+, −].
 struct LeftButtons: View {
+    var showZoom = true
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
@@ -441,12 +500,14 @@ struct LeftButtons: View {
                 }
             }
 
-            VStack(spacing: 0) {
-                cell { store.map.zoom(by: 1) } label: { Icon24(.plus) }
-                line
-                cell { store.map.zoom(by: -1) } label: { Icon24(.minus) }
+            if showZoom {
+                VStack(spacing: 0) {
+                    cell { store.map.zoom(by: 1) } label: { Icon24(.plus) }
+                    line
+                    cell { store.map.zoom(by: -1) } label: { Icon24(.minus) }
+                }
+                .liquidGlass(18)
             }
-            .liquidGlass(18)
         }
     }
 
@@ -500,7 +561,7 @@ struct StyleMenu: View {
 
 /// The prototype's 24×24 SVG icons, drawn at 26 pt.
 struct Icon24: View {
-    enum Kind { case gear, map, courseLine, plus, minus }
+    enum Kind { case gear, map, courseLine, plus, minus, pencil }
     let kind: Kind
     init(_ k: Kind) { kind = k }
 
@@ -541,6 +602,13 @@ struct Icon24: View {
                 stroke(p, 2)
             case .minus:
                 var p = Path(); p.move(to: pt(5, 12)); p.addLine(to: pt(19, 12))
+                stroke(p, 2)
+            case .pencil:
+                var p = Path()
+                p.move(to: pt(4, 20)); p.addLine(to: pt(5.1, 15.4)); p.addLine(to: pt(16.2, 4.3))
+                p.addQuadCurve(to: pt(19.2, 4.3), control: pt(17.7, 2.8)); p.addLine(to: pt(19.7, 4.8))
+                p.addQuadCurve(to: pt(19.7, 7.8), control: pt(21.2, 6.3)); p.addLine(to: pt(8.6, 18.9)); p.closeSubpath()
+                p.move(to: pt(14, 6.5)); p.addLine(to: pt(17.5, 10))
                 stroke(p, 2)
             }
         }
