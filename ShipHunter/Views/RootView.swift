@@ -312,7 +312,8 @@ struct SavedTimesPopover: View {
 
 /// Opens the ship list, and shows where live ships come from (Sam, 2026-12-22):
 /// blue "Live AIS" = hunter connected, green "Live CELL" = internet only, red "Not Connected" = neither.
-/// The dot flashes only while ships are live.
+/// While the hunter is connected, a small grey "+214 CELL" adds the internet ships it isn't hearing;
+/// it disappears when the internet drops. The dot flashes only while ships are live.
 struct LivePill: View {
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
@@ -329,17 +330,22 @@ struct LivePill: View {
     var body: some View {
         let link = store.link
         let text = link.label(ships: store.liveCount)
+        let extra = store.extraCellCount.map { "+\($0) CELL" }
         Button { store.screen = .ships } label: {
             HStack(spacing: 8) {
                 LiveDot(color: color(link), flashing: link == .hunter || link == .cell)
                     .id(link)   // a fresh dot per state, so the flash restarts or stops cleanly
                 Text(text).font(.system(size: 16, weight: .bold).monospacedDigit())
+                if let extra {
+                    Text(extra).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(scheme == .dark ? Color(hex: "#A9AFB7") : Color(hex: "#5E6875"))
+                }
             }
             .padding(.horizontal, 18).padding(.vertical, 10)
             .liquidGlass(30)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(text)
+        .accessibilityLabel([text, extra].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Shows the ship list")
     }
 }
