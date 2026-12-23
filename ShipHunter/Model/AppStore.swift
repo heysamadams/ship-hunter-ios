@@ -445,18 +445,6 @@ final class AppStore {
         return ships.values.filter { ((hunter ? $0.direct : $0.cell)?.time ?? .distantPast) > cutoff }.count
     }
 
-    /// While the hunter is connected: internet ships it isn't hearing itself, so none count twice.
-    /// nil when the hunter isn't the source, or the internet feed is down.
-    var extraCellCount: Int? {
-        guard link == .hunter,
-              LinkState.cellUp(now: tick, cellOn: settings.cellOn, cellLastUp: cellLastUp) else { return nil }
-        let heard = tick.addingTimeInterval(-180)
-        let cutoff = tick.addingTimeInterval(-Double(settings.cellMaxAgeMin) * 60)
-        return ships.values.filter {
-            ($0.direct?.time ?? .distantPast) <= heard && ($0.cell?.time ?? .distantPast) > cutoff
-        }.count
-    }
-
     func distanceNM(to s: Ship) -> Double? {
         guard let me = me?.coord, let r = s.report else { return nil }
         return Nav.distanceNM(me, r.coord)

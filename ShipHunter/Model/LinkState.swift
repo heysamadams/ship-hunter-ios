@@ -16,15 +16,10 @@ enum LinkState: Equatable {
     static func current(now: Date, started: Date,
                         receiverConnected: Bool, udp: Bool, lastReceiverData: Date?,
                         cellOn: Bool, cellLastUp: Date?) -> LinkState {
-        if receiverConnected && (!udp || within(lastReceiverData, udpQuiet)) { return .hunter }
-        if cellUp(now: now, cellOn: cellOn, cellLastUp: cellLastUp) { return .cell }
-        return within(started, startup) ? .connecting : .none
-
         func within(_ d: Date?, _ limit: TimeInterval) -> Bool { d.map { now.timeIntervalSince($0) < limit } ?? false }
-    }
-
-    static func cellUp(now: Date, cellOn: Bool, cellLastUp: Date?) -> Bool {
-        cellOn && (cellLastUp.map { now.timeIntervalSince($0) < cellGrace } ?? false)
+        if receiverConnected && (!udp || within(lastReceiverData, udpQuiet)) { return .hunter }
+        if cellOn && within(cellLastUp, cellGrace) { return .cell }
+        return within(started, startup) ? .connecting : .none
     }
 
     func label(ships n: Int) -> String {
