@@ -80,6 +80,8 @@ final class AppStore {
     private let cellStream = CellStream()
     @ObservationIgnored private var pendingCell: [CellEvent] = []
     @ObservationIgnored private var streamLive = false
+    @ObservationIgnored private var cellLastUp: Date?      // last second the internet stream was answering
+    @ObservationIgnored private var startedAt = Date()
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
     private var timer: Timer?
@@ -93,6 +95,7 @@ final class AppStore {
     func start() {
         guard !started else { return }
         started = true
+        startedAt = Date()
         map.store = self
         receiver.onLine = { [weak self] in self?.handle(line: $0) }
         receiver.onState = { [weak self] st in
@@ -195,6 +198,7 @@ final class AppStore {
     }
 
     private func onTick() {
+        if cellStream.isUp { cellLastUp = Date() }
         tick = Date()
         flushCell()
         cellDiag = cellStream.diag
@@ -426,7 +430,20 @@ final class AppStore {
         ships.values.filter { $0.report != nil && !settings.hiddenTypes.contains($0.type) }
     }
 
-    var liveCount: Int { ships.values.filter { $0.report != nil }.count }
+    /// Hunter, internet or nothing. Re-checked every second (tick).
+    var link: LinkState {
+        LinkState.current(now: tick, started: startedAt,
+                          receiverConnected: receiverState == .connected, udp: settings.rxProtocol == .udp,
+                          lastReceiverData: rxDiag.lastData, cellOn: settings.cellOn, cellLastUp: cellLastUp)
+    }
+
+    /// Ships the connected source is hearing: the hunter's from the last 3 minutes, or the internet's
+    /// within "Hide Ships Not Heard For".
+    var liveCount: Int {
+        let hunter = link == .hunter
+        let cutoff = tick.addingTimeInterval(hunter ? -180 : -Double(settings.cellMaxAgeMin) * 60)
+        return ships.values.filter { ((hunter ? $0.direct : $0.cell)?.time ?? .distantPast) > cutoff }.count
+    }
 
     func distanceNM(to s: Ship) -> Double? {
         guard let me = me?.coord, let r = s.report else { return nil }

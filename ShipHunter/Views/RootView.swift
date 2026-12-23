@@ -310,27 +310,56 @@ struct SavedTimesPopover: View {
 
 // MARK: - Map controls, copied from the prototype (Liquid Glass look, 24-unit SVG icons)
 
+/// Opens the ship list, and shows where live ships come from (Sam, 2026-12-22):
+/// blue "Live AIS" = hunter connected, green "Live CELL" = internet only, red "Not Connected" = neither.
+/// The dot flashes only while ships are live.
 struct LivePill: View {
     @Environment(AppStore.self) private var store
-    @State private var pulse = false
+    @Environment(\.colorScheme) private var scheme
+
+    private func color(_ link: LinkState) -> Color {
+        switch link {
+        case .hunter: scheme == .dark ? SH.blueNight : SH.blue
+        case .cell: SH.green
+        case .connecting: Color(hex: "#9AA1AB")
+        case .none: Color(hex: "#FF3B30")
+        }
+    }
 
     var body: some View {
+        let link = store.link
+        let text = link.label(ships: store.liveCount)
         Button { store.screen = .ships } label: {
-            HStack(spacing: 7) {
-                ZStack {
-                    // prototype fpulse: a green ring grows to 8 pt and fades, every 1.6 s
-                    Circle().fill(SH.green.opacity(pulse ? 0 : 0.6))
-                        .frame(width: pulse ? 25 : 9, height: pulse ? 25 : 9)
-                    Circle().fill(SH.green).frame(width: 9, height: 9)
-                }
-                .frame(width: 9, height: 9)
-                Text("Live · \(store.liveCount) Ships").font(.system(size: 16, weight: .bold))
+            HStack(spacing: 8) {
+                LiveDot(color: color(link), flashing: link == .hunter || link == .cell)
+                    .id(link)   // a fresh dot per state, so the flash restarts or stops cleanly
+                Text(text).font(.system(size: 16, weight: .bold).monospacedDigit())
             }
             .padding(.horizontal, 18).padding(.vertical, 10)
             .liquidGlass(30)
         }
         .buttonStyle(.plain)
-        .onAppear { withAnimation(.easeOut(duration: 1.12).delay(0.48).repeatForever(autoreverses: false)) { pulse = true } }
+        .accessibilityLabel(text)
+        .accessibilityHint("Shows the ship list")
+    }
+}
+
+/// Prototype fpulse: a ring grows around the dot and fades, every 1.6 s.
+private struct LiveDot: View {
+    let color: Color
+    let flashing: Bool
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            if flashing {
+                Circle().fill(color.opacity(pulse ? 0 : 0.6))
+                    .frame(width: pulse ? 28 : 12, height: pulse ? 28 : 12)
+                    .onAppear { withAnimation(.easeOut(duration: 1.12).delay(0.48).repeatForever(autoreverses: false)) { pulse = true } }
+            }
+            Circle().fill(color).frame(width: 12, height: 12)
+        }
+        .frame(width: 12, height: 12)
     }
 }
 

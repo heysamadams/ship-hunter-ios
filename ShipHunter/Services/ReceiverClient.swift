@@ -85,22 +85,27 @@ final class ReceiverClient {
             tcp.connectionTimeout = 5
             tcp.enableKeepalive = true
             tcp.keepaliveIdle = 10
+            tcp.keepaliveInterval = 5
+            tcp.keepaliveCount = 3                 // hunter switched off: noticed in about 25 s
             let params = NWParameters(tls: nil, tcp: tcp)
             params.requiredInterfaceType = .wifi   // the receiver is on its own Wi-Fi network
             let c = NWConnection(host: NWEndpoint.Host(w.host), port: port, using: params)
             connection = c
             c.stateUpdateHandler = { [weak self] st in
-                guard let self else { return }
+                guard let self, self.connection === c else { return }
                 switch st {
                 case .ready: self.report(.connected); self.receiveTCP(c)
-                case .failed(let e): self.report(.failed(e.localizedDescription)); self.scheduleRetry()
+                case .failed(let e): self.lost(c, e.localizedDescription)
                 case .waiting(let e):
                     // iOS reports a blocked Local Network permission as "Network is down" (error 50).
                     let denied = c.currentPath?.unsatisfiedReason == .localNetworkDenied
-                    self.report(.failed(denied ? "Allow Local Network in iPad Settings" : e.localizedDescription))
-                    self.scheduleRetry()
+                    self.lost(c, denied ? "Allow Local Network in iPad Settings" : e.localizedDescription)
                 default: break
                 }
+            }
+            // Out of the hunter's Wi-Fi: iOS says so right away, long before TCP gives up.
+            c.viabilityUpdateHandler = { [weak self] viable in
+                if !viable, c.state == .ready { self?.lost(c, "Hunter Wi-Fi lost") }
             }
             c.start(queue: queue)
         case .udp:
@@ -128,13 +133,22 @@ final class ReceiverClient {
         }
     }
 
+    /// Ends a TCP connection once and tries again. A connection we closed ourselves (restart, stop) is
+    /// ignored: its cancelled receive used to count as a drop and restarted the new connection every 3 s.
+    private func lost(_ c: NWConnection, _ why: String) {
+        guard connection === c else { return }
+        connection = nil
+        c.cancel()
+        report(.failed(why))
+        scheduleRetry()
+    }
+
     private func receiveTCP(_ c: NWConnection) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, done, err in
-            guard let self else { return }
+            guard let self, self.connection === c else { return }
             if let data, !data.isEmpty { self.consume(data) }
             if done || err != nil {
-                self.report(.failed(err?.localizedDescription ?? "Receiver closed the connection"))
-                self.scheduleRetry()
+                self.lost(c, err?.localizedDescription ?? "Receiver closed the connection")
                 return
             }
             self.receiveTCP(c)

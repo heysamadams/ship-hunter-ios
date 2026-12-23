@@ -82,6 +82,11 @@ final class CellStream {
     private let decoder = AISDecoder()
     private var ping: Timer?
     private var lastHeard = Date()
+    private var opened = false
+
+    /// The internet feed is really there: the stream is open and the server answered in the last 25 s
+    /// (it's pinged every 10 s, so this also holds where no ships are around).
+    var isUp: Bool { sock != nil && opened && Date().timeIntervalSince(lastHeard) < 25 }
 
     func start(token: String) {
         stop()
@@ -117,6 +122,7 @@ final class CellStream {
         c.queryItems = boxes.map { b in URLQueryItem(name: "bbox", value: b.map { String(format: "%.3f", $0) }.joined(separator: ",")) }
         let url = c.url!
         rawHeard = false
+        opened = false
         var headers = ["User-Agent": CellFeed.userAgent]
         if !token.isEmpty { headers["Authorization"] = "Bearer \(token)" }
         let s = DeflateSocket(url: url, headers: headers, deflate: deflate)
@@ -124,12 +130,14 @@ final class CellStream {
         s.onWireBytes = { [weak self, weak s] n in
             guard let self, let s, self.sock === s else { return }
             self.diag.streamBytes += n
+            self.lastHeard = Date()   // any answer counts, pongs too
         }
         s.onEvent = { [weak self, weak s] ev in
             guard let self, let s, self.sock === s else { return }
             switch ev {
             case .open(let compressed):
                 self.diag.compressed = compressed
+                self.opened = true
                 self.lastHeard = Date()
             case .text(let text):
                 self.lastHeard = Date()
@@ -148,12 +156,12 @@ final class CellStream {
         lastHeard = Date()
         s.start()
         ping?.invalidate()
-        ping = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { [weak self, weak s] _ in
+        ping = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self, weak s] _ in
             guard let self, let s, self.sock === s else { return }
-            // Nothing for 90 s (the server pings every so often too): treat the link as dead.
-            if Date().timeIntervalSince(self.lastHeard) > 90 {
+            // Nothing for 30 s, not even an answer to our pings: treat the link as dead.
+            if Date().timeIntervalSince(self.lastHeard) > 30 {
                 s.cancel()
-                self.dropped(s, status: nil, reason: "No data for 90 s")
+                self.dropped(s, status: nil, reason: "No data for 30 s")
             } else {
                 s.ping()
             }
