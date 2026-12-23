@@ -94,6 +94,7 @@ struct SettingsView: View {
                 .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
 
                 Section("Display") {
+                    Toggle("Scratchpad (Button on the Map)", isOn: $s.scratchpadOn)
                     Toggle("Clock (Top Bar)", isOn: $s.clockOn)
                     LabeledContent("Clock Time") {
                         Picker("Clock Time", selection: $s.clockZulu) {

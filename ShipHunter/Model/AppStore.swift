@@ -29,6 +29,7 @@ enum Screen { case map, ships, settings }
 @Observable
 final class AppStore {
     let settings = AppSettings()
+    let scratchpad = Scratchpad()
 
     // Live data
     var ships: [Int: Ship] = [:]
