@@ -63,7 +63,7 @@ struct SettingsView: View {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
                 } header: { Text("Receiver") } footer: {
-                    Text("Join the AIS-Mini Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
+                    Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
                 Section {
@@ -271,7 +271,7 @@ struct ConnectionView: View {
                 }
             } footer: {
                 Text(s.rxProtocol == .tcp
-                     ? "Join the receiver's Wi‑Fi (AIS-Mini). The receiver accepts up to 4 iPads at once."
+                     ? "Join the receiver's Wi‑Fi (Ship Hunter). The receiver accepts up to 4 iPads at once."
                      : "UDP broadcast needs Apple's multicast permission for this app. Use TCP until it's granted.")
             }
             Section {
