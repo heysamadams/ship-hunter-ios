@@ -285,16 +285,18 @@ struct TopStrip: View {
     }
 
     /// The icon's colours are the first version's and the prototype's (#E9ECEF at night, #1B2230 by day, blue while following),
-    /// on a glass button that is square and as tall as the pills.
+    /// on a glass button as tall as the pills. It is 2 pt wider than it is high: the glass lights its top and bottom edges only,
+    /// which made a true square look too tall (Sam).
     private var locateButton: some View {
         let on = store.followMe
         let blue = dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)
-        return GlassIconButton(name: "Follow Helicopter", size: size,
+        return GlassIconButton(name: "Follow Helicopter", size: size, extraWidth: 2,
                                tint: on ? blue.opacity(dark ? 0.16 : 0.10) : nil,
                                action: { store.locateTapped() }) {
             CrosshairGlyph(side: 28 * size.k)
                 .foregroundStyle(on ? blue : Color(hex: dark ? "#E9ECEF" : "#1B2230"))
         }
+        .frame(width: size.pillHeight)   // the extra width is split over both sides, so the space beside it stays even
     }
 
     private func shipRow(_ ship: Ship) -> some View {

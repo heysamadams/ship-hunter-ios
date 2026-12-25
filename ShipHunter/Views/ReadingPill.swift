@@ -162,13 +162,14 @@ struct PillBody<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// A glass button with one icon: the locate button (square, as tall as the pills) and the ship panel's X (round, like Apple's own).
+/// A glass button with one icon: the locate button (as tall as the pills) and the ship panel's X (round, like Apple's own).
 /// The icon is part of what the glass is applied to, like on the map buttons: live glass moves and stretches under a finger,
 /// and an icon laid over it would stay behind and look off centre.
 struct GlassIconButton<Icon: View>: View {
     let name: LocalizedStringKey
     let size: ReadingSize
     var round = false        // Apple's standard close button: a 44 pt circle
+    var extraWidth: CGFloat = 0
     var tint: Color? = nil   // a see-through colour over the glass while the button is on
     let action: () -> Void
     @ViewBuilder let icon: () -> Icon
@@ -178,7 +179,7 @@ struct GlassIconButton<Icon: View>: View {
         let shape = RoundedRectangle(cornerRadius: round ? side / 2 : size.radius, style: round ? .circular : .continuous)
         Button(action: action) {
             icon()
-                .frame(width: side, height: side)
+                .frame(width: side + extraWidth * size.k, height: side)
                 .background(tint ?? .clear, in: shape)
                 .modifier(PillBody(shape: shape, isButton: true))
                 .contentShape(shape)
