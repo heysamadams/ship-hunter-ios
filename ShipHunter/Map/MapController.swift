@@ -88,9 +88,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
         style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
-        // Distance rings draw over the course line (Sam)
-        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
-        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
 
         // Ship course vectors: 6 minutes ahead, type colour (prototype)
         let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
@@ -130,7 +127,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             style.addLayer(l)
         }
 
-        // Track vector: above the ship icons (Sam), below their names so those stay readable.
+        // Distance rings: above the course line and the ship icons (Sam)
+        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
+        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
+
+        // Track vector: above the ship icons (Sam) and the rings, below their names so those stay readable.
         // ForeFlight's 3 pt of blue, with the same 0.8 pt black edge as the course line (Sam)
         style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.6, under: true))
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
