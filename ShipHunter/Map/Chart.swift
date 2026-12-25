@@ -1,0 +1,58 @@
+import Foundation
+
+/// The map itself: our own chart of the BC coast in five files inside the app, so it needs no internet.
+/// `chart-style.json` says how they are drawn. How the files are made: MapData/README.md.
+enum Chart {
+    /// How far the map zooms in. Lines and names stay sharp all the way.
+    static let zoomRange = 4.0...18.0
+
+    /// The map data's licences ask for these credits. The (i) button on the map shows them with links.
+    static let credits = """
+        Map © OpenStreetMap contributors. Depths contain information licensed under the Open Government Licence – Canada; \
+        U.S. depths from NOAA. The map and its depths are not for navigation.
+        """
+
+    /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
+    static let styleURL: URL? = {
+        guard let source = Bundle.main.url(forResource: "chart-style", withExtension: "json"),
+              let style = try? String(contentsOf: source, encoding: .utf8),
+              let folder = Bundle.main.resourceURL?.absoluteString else { return nil }
+        let ready = FileManager.default.temporaryDirectory.appendingPathComponent("chart-style.json")
+        do {
+            try style.replacingOccurrences(of: "{app}/", with: folder.hasSuffix("/") ? folder : folder + "/")
+                .write(to: ready, atomically: true, encoding: .utf8)
+        } catch { return nil }
+        return ready
+    }()
+
+    /// Everything the Shipping Lanes switch shows and hides: lanes, buoys, lights, marinas, anchorages, rocks and wrecks.
+    /// The helicopter boarding station isn't one of them, so it always shows.
+    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "marinas", "anchorages", "beacons", "buoys", "lights", "flares",
+                             "hazards"]
+    static let depthLayers = ["depthLines", "depthNames"]
+    static let reliefLayers = ["sea", "landRelief"]
+
+    /// Day and night colour of each layer; `halo` is the soft edge around names. The night ones are the day ones put
+    /// through the same change as the sea and mountain pictures (see `MapController.applyAppearance`).
+    struct Paint { var layer, day, night: String; var haloDay = "", haloNight = "" }
+    static let paints: [Paint] = [
+        Paint(layer: "bg", day: "#BAD4EF", night: "#212D3A"),
+        Paint(layer: "earth", day: "#F1EDE1", night: "#201E18"),
+        Paint(layer: "lakes", day: "#C7DFF4", night: "#1B2630"),
+        Paint(layer: "coast", day: "#8FAAC0", night: "#5B6C7A"),
+        Paint(layer: "piers", day: "#D9D4C8", night: "#4A4740"),
+        Paint(layer: "ferries", day: "#7E93A6", night: "#576069"),
+        Paint(layer: "major", day: "#F3DDCF", night: "#33281F"),
+        Paint(layer: "streets", day: "#F3DDCF", night: "#33281F"),
+        Paint(layer: "highways", day: "#F6CDBE", night: "#46302A"),
+        Paint(layer: "depthLines", day: "#2F6EA8", night: "#8EC3F0"),
+        Paint(layer: "depthNames", day: "#2F6EA8", night: "#8EC3F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
+        Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
+        Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "boarding", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "boardingName", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
+        Paint(layer: "seaNames", day: "#5C86AE", night: "#7F9BB5", haloDay: "#CFE2F4", haloNight: "#1B232C"),
+        Paint(layer: "islandNames", day: "#6E7276", night: "#8C8F91", haloDay: "#F7F5EE", haloNight: "#171613"),
+        Paint(layer: "placeNames", day: "#6E7276", night: "#9A9DA0", haloDay: "#F7F5EE", haloNight: "#171613"),
+    ]
+}

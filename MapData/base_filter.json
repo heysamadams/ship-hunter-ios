@@ -1,0 +1,2 @@
+{"water":["any",["all",["==","$type","Polygon"],["!in","kind","ocean","swimming_pool","fountain","reef"]],["all",["==","$type","Point"],["in","kind","strait","bay","fjord","sea","ocean"]]],
+"roads":["any",["in","kind","highway","major_road","ferry"],["==","kind_detail","pier"]]}

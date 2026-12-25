@@ -120,20 +120,6 @@ enum MapImages {
         }
     }
 
-    /// Depth label like the prototype's .dl: "50 m", semibold 10.5, blue text with a soft halo.
-    static func depthLabel(_ lev: Int, dark: Bool) -> UIImage {
-        let text = "\(lev) m" as NSString
-        let font = UIFont.systemFont(ofSize: 10.5, weight: .semibold)
-        let fg = UIColor(hex: dark ? "#8EC3F0" : "#2F6EA8")
-        let halo = dark ? UIColor.black : UIColor.white
-        let ts = text.size(withAttributes: [.font: font])
-        let sz = CGSize(width: ceil(ts.width) + 8, height: ceil(ts.height) + 8)
-        return UIGraphicsImageRenderer(size: sz).image { ctx in
-            ctx.cgContext.setShadow(offset: .zero, blur: 3, color: halo.cgColor)
-            for _ in 0..<3 { text.draw(at: CGPoint(x: 4, y: 4), withAttributes: [.font: font, .foregroundColor: fg]) }
-        }
-    }
-
     /// Small green triangle where a distance ring crosses the track line.
     static func ringArrow() -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 16, height: 14)).image { _ in
