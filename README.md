@@ -74,7 +74,6 @@ Not needed for internal TestFlight testers (people on the developer team). Apple
 - **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that the helicopter's breadcrumbs stay on the iPad, and that Open Waters and the map servers are asked
   for the area on screen. Fill in App Privacy in App Store Connect to match.
 - **Review notes:** the receiver is separate hardware, so point the reviewer to Settings › Testing › Demo Flight and attach a video of it connected.
-- **"Coming Soon" rows** in Settings: finish or remove them (2.1, no placeholder content).
 
 ## Project layout
 - `ShipHunter/App`: app entry

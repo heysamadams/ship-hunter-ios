@@ -72,16 +72,15 @@ struct SettingsView: View {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
+                // Not built yet, hidden until they are (Sam): Offline Map, Save Area on Screen for Offline Use,
+                // Usual Ship Routes, Pilot Boarding Stations.
                 Section {
-                    LabeledContent("Offline Map", value: "Coming Soon")
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle("Depth Lines", isOn: $s.showDepth)
-                    LabeledContent("Pilot Boarding Stations", value: "Coming Soon")
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
                         ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
-                    LabeledContent("Save Area on Screen for Offline Use", value: "Coming Soon")
                 } header: { Text("Map") }
 
                 Section("Helicopter") {
