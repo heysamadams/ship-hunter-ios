@@ -9,7 +9,10 @@ enum Chart {
     /// The map data's licences ask for these credits. The (i) button on the map shows them with links.
     static let credits = """
         Map © OpenStreetMap contributors. Depths contain information licensed under the Open Government Licence – Canada; \
-        U.S. depths from NOAA. The map and its depths are not for navigation.
+        U.S. depths from NOAA. Lights and lit buoys contain information published by the Canadian Coast Guard and Department of \
+        Fisheries and Oceans, licensed under the Canadian Coast Guard Open Information Licence: List of Lights, Buoys and Fog \
+        Signals, Pacific Coast, 2026 Edition, corrected to December 2026. The original is free to download from the Canadian \
+        Coast Guard and NOTMAR websites. The map and its depths are not for navigation.
         """
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.

@@ -10,7 +10,7 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-land.pmtiles` | Mountain shading, zoom 3–10 | the same two |
 | `map-depth.pmtiles` | Depth lines: 5, 10, 20, 30, 50, 100, 150, 200, 300, 400 m, then every 500 m to 3,000 m | `depth_lines.py`, `deep_lines.py`, `line_zooms.py` |
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
-| `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, and the helicopter boarding station | `marks.py` |
+| `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, and the helicopter boarding station | `marks.py`, `coast_guard.py` |
 | `map-symbols*` | Buoy, light, marina and anchor symbols (our drawings) | `icons.js` |
 | `noto_sans_regular-*.pbf` | Letters for the names | tiles.versatiles.org |
 
@@ -25,7 +25,8 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | Washington and southeast Alaska depths | NOAA NCEI topobathy tiles (`noaa_washington.txt`, `noaa_alaska.txt`) | Public domain |
 | Mountains, and the deep sea offshore | Terrain Tiles on AWS (`s3.amazonaws.com/elevation-tiles-prod`) | Credit: github.com/tilezen/joerd/blob/master/docs/attribution.md |
 | Coastline, roads, names | OpenStreetMap, as cut by Protomaps (`build.protomaps.com`) | ODbL: "© OpenStreetMap contributors" |
-| Lanes, buoys, lights | OpenStreetMap planet file, `seamark:*` tags | ODbL, same credit |
+| Canadian lights and lit buoys | Canadian Coast Guard, List of Lights, Buoys and Fog Signals, Pacific Coast, 2026 Edition, with the corrections up to Monthly Edition 12/2026: `https://www.notmar.gc.ca/publications/list-lights/pac/pacvolumee.pdf` | [Canadian Coast Guard Open Information Licence](https://www.canada.ca/en/canadian-coast-guard/corporate/publications/open-information-licence.html): "Contains information published by the Canadian Coast Guard and Department of Fisheries and Oceans", and where the original is free |
+| Lanes, unlit buoys, U.S. buoys and lights | OpenStreetMap planet file, `seamark:*` tags | ODbL, same credit |
 | Helicopter boarding station | Pacific Pilotage Authority, Notices to Industry 08/2015, 01/2025 and 03/2025: 54°19.0'N 131°02.5'W. No size is published; the 1 nm radius is Sam's pick | |
 | Letters | Noto Sans | SIL Open Font License |
 
@@ -64,3 +65,13 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    tippecanoe -q -f -o /tmp/out/marks.pmtiles -A '<credit>' -l marks -Z4 -z12 -r1 -pf -pk -pS marks.geojsonl
    node icons.js combos.json symbols
    ```
+7. **Coast Guard lights and lit buoys.** Download the list above, then
+   ```
+   python3 -I coast_guard.py pacvolumee.pdf /tmp/out/marks.pmtiles map-marks.pmtiles
+   ```
+   It also takes the app's own `map-marks.pmtiles`, so a newer list can go in without steps 1 to 6. The Coast Guard corrects the list
+   every month; change the date in the credit in `Chart.swift` with it. Left out: lakes inland, and the three virtual (AIS only) aids.
+   The list has no unlit buoys, day beacons or anchorages.
+
+In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
+their place as the name.

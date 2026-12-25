@@ -1,5 +1,5 @@
 """Shipping lanes, buoys, lights, marinas and anchorages out of OpenStreetMap, plus the helicopter boarding station."""
-import json,math,sys
+import json,math,re,sys
 from shapely.geometry import shape
 SHAPE={'barrel':'can','super-buoy':'super','disc':'spherical','pillar':'pillar','can':'can','conical':'conical','spherical':'spherical','spar':'spar'}
 COL={'red','green','yellow','white','black','orange'}
@@ -7,6 +7,17 @@ out=[]; seen=set(); combos=set()
 def add(k,g,**p): out.append({'type':'Feature','properties':{'k':k,**{a:b for a,b in p.items() if b is not None}},'geometry':g})
 def cols(v,default):
     c=[x.strip() for x in (v or '').replace(',',';').split(';')]; c=[x for x in c if x in COL]; return ';'.join(c) or default
+KIND=re.compile(r'(?i)\s*\b(lighted|light|bell|gong|whistle|cautionary|(north|east|south|west) cardinal|bifurcation|junction|odas|research|environmental|danger|traffic (lane|separation|scheme)|shoal warning)\b.*')
+def buoy_name(p):
+    """What is painted on a buoy (RA), and where it is (Rosario Strait), out of names like "Rosario Strait Traffic Lane Separation Buoy RA."."""
+    both=[p[k].split(';')[0].strip(' .') for k in ('seamark:name','name') if p.get(k)]
+    t=next((x for x in both if 'ODAS' in x),None) or next((x for x in reversed(both) if 'uoy' in x),None) or (both[0] if both else p.get('ref') or '')
+    first=re.match(r'(\w{1,4}) - (.+)',t)
+    if first: return {'name':first[1],'place':KIND.sub('',re.sub(r'(?i)\s*buoy.*','',first[2])) or None}
+    m=re.match(r'(?i)(.*?)\s*\bbuoy\s*(\S*)$',t)
+    if not m: return {'name':t or None}
+    place=KIND.sub('',m[1]) or None
+    return {'name':place} if 'ODAS' in t or not m[2] else {'name':m[2],'place':place}
 def flare(p):
     for k in ('seamark:light:colour','seamark:light:1:colour','seamark:light:2:colour'):
         v=(p.get(k) or '').split(';')[0]
@@ -25,7 +36,7 @@ for l in open(sys.argv[1]):
     elif t=='separation_lane' and kind=='LineString': add('lane',g)
     elif t.startswith('buoy_') and pt:
         s=SHAPE.get(p.get(f'seamark:{t}:shape'),'pillar'); c=cols(p.get(f'seamark:{t}:colour'),{'buoy_lateral':{'port':'green','starboard':'red'}.get(p.get(f'seamark:{t}:category'),'red'),'buoy_cardinal':'yellow;black','buoy_isolated_danger':'black;red;black','buoy_safe_water':'red;white'}.get(t,'yellow'))
-        combos.add((s,c)); add('buoy',pt,icon='buoy-'+s+'-'+c.replace(';','_'),flare=flare(p),small=1 if t=='buoy_special_purpose' and s in ('can','spherical') and 'orange' in c else None)
+        combos.add((s,c)); add('buoy',pt,**buoy_name(p),icon='buoy-'+s+'-'+c.replace(';','_'),flare=flare(p),small=1 if t=='buoy_special_purpose' and s in ('can','spherical') and 'orange' in c else None)
     elif t.startswith('beacon_') and pt:
         c=cols(p.get(f'seamark:{t}:colour'),'').split(';')[0]
         if t=='beacon_lateral' and not c: c={'port':'green','starboard':'red'}.get(p.get(f'seamark:{t}:category'),'')
