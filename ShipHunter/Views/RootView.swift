@@ -312,7 +312,7 @@ struct TopStrip: View {
                     LabeledReading(label: "DCT", size: size, labelWidth: 42) {
                         ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
                     }
-                    LabeledReading(label: "DIST", size: size, labelWidth: 49) {
+                    LabeledReading(label: "DST", size: size, labelWidth: 49) {
                         ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)
                     }
                     Spacer(minLength: 0)
