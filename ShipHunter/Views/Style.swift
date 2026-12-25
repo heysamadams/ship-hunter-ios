@@ -34,17 +34,7 @@ struct MapButton<Label: View>: View {
     }
 }
 
-struct GlassBackground: ViewModifier {
-    var radius: CGFloat = 16
-    func body(content: Content) -> some View {
-        content
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-    }
-}
 extension View {
-    func glass(_ r: CGFloat = 16) -> some View { modifier(GlassBackground(radius: r)) }
     func liquidGlass(_ r: CGFloat) -> some View { modifier(LiquidGlass(radius: r)) }
 }
 

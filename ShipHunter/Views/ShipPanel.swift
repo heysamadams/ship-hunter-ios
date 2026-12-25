@@ -66,19 +66,13 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
-    /// Closes the panel and deselects the ship, like a tap on the open map. Same shape and size as the locate button in the top bar.
+    /// Closes the panel and deselects the ship, like a tap on the open map. Same button as locate in the top bar.
     private func closeButton(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
-        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
-        return Button { store.select(nil) } label: {
+        SquareGlassButton(name: "Close", size: size, action: { store.select(nil) }) {
             Image(systemName: "xmark")
                 .font(.system(size: 18 * size.k, weight: .bold))
                 .foregroundStyle(ink.value)
-                .frame(width: size.pillHeight, height: size.pillHeight)
-                .modifier(PillBody(shape: shape, isButton: true))
-                .contentShape(Rectangle().inset(by: -8))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
     }
 
     private func direction(_ label: String, _ deg: Double?, _ r: Report?, _ size: ReadingSize) -> some View {

@@ -143,16 +143,15 @@ struct LabeledReading<Pills: View>: View {
     }
 }
 
-/// What a pill, the X and the locate button are made of. Trial (Sam, 2026-12-25): Apple's own Liquid Glass on
-/// iPadOS 26, with Settings › Display › Real Glass Pills to go back to the drawn look and compare the two.
+/// Apple's Liquid Glass for a pill or a button (Sam, 2026-12-25: everything in the app is real glass).
+/// Before iPadOS 26, which doesn't have it, the drawn look stands in.
 struct PillBody<S: InsettableShape>: ViewModifier {
     let shape: S
-    var tint: Color? = nil    // the locate button while it follows the helicopter
+    var tint: Color? = nil    // a button that is switched on
     var isButton = false      // only buttons react to a touch
-    @Environment(AppSettings.self) private var settings
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), settings.realGlassPills {
+        if #available(iOS 26.0, *) {
             content.glassEffect(.regular.tint(tint).interactive(isButton), in: shape)
         } else {
             content
@@ -163,7 +162,41 @@ struct PillBody<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// The drawn glass body of a pill: older iPadOS, or Real Glass Pills switched off.
+/// A square glass button as tall as the pills: the locate button and the ship panel's X.
+struct SquareGlassButton<Icon: View>: View {
+    let name: LocalizedStringKey
+    let size: ReadingSize
+    var tint: Color? = nil
+    let action: () -> Void
+    @ViewBuilder let icon: () -> Icon
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        Button(action: action) {
+            icon()
+                .frame(width: size.pillHeight, height: size.pillHeight)
+                .modifier(PillBody(shape: shape, tint: tint, isButton: true))
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .modifier(LargerTouch(by: 8, action: action))
+    }
+}
+
+/// Lets a touch just outside a glass button count too. Not a larger contentShape on the button itself:
+/// live glass takes its touch shape from that, so the button would no longer keep its own outline.
+struct LargerTouch: ViewModifier {
+    let by: CGFloat
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        content.background {
+            Color.clear.contentShape(Rectangle().inset(by: -by)).onTapGesture(perform: action)
+        }
+    }
+}
+
+/// The drawn glass body of a pill, for iPadOS before 26.
 struct PillGlass<S: InsettableShape>: View {
     let shape: S
     @Environment(\.colorScheme) private var scheme
@@ -202,7 +235,7 @@ struct PillRim<S: InsettableShape>: View {
     }
 }
 
-/// The glass behind the ship panel and the pull-down row.
+/// The glass behind the top bar, the pull-down row and the ship panel.
 struct PanelGlass<S: InsettableShape>: View {
     let shape: S
     @Environment(\.colorScheme) private var scheme

@@ -104,7 +104,7 @@ struct MapScreen: View {
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(.ultraThinMaterial, in: Capsule())
+                                    .liquidGlass(10)
                             }
                             .buttonStyle(.plain)
                         }
@@ -192,7 +192,7 @@ struct MapScreen: View {
                     Text(t)
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
-                        .glass(22)
+                        .liquidGlass(22)
                         .padding(.top, 147)   // below the top menu
                         .transition(.opacity)
                 }
@@ -213,7 +213,7 @@ struct MapScreen: View {
 }
 
 // MARK: - Top menu
-// Row 1, solid and always there: tail number | COG °M | COG °T | GS | locate.
+// Row 1, glass and always there: tail number | COG °M | COG °T | GS | locate.
 // Row 2, glass, only with a ship selected: ship's name | DCT °M | DST | ETE.
 // DCT sits right under COG, so the course being flown and the course to the ship can be compared at a glance.
 
@@ -281,23 +281,17 @@ struct TopStrip: View {
         // Small on top, because the status bar's own space sits above it: that leaves 14 under the clock's digits.
         // Below the pills, 14 like above and below the ship row's pills (Sam: these should all match).
         .padding(.top, 3).padding(.bottom, 14)
-        .background(dark ? Color(red: 0.11, green: 0.137, blue: 0.172) : .white)
-        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+        .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
     private var locateButton: some View {
-        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         let blue = dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)
-        return Button { store.locateTapped() } label: {
-            CrosshairGlyph()
-                .frame(width: 28 * size.k, height: 28 * size.k)
+        return SquareGlassButton(name: "Follow Helicopter", size: size,
+                                 tint: store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : nil,
+                                 action: { store.locateTapped() }) {
+            CrosshairGlyph(side: 28 * size.k)
                 .foregroundStyle(store.followMe ? blue : ink.value)
-                .frame(width: size.pillHeight, height: size.pillHeight)
-                .modifier(PillBody(shape: shape, tint: store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : nil, isButton: true))
-                .contentShape(Rectangle().inset(by: -8))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Follow Helicopter")
     }
 
     private func shipRow(_ ship: Ship) -> some View {
@@ -700,20 +694,30 @@ struct Icon24: View {
     }
 }
 
-/// The prototype's locate icon: a circle with four ticks (crosshair), stroke 2.2 in a 24 grid.
+/// The locate icon: a ring with four ticks (crosshair), stroke 2.2 in a 24 grid.
+/// A Shape, always as wide as it is high and in the middle, so the live glass can't stretch or shift it like a Canvas.
 struct CrosshairGlyph: View {
+    let side: CGFloat
     var body: some View {
-        Canvas { ctx, size in
-            let k = size.width / 24
-            var p = Path(ellipseIn: CGRect(x: (12 - 6.5) * k, y: (12 - 6.5) * k, width: 13 * k, height: 13 * k))
-            for (a, b) in [((12.0, 2.5), (12.0, 6.5)), ((12.0, 17.5), (12.0, 21.5)), ((2.5, 12.0), (6.5, 12.0)), ((17.5, 12.0), (21.5, 12.0))] {
-                p.move(to: CGPoint(x: a.0 * k, y: a.1 * k)); p.addLine(to: CGPoint(x: b.0 * k, y: b.1 * k))
-            }
-            ctx.stroke(p, with: .foreground, style: StrokeStyle(lineWidth: 2.2 * k, lineCap: .round))
-        }
+        Crosshair()
+            .stroke(style: StrokeStyle(lineWidth: 2.2 * side / 24, lineCap: .round))
+            .frame(width: side, height: side)
     }
 }
 
+private struct Crosshair: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width, rect.height) / 24
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        var p = Path(ellipseIn: CGRect(x: c.x - 6.5 * k, y: c.y - 6.5 * k, width: 13 * k, height: 13 * k))
+        let ways: [(CGFloat, CGFloat)] = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+        for (dx, dy) in ways {   // from the ring outward
+            p.move(to: CGPoint(x: c.x + dx * 6.5 * k, y: c.y + dy * 6.5 * k))
+            p.addLine(to: CGPoint(x: c.x + dx * 9.5 * k, y: c.y + dy * 9.5 * k))
+        }
+        return p
+    }
+}
 
 /// "Data sources": every source behind the CELL ships on screen, each with its licence link.
 struct DataSourcesView: View {

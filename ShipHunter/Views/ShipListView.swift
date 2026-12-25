@@ -156,7 +156,7 @@ struct ShipListView: View {
     private let barH: CGFloat = 48
 
     /// Distance · A–Z · Recent as a glass capsule the same height as the search field,
-    /// with the chosen option on a sliding lighter pill.
+    /// with the chosen option on a sliding glass pill.
     @Namespace private var segNS
     private var sortControl: some View {
         HStack(spacing: 0) {
@@ -169,8 +169,7 @@ struct ShipListView: View {
                         .padding(.horizontal, 18).frame(height: barH - 8)
                         .background {
                             if on {
-                                Capsule().fill(dark ? Color.white.opacity(0.18) : Color.white.opacity(0.9))
-                                    .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                                Color.clear.modifier(PillBody(shape: Capsule()))
                                     .matchedGeometryEffect(id: "seg", in: segNS)
                             }
                         }

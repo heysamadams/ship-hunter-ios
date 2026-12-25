@@ -46,8 +46,6 @@ final class AppSettings {
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
     /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
-    /// Trial: Apple's Liquid Glass on the pills, the X and the locate button, instead of the drawn look (iPadOS 26).
-    var realGlassPills: Bool { didSet { d.set(realGlassPills, forKey: "realglass") } }
 
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
@@ -80,7 +78,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "realglass", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
 
@@ -121,7 +119,7 @@ final class AppSettings {
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta; realGlassPills = fresh.realGlassPills
+        scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
@@ -162,7 +160,6 @@ final class AppSettings {
         clockZulu = b("clkz", false)
         scratchpadOn = b("pad", false)
         mattsMagenta = b("mattmag", false)
-        realGlassPills = b("realglass", true)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes

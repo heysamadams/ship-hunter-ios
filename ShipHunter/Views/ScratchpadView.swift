@@ -126,12 +126,20 @@ struct ScratchpadPanel: View {
             }
         }
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                .fill(dark ? Color(hex: "#1C232C") : .white)
-                .shadow(color: .black.opacity(dark ? 0.5 : 0.18), radius: 14, y: -4)
-                .ignoresSafeArea(edges: .bottom)
+            sheet.ignoresSafeArea(edges: .bottom)
         }
         .offset(y: drag)
+    }
+
+    /// Glass like the ship panel, but tinted much more, so the map doesn't get in the way of the writing.
+    @ViewBuilder private var sheet: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+        let paper = dark ? Color(hex: "#1C232C") : .white
+        if #available(iOS 26.0, *) {
+            Color.clear.glassEffect(.regular.tint(paper.opacity(0.8)), in: shape)
+        } else {
+            shape.fill(paper).shadow(color: .black.opacity(dark ? 0.5 : 0.18), radius: 14, y: -4)
+        }
     }
 
     private var header: some View {
@@ -181,7 +189,7 @@ struct ScratchpadPanel: View {
     private var eraseButton: some View {
         let blue = dark ? SH.blueNight : Color(hex: "#007AFF")
         return Button { erasing.toggle() } label: {
-            label(Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: 96, fill: erasing ? blue : buttonFill)
+            label(Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: 96, tint: erasing ? blue : nil)
         }
         .buttonStyle(.plain)
         .disabled(pad.isEmpty)
@@ -197,7 +205,7 @@ struct ScratchpadPanel: View {
             clearArmed.toggle()
         } label: {
             label(Text(clearArmed ? "Tap Again" : "Clear"), clearArmed ? .white : red, width: 116,
-                  fill: clearArmed ? Color(hex: "#E5484D") : buttonFill)
+                  tint: clearArmed ? Color(hex: "#E5484D") : nil)
         }
         .buttonStyle(.plain)
         .disabled(pad.isEmpty)
@@ -212,18 +220,17 @@ struct ScratchpadPanel: View {
         .onChange(of: pad.page.id) { _, _ in clearArmed = false }
     }
 
-    private var buttonFill: Color { dark ? Color.white.opacity(0.09) : Color(hex: "#F2F2F7") }
-
-    private func label<L: View>(_ content: L, _ color: Color, width: CGFloat, fill: Color) -> some View {
-        content.font(.system(size: 18, weight: .bold)).foregroundStyle(color)
+    private func label<L: View>(_ content: L, _ color: Color, width: CGFloat, tint: Color? = nil) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return content.font(.system(size: 18, weight: .bold)).foregroundStyle(color)
             .frame(width: width, height: 54)
-            .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(Rectangle())
+            .modifier(PillBody(shape: shape, tint: tint, isButton: true))
+            .contentShape(shape)
     }
 
     private func iconButton(_ symbol: String, _ name: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: 54, fill: buttonFill)
+            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: 54)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
