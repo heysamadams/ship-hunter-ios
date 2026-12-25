@@ -245,6 +245,15 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    RestoreDefaultsButton {
+                        settings.restoreDefaults()
+                        settingsReplaced()
+                    }
+                } footer: {
+                    Text("This resets all settings to their defaults. Your tail number, API token and saved times are kept.")
+                }
+
                 Section("About") {
                     LabeledContent("Ship Hunter 10,000", value: "Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
                                    " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
@@ -264,13 +273,19 @@ struct SettingsView: View {
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
                 if let data = try? Data(contentsOf: url), settings.importData(data) {
-                    store.restartReceiver(); store.restartCell(); store.map.applyLayerToggles(); store.map.refreshOverlays()
+                    settingsReplaced()
                     store.showToast("Settings Imported")
                 } else {
                     store.showToast("Not a Ship Hunter Settings File")
                 }
             }
         }
+    }
+
+    /// Many settings changed at once (an import, or the defaults): reconnect and redraw with them.
+    private func settingsReplaced() {
+        store.restartReceiver(); store.restartCell(); store.map.applyLayerToggles(); store.map.refreshOverlays()
+        writeExport()
     }
 
     private func writeExport() {
@@ -295,6 +310,56 @@ struct SettingsView: View {
         case .connected: return "Connected"
         case .failed(let why): return "Not Connected · \(why)"
         }
+    }
+}
+
+/// Two taps, like Clear Saved Times: the first turns it red for 3 seconds. The result shows on the button itself,
+/// because the app's toasts are on the map, behind Settings.
+private struct RestoreDefaultsButton: View {
+    let restore: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    @State private var step = Step.idle
+
+    private enum Step { case idle, confirm, done }
+
+    var body: some View {
+        Button(action: tap) {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity)
+        }
+        .listRowBackground(step == .confirm ? Color(hex: "#E5484D") : nil)
+    }
+
+    private var title: String {
+        switch step {
+        case .idle: "Restore Default Settings"
+        case .confirm: "Tap Again to Restore Defaults"
+        case .done: "Default Settings Restored"
+        }
+    }
+
+    private var color: Color {
+        switch step {
+        case .idle: scheme == .dark ? Color(hex: "#FF6B6E") : Color(hex: "#E5484D")
+        case .confirm: .white
+        case .done: .secondary
+        }
+    }
+
+    private func tap() {
+        switch step {
+        case .idle: show(.confirm)
+        case .confirm: restore(); show(.done)
+        case .done: break
+        }
+    }
+
+    /// Shows a step for 3 seconds, then goes back to the start.
+    private func show(_ next: Step) {
+        step = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if step == next { step = .idle } }
     }
 }
 
