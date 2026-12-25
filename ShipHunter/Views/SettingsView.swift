@@ -77,6 +77,11 @@ struct SettingsView: View {
                 } header: { Text("Map") }
 
                 Section("Helicopter") {
+                    LabeledContent("Tail Number") {
+                        Picker("Tail Number", selection: $s.tailNumber) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
+                            .pickerStyle(.segmented)
+                            .frame(width: 240)
+                    }
                     Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
                     Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
                     Toggle("Track Vector", isOn: $s.trackVectorOn)
@@ -95,7 +100,7 @@ struct SettingsView: View {
 
                 Section("Display") {
                     Toggle("Scratchpad (Button on the Map)", isOn: $s.scratchpadOn)
-                    Toggle("Clock (Top Bar)", isOn: $s.clockOn)
+                    Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
                     LabeledContent("Clock Time") {
                         Picker("Clock Time", selection: $s.clockZulu) {
                             Text("Local").tag(false)
@@ -134,7 +139,7 @@ struct SettingsView: View {
                 Section(store.savedTimes.isEmpty ? "Saved Times" : "Saved Times · \(store.savedTimes.count) of 50") {
                     // Prototype rows: time left | coordinates + round grey X right; tap a row to show it on the map.
                     if store.savedTimes.isEmpty {
-                        LabeledContent("None Yet", value: "Tap the Clock to Save a Time")
+                        LabeledContent("None Yet", value: "Tap the \(settings.clockOn ? "Clock" : "Tail Number") to Save a Time")
                     }
                     ForEach(showAllTimes ? store.savedTimes : Array(store.savedTimes.prefix(5))) { t in
                         HStack(spacing: 10) {

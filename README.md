@@ -33,12 +33,15 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
   The compass button switches between Track Up and North Up.
-- Top bar: clock (tap to save a time, hold to see saved times), T HDG, M HDG, GS and the locate button.
+- Top bar (solid, always there): tail number, COG (°M), GS and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
+  Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
+- Pull-down row (glass, only with a ship selected): ship's name, DCT (straight bearing to the ship, °M), DIST and ETE.
+  Swipe it up to tuck it away, tap or swipe down to bring it back.
 - Ships: our receiver (AIS, blue chip) has priority over Cellular AIS (CELL, green chip) for 3 minutes.
   Signal age turns amber at 1 minute, and the ship fades with a dashed ring at 3 minutes.
   Anchored and moored ships, and ship names, are hidden below zoom 13. The selected ship always shows.
-- Ship panel (style B): name, status and destination, source and age, Follow, T and M lines (HDG and COG),
-  and the 4 boxes Ship Speed, Distance, Intercept Heading (°M) and Time to Target.
+- Ship panel: icon, name, source and age, then the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
+  swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Source and Messages Received (decoded or raw).
 - Scratchpad: pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
