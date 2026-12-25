@@ -194,7 +194,7 @@ struct MapScreen: View {
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(22)
-                        .padding(.top, 140)   // below the top menu
+                        .padding(.top, 148)   // below the top menu
                         .transition(.opacity)
                 }
             }
@@ -214,8 +214,8 @@ struct MapScreen: View {
 }
 
 // MARK: - Top menu
-// Row 1, solid and always there: tail number | COG °M | GS | locate.
-// Row 2, glass, only with a ship selected: ship's name | DCT °M | DIST | ETE.
+// Row 1, solid and always there: tail number | COG °M | COG °T | GS | locate.
+// Row 2, glass, only with a ship selected: ship's name | DCT °M | DST | ETE.
 // DCT sits right under COG, so the course being flown and the course to the ship can be compared at a glance.
 
 struct TopStrip: View {
@@ -244,7 +244,8 @@ struct TopStrip: View {
         let f = Fmt(s: settings)
         let me = store.me
         let gs = f.speed(me?.groundSpeed ?? 0)
-        return HStack(spacing: size.gap) {
+        let track = me?.track ?? me?.heading
+        return HStack(spacing: size.columnGap) {
             // Tap saves the time and position; hold shows the saved times.
             HStack(spacing: size.gap) {
                 if settings.clockOn {
@@ -258,21 +259,27 @@ struct TopStrip: View {
                     .foregroundStyle(ink.value)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
-            .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
+            .frame(width: size.name, height: size.pillHeight, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { store.saveTime() }
             .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
-            LabeledReading(label: "COG", size: size, labelWidth: 42) {
-                ReadingPill(value: f.deg(mag(me?.track ?? me?.heading)), cap: .mag, size: size)
+            LabeledReading(label: "COG", size: size, labelWidth: size.label1) {
+                ReadingPill(value: f.deg(mag(track)), cap: .mag, size: size)
             }
-            LabeledReading(label: "GS", size: size, labelWidth: 49) {
-                ReadingPill(value: me?.groundSpeed == nil ? "–" : gs.0, cap: .unit(gs.1), size: size)
+            // The same course in true.
+            LabeledReading(label: "COG", size: size, labelWidth: size.label2) {
+                ReadingPill(value: f.deg(track), cap: .tru, size: size)
             }
-            Spacer(minLength: 0)
-            locateButton
+            LabeledReading(label: "GS", size: size, labelWidth: size.label3) {
+                ReadingPill(value: me?.groundSpeed == nil ? "–" : gs.0, cap: .unit(gs.1), size: size, short: true)
+            }
+            HStack(spacing: 0) {   // the button has the same space on its left as to the edge on its right (Sam)
+                Spacer(minLength: size.margin - size.columnGap)
+                locateButton
+            }
         }
         .padding(.horizontal, size.margin)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
         .background(dark ? Color(red: 0.11, green: 0.137, blue: 0.172) : .white)
         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
     }
@@ -284,7 +291,7 @@ struct TopStrip: View {
             CrosshairGlyph()
                 .frame(width: 28 * size.k, height: 28 * size.k)
                 .foregroundStyle(store.followMe ? blue : ink.value)
-                .frame(width: 58 * size.k, height: size.pillHeight)
+                .frame(width: size.pillHeight, height: size.pillHeight)
                 .background(store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : .clear, in: shape)
                 .background { PillGlass(shape: shape) }
                 .overlay { PillRim(shape: shape) }
@@ -302,24 +309,25 @@ struct TopStrip: View {
         let nm = me.flatMap { m in r.map { Nav.distanceNM(m.coord, $0.coord) } }
         let dist = f.dist(nm ?? 0)
         let hours = me.flatMap { m in m.groundSpeed.flatMap { gs in r.flatMap { Nav.intercept(me: m.coord, gs: gs, ship: $0) } } }?.hours
+        let ete = f.ete(hours: hours)
         return VStack(spacing: 0) {
             if rowOpen {
-                HStack(spacing: size.gap) {
+                HStack(spacing: size.columnGap) {
                     Text(ship.displayName)
                         .font(.system(size: 19 * size.k, weight: .heavy))
                         .foregroundStyle(ink.value)
                         .lineLimit(2).minimumScaleFactor(0.7)
-                        .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
-                    LabeledReading(label: "DCT", size: size, labelWidth: 42) {
+                        .frame(width: size.name, height: size.pillHeight, alignment: .leading)
+                    LabeledReading(label: "DCT", size: size, labelWidth: size.label1) {
                         ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
                     }
-                    LabeledReading(label: "DST", size: size, labelWidth: 49) {
+                    LabeledReading(label: "DST", size: size, labelWidth: size.label2) {
                         ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)
                     }
-                    Spacer(minLength: 0)
-                    LabeledReading(label: "ETE", size: size) {
-                        ReadingPill(value: f.time(hours: hours).0, cap: .unit(settings.timeFormat == .minutes ? "min" : ""), size: size)
+                    LabeledReading(label: "ETE", size: size, labelWidth: size.label3) {
+                        ReadingPill(value: ete.0, cap: .unit(ete.1), size: size, short: true)
                     }
+                    Spacer(minLength: 0)
                 }
                 .padding(.horizontal, size.margin)
                 .padding(.top, 8)
@@ -343,7 +351,7 @@ struct TopStrip: View {
         })
     }
 
-    /// Both top rows are magnetic only, using the variation at the helicopter.
+    /// Magnetic, using the variation at the helicopter. COG is also shown in true; DCT is magnetic only.
     private func mag(_ deg: Double?) -> Double? {
         guard let deg, let me = store.me else { return nil }
         return Nav.toMag(deg, at: me.coord)

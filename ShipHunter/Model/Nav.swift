@@ -96,6 +96,17 @@ struct Fmt {
             return m < 60 ? ("\(m)", "min") : ("\(m / 60) h \(m % 60)", "min")
         }
     }
+    /// ETE in the top menu, 60 minutes at most (Sam, 2026-12-25): "60+" past the hour, so it never looks like a real time.
+    /// Hours, minutes and seconds drops its leading "0:" so it fits the short pill.
+    func ete(hours h: Double?) -> (String, String) {
+        let unit = s.timeFormat == .minutes ? "min" : ""
+        guard let h, h.isFinite else { return ("–", unit) }
+        if s.timeFormat == .hms {
+            let t = Int((min(h, 24) * 3600).rounded())
+            return t > 3600 ? ("60+", "min") : (String(format: "%d:%02d", t / 60, t % 60), unit)
+        }
+        return (min(h, 24) * 60).rounded() > 60 ? ("60+", "min") : (s.timeFormat == .minutes ? "\(Int((h * 60).rounded()))" : time(hours: h).0, unit)
+    }
     func ago(_ a: TimeInterval) -> String {
         guard a.isFinite else { return "–" }
         return a < 60 ? "\(Int(a)) s Ago" : "\(Int(a / 60)) min Ago"
