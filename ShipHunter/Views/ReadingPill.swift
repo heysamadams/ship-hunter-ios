@@ -7,7 +7,7 @@ struct ReadingSize {
     init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
 
     var pillWidth: CGFloat { 126 * k }
-    /// GS and ETE in the top menu: never more than "180" or "60+" (Sam, 2026-12-25).
+    /// GS and ETE, never more than "180" or "60+" (Sam, 2026-12-25), and the ship's SOG below them.
     var shortPillWidth: CGFloat { 108 * k }
     var pillHeight: CGFloat { 42 * k }
     var cap: CGFloat { 36 * k }
@@ -16,6 +16,14 @@ struct ReadingSize {
     var label: CGFloat { 18 * k }
     var margin: CGFloat { 16 * k }
     var gap: CGFloat { 8 * k }
+
+    // The columns shared by both rows of the top menu and the ship panel, so the pills line up top and bottom (Sam, 2026-12-25):
+    // COG | DCT | HDG, then true COG | DST | COG, then GS | ETE | SOG.
+    // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
+    var name: CGFloat { 140 * k }
+    var label1: CGFloat { 42 * k }
+    var label2: CGFloat { 38 * k }
+    var label3: CGFloat { 34 * k }
 }
 
 /// Text colours for the top menu and the ship panel. Numbers are always plain: only the M and T caps have a colour.
@@ -37,7 +45,7 @@ struct ReadingPill: View {
     let value: String
     let cap: Cap
     let size: ReadingSize
-    var short = false        // GS and ETE in the top menu; the lettering stays the same size
+    var short = false        // GS, ETE and SOG; the lettering stays the same size
     var tint: Color? = nil   // only for Matt's Magenta; every other number is plain
     @Environment(\.colorScheme) private var scheme
 
@@ -48,7 +56,7 @@ struct ReadingPill: View {
             number
                 .foregroundStyle(tint ?? ReadingInk(dark: dark).value)
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 3 * size.k)
+                .padding(.horizontal, (short ? 1 : 3) * size.k)
                 // Exact, so a long number can't push the columns of the two top rows apart.
                 .frame(width: (short ? size.shortPillWidth : size.pillWidth) - (capText.isEmpty ? 0 : size.cap))
             if !capText.isEmpty {
@@ -106,6 +114,7 @@ struct LabeledReading<Pills: View>: View {
     let label: String
     let size: ReadingSize
     var labelWidth: CGFloat? = nil
+    var centred = false   // in the middle of the space between two pills, for a label a little wider than its column
     @ViewBuilder let pills: () -> Pills
     @Environment(\.colorScheme) private var scheme
 
@@ -115,7 +124,7 @@ struct LabeledReading<Pills: View>: View {
                 .font(.system(size: size.label, weight: .bold))
                 .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
                 .fixedSize()
-                .frame(width: labelWidth.map { $0 * size.k }, alignment: .trailing)
+                .frame(width: labelWidth, alignment: centred ? .center : .trailing)
             VStack(spacing: size.gap, content: pills)
         }
         .layoutPriority(1)

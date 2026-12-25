@@ -51,15 +51,16 @@ struct ShipPanel: View {
             .frame(height: 42 * size.k)
             .padding(.bottom, 7 * size.k)
 
-            HStack(spacing: 0) {
-                direction("HDG", r?.heading, r, size)
-                Spacer(minLength: size.gap)
-                direction("COG", r?.cog, r, size)
-                Spacer(minLength: size.gap)
+            // Same columns as the top menu: HDG under DCT, COG under DST, SOG under ETE.
+            HStack(spacing: size.gap) {
+                Color.clear.frame(width: size.name, height: 1)
+                direction("HDG", r?.heading, r, size, size.label1)
+                direction("COG", r?.cog, r, size, size.label2, centred: true)
                 let sp = f.speed(r?.sog ?? 0, decimals: 1)
-                LabeledReading(label: "SOG", size: size) {
-                    ReadingPill(value: r == nil ? "–" : sp.0, cap: .unit(sp.1), size: size)
+                LabeledReading(label: "SOG", size: size, labelWidth: size.label3, centred: true) {
+                    ReadingPill(value: r == nil ? "–" : sp.0, cap: .unit(sp.1), size: size, short: true)
                 }
+                Spacer(minLength: 0)
             }
         }
         .padding(.horizontal, size.margin)
@@ -71,10 +72,10 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
-    private func direction(_ label: String, _ deg: Double?, _ r: Report?, _ size: ReadingSize) -> some View {
+    private func direction(_ label: String, _ deg: Double?, _ r: Report?, _ size: ReadingSize, _ labelWidth: CGFloat, centred: Bool = false) -> some View {
         let f = Fmt(s: settings)
         let mag = deg.flatMap { d in r.map { Nav.toMag(d, at: $0.coord) } }
-        return LabeledReading(label: label, size: size) {
+        return LabeledReading(label: label, size: size, labelWidth: labelWidth, centred: centred) {
             ReadingPill(value: f.deg(mag), cap: .mag, size: size)
             if showTrue {
                 ReadingPill(value: f.deg(deg), cap: .tru, size: size).transition(.opacity)

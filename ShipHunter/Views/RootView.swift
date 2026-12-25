@@ -224,10 +224,6 @@ struct TopStrip: View {
     @Environment(\.colorScheme) private var scheme
     @State private var rowOpen = true
 
-    /// Both rows use these widths, so the pills always line up: COG over DCT, true COG over DST, GS over ETE.
-    /// On the iPad mini in portrait they fill the bar exactly, with the locate button at the right edge.
-    private static let name: CGFloat = 140, label1: CGFloat = 42, label2: CGFloat = 38, label3: CGFloat = 34
-
     private var dark: Bool { scheme == .dark }
     private var ink: ReadingInk { ReadingInk(dark: dark) }
     private var size: ReadingSize { ReadingSize(width: width) }
@@ -262,18 +258,18 @@ struct TopStrip: View {
                     .foregroundStyle(ink.value)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
-            .frame(width: Self.name * size.k, height: size.pillHeight, alignment: .leading)
+            .frame(width: size.name, height: size.pillHeight, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { store.saveTime() }
             .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
-            LabeledReading(label: "COG", size: size, labelWidth: Self.label1) {
+            LabeledReading(label: "COG", size: size, labelWidth: size.label1) {
                 ReadingPill(value: f.deg(mag(track)), cap: .mag, size: size)
             }
             // The same course in true. The label isn't repeated, like in the ship panel.
-            LabeledReading(label: "", size: size, labelWidth: Self.label2) {
+            LabeledReading(label: "", size: size, labelWidth: size.label2) {
                 ReadingPill(value: f.deg(track), cap: .tru, size: size)
             }
-            LabeledReading(label: "GS", size: size, labelWidth: Self.label3) {
+            LabeledReading(label: "GS", size: size, labelWidth: size.label3) {
                 ReadingPill(value: me?.groundSpeed == nil ? "–" : gs.0, cap: .unit(gs.1), size: size, short: true)
             }
             HStack(spacing: 0) {   // one gap before the button, not two
@@ -320,14 +316,14 @@ struct TopStrip: View {
                         .font(.system(size: 19 * size.k, weight: .heavy))
                         .foregroundStyle(ink.value)
                         .lineLimit(2).minimumScaleFactor(0.7)
-                        .frame(width: Self.name * size.k, height: size.pillHeight, alignment: .leading)
-                    LabeledReading(label: "DCT", size: size, labelWidth: Self.label1) {
+                        .frame(width: size.name, height: size.pillHeight, alignment: .leading)
+                    LabeledReading(label: "DCT", size: size, labelWidth: size.label1) {
                         ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
                     }
-                    LabeledReading(label: "DST", size: size, labelWidth: Self.label2) {
+                    LabeledReading(label: "DST", size: size, labelWidth: size.label2) {
                         ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)
                     }
-                    LabeledReading(label: "ETE", size: size, labelWidth: Self.label3) {
+                    LabeledReading(label: "ETE", size: size, labelWidth: size.label3) {
                         ReadingPill(value: ete.0, cap: .unit(ete.1), size: size, short: true)
                     }
                     Spacer(minLength: 0)
