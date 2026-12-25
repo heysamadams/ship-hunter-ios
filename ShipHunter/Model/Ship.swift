@@ -100,4 +100,14 @@ struct Ship: Identifiable {
         if let n = navStatus { return n == 1 || n == 5 }
         return (report?.sog ?? 0) < 0.5
     }
+    /// Small craft (marina clutter): pleasure or sailing boats, or anything AIS says is under 30 m long.
+    /// A ship with no type and no length counts as big, so it's never held back.
+    var isSmallCraft: Bool {
+        if type == .pleasure { return true }
+        if let l = length, l > 0 { return l < 30 }
+        return false
+    }
+    /// Held back on the map until zoomed in (zoom 13): small craft sitting still, as in a marina.
+    /// Big ships at anchor (English Bay) are treated like moving ships, so they're easy to find (Sam).
+    var isMarinaClutter: Bool { isParked && isSmallCraft }
 }
