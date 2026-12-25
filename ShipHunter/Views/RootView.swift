@@ -193,7 +193,7 @@ struct MapScreen: View {
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(22)
-                        .padding(.top, 140)   // below the top menu
+                        .padding(.top, 148)   // below the top menu
                         .transition(.opacity)
                 }
             }
@@ -272,13 +272,13 @@ struct TopStrip: View {
             LabeledReading(label: "GS", size: size, labelWidth: size.label3) {
                 ReadingPill(value: me?.groundSpeed == nil ? "–" : gs.0, cap: .unit(gs.1), size: size, short: true)
             }
-            HStack(spacing: 0) {   // one gap before the button, not two
-                Spacer(minLength: 0)
+            HStack(spacing: 0) {   // the button has the same space on its left as to the edge on its right (Sam)
+                Spacer(minLength: size.margin - size.columnGap)
                 locateButton
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
         .background(dark ? Color(red: 0.11, green: 0.137, blue: 0.172) : .white)
         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
     }

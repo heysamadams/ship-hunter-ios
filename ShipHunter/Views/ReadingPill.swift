@@ -22,6 +22,7 @@ struct ReadingSize {
     // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
     var name: CGFloat { 122 * k }       // just the tail number, so the columns start close to it
     var columnGap: CGFloat { 10 * k }   // from one pill to the next label
+    var labelGap: CGFloat { 6 * k }     // from a label to its own pill
     var label1: CGFloat { 42 * k }
     var label2: CGFloat { 42 * k }
     var label3: CGFloat { 40 * k }
@@ -119,7 +120,7 @@ struct LabeledReading<Pills: View>: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: size.gap) {
+        HStack(spacing: size.labelGap) {
             Text(label)
                 .font(.system(size: size.label, weight: .bold))
                 .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
