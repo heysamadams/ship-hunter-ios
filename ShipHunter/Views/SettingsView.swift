@@ -72,8 +72,8 @@ struct SettingsView: View {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
-                // Not built yet, hidden until they are (Sam): Offline Map, Save Area on Screen for Offline Use,
-                // Usual Ship Routes, Pilot Boarding Stations.
+                // Not built yet, hidden until they are (Sam): Usual Ship Routes, Pilot Boarding Stations.
+                // Offline Map and Save Area on Screen for Offline Use aren't needed: the whole map is in the app.
                 Section {
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle("Depth Lines", isOn: $s.showDepth)
@@ -243,12 +243,6 @@ struct SettingsView: View {
                             Text("Flies a 90 kn Loop From YVR Instead of Using GPS").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.seamap) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Open Waters Seamap")
-                            Text("Shows a Different Map to Try Out. Not for Navigation.").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
                 }
 
                 Section {
@@ -260,10 +254,10 @@ struct SettingsView: View {
                     Text("This resets all settings to their defaults. Your tail number, API token and saved times are kept.")
                 }
 
-                Section("About") {
+                Section {
                     LabeledContent("Ship Hunter 10,000", value: "Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
                                    " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
-                }
+                } header: { Text("About") } footer: { Text(Chart.credits) }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

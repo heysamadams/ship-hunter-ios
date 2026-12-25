@@ -21,7 +21,6 @@ struct RootView: View {
         .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
         .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
         .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
-        .onChange(of: settings.seamap) { _, _ in store.map.seamapSwitched() }
         .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
         .onChange(of: settings.demoMode) { _, _ in store.demoChanged() }

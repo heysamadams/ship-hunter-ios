@@ -9,7 +9,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private(set) var mapView: MLNMapView?
     private var style: MLNStyle?
     private var styleDark: Bool?
-    private var seamapDark: Bool?   // which Seamap version is on the map (night or day), nil = the usual chart
     private var registeredImages = Set<String>()
 
     private var shipsSrc: MLNShapeSource?
@@ -32,10 +31,10 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     // MARK: - Setup
 
     func makeMapView() -> MLNMapView {
-        let mv = MLNMapView(frame: .zero, styleURL: chartURL())
+        let mv = MLNMapView(frame: .zero, styleURL: Chart.styleURL)
         mv.delegate = self
-        mv.maximumZoomLevel = 16
-        mv.minimumZoomLevel = 4
+        mv.maximumZoomLevel = Chart.zoomRange.upperBound
+        mv.minimumZoomLevel = Chart.zoomRange.lowerBound
         mv.compassView.isHidden = true
         mv.showsScale = false
         mv.automaticallyAdjustsContentInset = false
@@ -58,41 +57,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         return mv
     }
 
-    /// The Seamap when its test switch is on and it has been downloaded once, otherwise the usual chart.
-    private func chartURL() -> URL? {
-        seamapDark = nil
-        if let store, store.settings.seamap, let url = Seamap.styleURL(dark: store.isDark) {
-            seamapDark = store.isDark
-            return url
-        }
-        return Bundle.main.url(forResource: "chart-style", withExtension: "json")
-    }
-
-    /// Swaps the chart. Everything we draw belongs to the old style, so let go of it first; didFinishLoading puts it back.
-    private func reloadChart() {
-        guard let mapView else { return }
-        style = nil
-        shipsSrc = nil; shipVecSrc = nil; parkedSrc = nil; overlaySrc = nil; overlayPtsSrc = nil
-        heliSrc = nil; markSrc = nil; trailSrc = nil
-        mapView.styleURL = chartURL()
-    }
-
-    /// The Seamap switch was changed.
-    func seamapSwitched() {
-        reloadChart()
-        downloadSeamap()
-    }
-
-    private func downloadSeamap() {
-        guard store?.settings.seamap == true else { return }
-        Task {
-            let ok = (try? await Seamap.download()) != nil
-            // Already on the map from an earlier download, or switched off in the meantime: nothing to do.
-            guard seamapDark == nil, let store, store.settings.seamap else { return }
-            if ok { reloadChart() } else { store.showToast("Seamap Couldn't Be Downloaded") }
-        }
-    }
-
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         self.style = style
         registeredImages = []
@@ -110,7 +74,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let trails = MLNShapeSource(identifier: "trails", shape: nil, options: nil)
         style.addSource(trails)
         trailSrc = trails
-        if seamapDark == nil { addDepth(style) }   // the Seamap has its own depth lines
         shipsSrc = ships; parkedSrc = parked; overlaySrc = ov; overlayPtsSrc = ovp; heliSrc = heli; markSrc = mark
 
         // Lines: rings (white with thin black edge), track vector (blue, black edge), course line (magenta, black edge)
@@ -225,7 +188,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
         applyAppearance()
         refreshShips()
-        refreshTrails()
         ownShipMoved()
     }
 
@@ -252,91 +214,47 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     func applyAppearance() {
         guard let style, let store else { return }
         let dark = store.isDark
-        if let seamapDark, seamapDark != dark { reloadChart(); return }   // its night version is a style of its own
         if styleDark == dark { return }
         styleDark = dark
         // Prototype night chart: tiles get invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6).
         // Swapping MapLibre's brightness min/max inverts lightness but keeps hue (= invert + hue-rotate 180),
         // and the .85 brightness and .9 contrast fold into the end points: 0.9·0.85·(1−v) + 0.05.
-        for id in ["ocean", "oceanref"] {
+        for id in Chart.reliefLayers {
             guard let l = style.layer(withIdentifier: id) as? MLNRasterStyleLayer else { continue }
             l.minimumRasterBrightness = NSExpression(forConstantValue: dark ? 0.815 : 0)
             l.maximumRasterBrightness = NSExpression(forConstantValue: dark ? 0.05 : 1)
             l.rasterSaturation = NSExpression(forConstantValue: dark ? -0.4 : 0)
-            l.rasterContrast = NSExpression(forConstantValue: 0)
             // MapLibre's swapped brightness inverts each RGB channel (blue sea turns brown), so turn the hue back by 180°.
             l.rasterHueRotation = NSExpression(forConstantValue: dark ? 180 : 0)
         }
-        // Shipping lanes are not inverted at night, only brightened (prototype: brightness(1.15)).
-        if let l = style.layer(withIdentifier: "seamarks") as? MLNRasterStyleLayer {
-            l.minimumRasterBrightness = NSExpression(forConstantValue: dark ? 0.15 : 0)
-            l.maximumRasterBrightness = NSExpression(forConstantValue: 1)
-            l.rasterSaturation = NSExpression(forConstantValue: 0)
-            l.rasterContrast = NSExpression(forConstantValue: 0)
+        for p in Chart.paints {
+            let color = NSExpression(forConstantValue: UIColor(hex: dark ? p.night : p.day))
+            switch style.layer(withIdentifier: p.layer) {
+            case let l as MLNBackgroundStyleLayer: l.backgroundColor = color
+            case let l as MLNFillStyleLayer: l.fillColor = color
+            case let l as MLNLineStyleLayer: l.lineColor = color
+            case let l as MLNSymbolStyleLayer:
+                l.textColor = color
+                l.textHaloColor = NSExpression(forConstantValue: UIColor(hex: dark ? p.haloNight : p.haloDay))
+            default: break
+            }
         }
-        (style.layer(withIdentifier: "bg") as? MLNBackgroundStyleLayer)?.backgroundColor =
-            NSExpression(forConstantValue: dark ? UIColor(hex: "#1A1D21") : UIColor(hex: "#CFE0EE"))
         style.setImage(MapImages.selectedRing(dark: dark), forName: "sel-ring")
         style.setImage(MapImages.oldRing(), forName: "old-ring")
         style.setImage(MapImages.ringArrow(), forName: "ring-arrow")
         style.setImage(MapImages.markDot(), forName: "mark-dot")
         style.setImage(UIImage(named: dark ? "HeliNight" : "HeliDay")!, forName: "heli")
-        let dcol = UIColor(hex: dark ? "#8EC3F0" : "#2F6EA8")
-        for id in ["depthLoDeep", "depthLoMid", "depthHi"] {
-            (style.layer(withIdentifier: id) as? MLNLineStyleLayer)?.lineColor = NSExpression(forConstantValue: dcol)
-        }
-        for lev in [10, 20, 50, 100, 200, 500] { style.setImage(MapImages.depthLabel(lev, dark: dark), forName: "dl-\(lev)") }
         registeredImages = registeredImages.filter { !$0.hasPrefix("lbl-") && !$0.hasPrefix("ring-") }
         applyLayerToggles()
         refreshShips()
         refreshOverlays()
     }
 
-    /// Depth contours (10/20/50/100/200/500 m) from the prototype's depth.js, bundled as GeoJSON.
-    /// Same rules as the prototype: zoomed out only 100 m+ (z<9), simplified lines to z11, full detail from z11,
-    /// labels from z11 (10 and 20 m labels from z12).
-    private func addDepth(_ style: MLNStyle) {
-        func src(_ name: String) -> MLNShapeSource? {
-            guard let url = Bundle.main.url(forResource: name, withExtension: "geojson") else { return nil }
-            let s = MLNShapeSource(identifier: name, url: url, options: nil)
-            style.addSource(s); return s
-        }
-        guard let lo = src("depth_lo"), let hi = src("depth_hi"), let lb = src("depth_labels") else { return }
-        let below = style.layer(withIdentifier: "seamarks")
-        func put(_ l: MLNStyleLayer) { if let below { style.insertLayer(l, below: below) } else { style.addLayer(l) } }
-        func line(_ id: String, _ s: MLNShapeSource, deep: Bool?, minZ: Float, maxZ: Float) {
-            let l = MLNLineStyleLayer(identifier: id, source: s)
-            if let deep { l.predicate = NSPredicate(format: deep ? "lev >= 100" : "lev < 100") }
-            l.minimumZoomLevel = minZ; l.maximumZoomLevel = maxZ
-            l.lineColor = NSExpression(forConstantValue: UIColor(hex: "#2F6EA8"))
-            l.lineWidth = NSExpression(format: "TERNARY(lev >= 100, 1.3, 1)")
-            l.lineOpacity = NSExpression(format: "TERNARY(lev >= 100, 0.55, 0.45)")
-            l.lineJoin = NSExpression(forConstantValue: "round")
-            put(l)
-        }
-        line("depthLoDeep", lo, deep: true, minZ: 0, maxZ: 11)
-        line("depthLoMid", lo, deep: false, minZ: 9, maxZ: 11)
-        line("depthHi", hi, deep: nil, minZ: 11, maxZ: 24)
-        func label(_ id: String, _ pred: String, minZ: Float) {
-            let l = MLNSymbolStyleLayer(identifier: id, source: lb)
-            l.predicate = NSPredicate(format: pred)
-            l.minimumZoomLevel = minZ
-            l.iconImageName = NSExpression(mglJSONObject: ["concat", "dl-", ["to-string", ["get", "lev"]]])
-            l.iconAllowsOverlap = NSExpression(forConstantValue: false)
-            l.iconPadding = NSExpression(forConstantValue: 30)
-            put(l)
-        }
-        label("depthLbl", "lev > 20", minZ: 11)
-        label("depthLblShallow", "lev <= 20", minZ: 12)
-    }
-
     func applyLayerToggles() {
         guard let style, let store else { return }
-        for id in ["seamarks"] + Seamap.laneLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showLanes }
+        for id in Chart.laneLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showLanes }
         for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
-        for id in ["depthLoDeep", "depthLoMid", "depthHi", "depthLbl", "depthLblShallow"] + Seamap.depthLayers {
-            style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth
-        }
+        for id in Chart.depthLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth }
     }
 
     // MARK: - Ships
@@ -511,7 +429,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func zoom(by d: Double) {
         guard let mv = mapView else { return }
-        mv.setZoomLevel(min(16, max(4, mv.zoomLevel + d)), animated: true)
+        mv.setZoomLevel(min(Chart.zoomRange.upperBound, max(Chart.zoomRange.lowerBound, mv.zoomLevel + d)), animated: true)
     }
 
     /// Moves the map up (or back down) when something covers its lower part, so the middle stays in view.

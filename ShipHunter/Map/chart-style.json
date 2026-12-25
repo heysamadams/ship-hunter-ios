@@ -1,33 +1,43 @@
 {
   "version": 8,
   "name": "Ship Hunter Chart",
+  "glyphs": "{app}/{fontstack}-{range}.pbf",
+  "sprite": "{app}/map-symbols",
   "sources": {
-    "ocean": {
-      "type": "raster",
-      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}"],
-      "tileSize": 256,
-      "maxzoom": 15,
-      "attribution": "Esri, GEBCO, NOAA, National Geographic, Garmin, HERE, Geonames.org, and other contributors"
-    },
-    "oceanref": {
-      "type": "raster",
-      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}"],
-      "tileSize": 256,
-      "maxzoom": 15
-    },
-    "seamarks": {
-      "type": "raster",
-      "tiles": ["https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"],
-      "tileSize": 256,
-      "minzoom": 6,
-      "maxzoom": 15,
-      "attribution": "© OpenSeaMap contributors"
-    }
+    "sea": {"type":"raster","url":"pmtiles://{app}/map-sea.pmtiles","tileSize":512},
+    "land": {"type":"raster","url":"pmtiles://{app}/map-land.pmtiles","tileSize":512},
+    "base": {"type":"vector","url":"pmtiles://{app}/map-base.pmtiles"},
+    "depth": {"type":"vector","url":"pmtiles://{app}/map-depth.pmtiles"},
+    "marks": {"type":"vector","url":"pmtiles://{app}/map-marks.pmtiles"}
   },
   "layers": [
-    { "id": "bg", "type": "background", "paint": { "background-color": "#B6D3E6" } },
-    { "id": "ocean", "type": "raster", "source": "ocean" },
-    { "id": "oceanref", "type": "raster", "source": "oceanref" },
-    { "id": "seamarks", "type": "raster", "source": "seamarks" }
+    {"id":"bg","type":"background","paint":{"background-color":"#BAD4EF"}},
+    {"id":"sea","type":"raster","source":"sea","paint":{"raster-fade-duration":0}},
+    {"id":"depthLines","type":"line","source":"depth","source-layer":"depth","layout":{"line-join":"round"},"paint":{"line-color":"#2F6EA8","line-width":["interpolate",["linear"],["zoom"],7,["case",["<",["get","lev"],100],0.6,0.8],11,["case",["<",["get","lev"],100],0.8,1.1],15,["case",["<",["get","lev"],100],1.2,1.6]],"line-opacity":["interpolate",["linear"],["zoom"],6,0.35,11,0.5,14,0.6]}},
+    {"id":"earth","type":"fill","source":"base","source-layer":"earth","filter":["==",["geometry-type"],"Polygon"],"paint":{"fill-color":"#F1EDE1"}},
+    {"id":"landRelief","type":"raster","source":"land","paint":{"raster-fade-duration":0}},
+    {"id":"lakes","type":"fill","source":"base","source-layer":"water","filter":["==",["geometry-type"],"Polygon"],"paint":{"fill-color":"#C7DFF4"}},
+    {"id":"coast","type":"line","source":"base","source-layer":"earth","minzoom":9,"filter":["==",["geometry-type"],"Polygon"],"paint":{"line-color":"#8FAAC0","line-width":["interpolate",["linear"],["zoom"],9,0.4,13,1,16,1.6]}},
+    {"id":"piers","type":"line","source":"base","source-layer":"roads","minzoom":12,"filter":["==",["get","kind_detail"],"pier"],"paint":{"line-color":"#D9D4C8","line-width":["interpolate",["exponential",1.6],["zoom"],12,0.8,17,8]}},
+    {"id":"ferries","type":"line","source":"base","source-layer":"roads","minzoom":8,"filter":["==",["get","kind"],"ferry"],"paint":{"line-color":"#7E93A6","line-width":1,"line-dasharray":[5,4],"line-opacity":0.7}},
+    {"id":"major","type":"line","source":"base","source-layer":"roads","minzoom":9,"filter":["all",["==",["get","kind"],"major_road"],["!",["in",["get","kind_detail"],["literal",["tertiary","tertiary_link"]]]]],"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#F3DDCF","line-width":["interpolate",["exponential",1.5],["zoom"],9,0.6,12,1.6,16,8]}},
+    {"id":"streets","type":"line","source":"base","source-layer":"roads","minzoom":12,"filter":["in",["get","kind_detail"],["literal",["tertiary","tertiary_link"]]],"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#F3DDCF","line-width":["interpolate",["exponential",1.5],["zoom"],12,0.6,16,5]}},
+    {"id":"highways","type":"line","source":"base","source-layer":"roads","minzoom":6,"filter":["==",["get","kind"],"highway"],"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#F6CDBE","line-width":["interpolate",["exponential",1.5],["zoom"],6,0.7,10,1.6,16,11]}},
+    {"id":"depthNames","type":"symbol","source":"depth","source-layer":"depth","minzoom":10,"layout":{"symbol-placement":"line","symbol-spacing":320,"text-field":["concat",["to-string",["get","lev"]]," m"],"text-font":["noto_sans_regular"],"text-size":["interpolate",["linear"],["zoom"],10,10.5,14,13],"text-padding":14,"text-max-angle":28},"paint":{"text-color":"#2F6EA8","text-halo-color":"#D3E5F5","text-halo-width":1.4}},
+    {"id":"laneZones","type":"fill","source":"marks","source-layer":"marks","filter":["all",["==",["get","k"],"zone"],["==",["geometry-type"],"Polygon"]],"paint":{"fill-color":"#C295FC","fill-opacity":["interpolate",["linear"],["zoom"],11,0.95,14,0.55]}},
+    {"id":"laneEdges","type":"line","source":"marks","source-layer":"marks","minzoom":7,"filter":["==",["get","k"],"edge"],"paint":{"line-color":"#BE86FF","line-width":["interpolate",["linear"],["zoom"],7,0.8,10,1.8,15,2.6],"line-dasharray":[2,2]}},
+    {"id":"laneArrows","type":"symbol","source":"marks","source-layer":"marks","minzoom":9,"filter":["==",["get","k"],"lane"],"layout":{"symbol-placement":"line","symbol-spacing":["interpolate",["linear"],["zoom"],9,60,12,110],"icon-image":"lane-arrow","icon-rotate":90,"icon-size":["interpolate",["linear"],["zoom"],9,0.8,12,1.5],"icon-rotation-alignment":"map","icon-allow-overlap":true,"icon-ignore-placement":true}},
+    {"id":"boarding","type":"line","source":"marks","source-layer":"marks","filter":["==",["get","k"],"boarding"],"layout":{"line-join":"round"},"paint":{"line-color":"#BE86FF","line-width":["interpolate",["linear"],["zoom"],6,1.4,10,2.4,15,3],"line-dasharray":[2,2]}},
+    {"id":"hazards","type":"symbol","source":"marks","source-layer":"marks","minzoom":14,"filter":["==",["get","k"],"hazard"],"layout":{"icon-image":["get","icon"],"icon-size":0.7}},
+    {"id":"marinas","type":"symbol","source":"marks","source-layer":"marks","minzoom":11,"filter":["==",["get","k"],"marina"],"layout":{"icon-image":"marina","icon-size":["interpolate",["linear"],["zoom"],11,0.7,14,1.1]}},
+    {"id":"anchorages","type":"symbol","source":"marks","source-layer":"marks","minzoom":10.5,"filter":["==",["get","k"],"anchor"],"layout":{"icon-image":"anchor","icon-size":["interpolate",["linear"],["zoom"],10,0.65,14,1.1]}},
+    {"id":"flares","type":"symbol","source":"marks","source-layer":"marks","minzoom":9,"filter":["all",["has","flare"],["any",["has","major"],[">=",["zoom"],10.5]]],"layout":{"icon-image":["concat","flare-",["get","flare"]],"icon-size":["interpolate",["linear"],["zoom"],10,0.62,14,1.05],"icon-allow-overlap":true,"icon-ignore-placement":true}},
+    {"id":"beacons","type":"symbol","source":"marks","source-layer":"marks","minzoom":10.5,"filter":["==",["get","k"],"beacon"],"layout":{"icon-image":["get","icon"],"icon-size":["interpolate",["linear"],["zoom"],10,0.62,14,1.05],"icon-offset":[0,-9],"icon-allow-overlap":true,"icon-ignore-placement":true}},
+    {"id":"buoys","type":"symbol","source":"marks","source-layer":"marks","minzoom":10,"filter":["all",["==",["get","k"],"buoy"],["any",["!",["has","small"]],[">=",["zoom"],13]]],"layout":{"icon-image":["get","icon"],"icon-size":["interpolate",["linear"],["zoom"],10,0.62,14,1.05],"icon-offset":[0,-9],"icon-allow-overlap":true,"icon-ignore-placement":true}},
+    {"id":"lights","type":"symbol","source":"marks","source-layer":"marks","minzoom":9,"filter":["all",["==",["get","k"],"light"],["any",["has","major"],[">=",["zoom"],10.5]]],"layout":{"icon-image":["get","icon"],"icon-size":["interpolate",["linear"],["zoom"],10,0.62,14,1.05],"icon-allow-overlap":true,"icon-ignore-placement":true}},
+    {"id":"boardingName","type":"symbol","source":"marks","source-layer":"marks","minzoom":9.7,"filter":["==",["get","k"],"boardingName"],"layout":{"text-field":["get","name"],"text-font":["noto_sans_regular"],"text-size":["interpolate",["linear"],["zoom"],9.7,11,13,15],"text-max-width":7},"paint":{"text-color":"#8B4FD0","text-halo-color":"#D3E5F5","text-halo-width":1.4}},
+    {"id":"seaNames","type":"symbol","source":"base","source-layer":"water","minzoom":7,"filter":["==",["geometry-type"],"Point"],"layout":{"text-field":["coalesce",["get","name:en"],["get","name"]],"text-font":["noto_sans_regular"],"text-size":["interpolate",["linear"],["zoom"],7,11,13,14],"text-letter-spacing":0.06,"text-max-width":7,"text-padding":12},"paint":{"text-color":"#5C86AE","text-halo-color":"#CFE2F4","text-halo-width":1.2}},
+    {"id":"islandNames","type":"symbol","source":"base","source-layer":"earth","minzoom":8,"filter":["==",["geometry-type"],"Point"],"layout":{"text-field":["coalesce",["get","name:en"],["get","name"]],"text-font":["noto_sans_regular"],"text-size":["interpolate",["linear"],["zoom"],8,10.5,13,13],"text-max-width":7,"text-padding":8},"paint":{"text-color":"#6E7276","text-halo-color":"#F7F5EE","text-halo-width":1.2}},
+    {"id":"placeNames","type":"symbol","source":"base","source-layer":"places","filter":["all",["==",["get","kind"],"locality"],["in",["get","kind_detail"],["literal",["city","town","village"]]]],"layout":{"text-field":["coalesce",["get","name:en"],["get","name"]],"text-font":["noto_sans_regular"],"symbol-sort-key":["get","min_zoom"],"text-size":["interpolate",["linear"],["zoom"],6,["match",["get","kind_detail"],"city",11.5,10],12,["match",["get","kind_detail"],"city",18,"town",15,13]],"text-max-width":8,"text-padding":6},"paint":{"text-color":"#6E7276","text-halo-color":"#F7F5EE","text-halo-width":1.3}}
   ]
 }
