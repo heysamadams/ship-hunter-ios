@@ -85,8 +85,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         }
         style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
         style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
-        // Magenta as thick as ForeFlight's route line (6 pt). The black edge is thinner than theirs: 8 pt in all, not 9 (Sam)
-        style.addLayer(line("courseO", kind: "course", color: .black, width: 8, under: false))
+        // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
+        style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
 
         // Ship course vectors: 6 minutes ahead, type colour (prototype)
@@ -128,8 +128,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         }
 
         // Track vector: above the ship icons (Sam), below their names so those stay readable.
-        // ForeFlight's 3 pt of blue, with a thinner edge than theirs (4.4 pt in all, not 5)
-        style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.4, under: true))
+        // ForeFlight's 3 pt of blue, with the same 0.8 pt black edge as the course line (Sam)
+        style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.6, under: true))
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
         // Names (images, below the icon). Names show from zoom 13; the selected ship always.
