@@ -271,7 +271,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     // MARK: - Ships
 
     func refreshShips() {
-        guard let store, let shipsSrc, let parkedSrc else { return }
+        guard let store, !store.inBackground, let shipsSrc, let parkedSrc else { return }   // nothing to draw off screen
         let dark = store.isDark
         var moving: [MLNPointFeature] = [], parked: [MLNPointFeature] = []
         var vecs: [MLNPolylineFeature] = []
@@ -306,7 +306,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     /// Re-centres the camera if following, then redraws the helicopter overlays.
     func ownShipMoved(animated: Bool = false) {
-        guard let mv = mapView, let store else { return }
+        guard let mv = mapView, let store, !store.inBackground else { return }
         let size = mv.bounds.size
         if store.followMe, let me = store.me {
             let forward = store.trackUp && store.settings.locateMode == .forward

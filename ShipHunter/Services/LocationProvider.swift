@@ -17,9 +17,22 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     var onUpdate: ((OwnShip) -> Void)?
     var onAuth: ((CLAuthorizationStatus) -> Void)?
 
+    /// Keep the app running in the background. iOS only does that while location updates are active and were
+    /// started with the app on screen, so a change restarts them.
+    var background = false {
+        didSet {
+            guard background != oldValue else { return }
+            applyBackground()
+            if running { lm.stopUpdatingLocation(); startUpdates() }
+        }
+    }
+    var status: CLAuthorizationStatus { lm.authorizationStatus }
+
     private let lm = CLLocationManager()
+    private var running = false
+    private var isDemo = false
     private var demoTimer: Timer?
-    private var demo = DemoFlight()
+    private var flight = DemoFlight()
     private var steady = SteadyFix()
     private var dir = HeadingTracker()
     private let motion = CMMotionManager()
@@ -37,19 +50,33 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         lm.distanceFilter = kCLDistanceFilterNone
     }
 
-    func start(demo isDemo: Bool) {
+    private func applyBackground() {
+        lm.allowsBackgroundLocationUpdates = background
+        // Parked on deck, iOS could otherwise pause the updates, and the app would be suspended with them.
+        lm.pausesLocationUpdatesAutomatically = !background
+    }
+
+    /// Demo Flight doesn't need the real GPS, except to keep the app running in the background.
+    private func startUpdates() {
+        guard !isDemo || background else { return }
+        if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
+        lm.startUpdatingLocation()
+    }
+
+    func start(demo: Bool) {
         stop()
+        running = true
+        isDemo = demo
+        startUpdates()
         if isDemo {
-            demo = DemoFlight()
+            flight = DemoFlight()
             demoTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 guard let self else { return }
-                self.onUpdate?(self.demo.step(dt: 1))
+                self.onUpdate?(self.flight.step(dt: 1))
             }
-            onUpdate?(demo.step(dt: 0))
+            onUpdate?(flight.step(dt: 0))
         } else {
             steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
-            if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
-            lm.startUpdatingLocation()
             startGyro()
         }
     }
@@ -86,6 +113,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     func stop() {
+        running = false
         demoTimer?.invalidate(); demoTimer = nil
         lm.stopUpdatingLocation()
         lm.stopUpdatingHeading()
@@ -93,6 +121,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
+        guard !isDemo else { return }
         for l in locs {
             guard let fix = steady.take(l) else { continue }
             if fix.gpsTrack, let t = fix.track { dir.gps(t) }
@@ -104,7 +133,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         onAuth?(m.authorizationStatus)
         if m.authorizationStatus == .authorizedWhenInUse || m.authorizationStatus == .authorizedAlways {
-            m.startUpdatingLocation()
+            if running { startUpdates() }
         }
     }
 }

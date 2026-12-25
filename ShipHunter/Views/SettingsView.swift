@@ -62,6 +62,12 @@ struct SettingsView: View {
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
+                    Toggle(isOn: $s.backgroundOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Receive in Background")
+                            Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 } header: { Text("Receiver") } footer: {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
@@ -238,6 +244,12 @@ struct SettingsView: View {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ship-hunter-settings.json")
         try? settings.exportData().write(to: url)
         exportURL = url
+    }
+
+    private var backgroundText: String {
+        if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
+        return store.locationAllowed ? "On · Keeps Receiving in Other Apps and When Locked"
+                                     : "Allow Location for Ship Hunter in iPad Settings"
     }
 
     private var statusText: String {

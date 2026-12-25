@@ -85,6 +85,11 @@ final class AppStore {
     @ObservationIgnored private var startedAt = Date()
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
+    /// The app is off screen (another app, or the screen locked).
+    @ObservationIgnored private(set) var inBackground = false
+    @ObservationIgnored private var receiverPaused = false
+    /// Without location access iOS won't let the app run in the background.
+    var locationAllowed = false
     private var timer: Timer?
     private var cellTask: Task<Void, Never>?
     private var started = false
@@ -120,6 +125,9 @@ final class AppStore {
             case .off: self.streamLive = false
             }
         }
+        location.onAuth = { [weak self] in self?.noteLocation($0) }
+        noteLocation(location.status)
+        location.background = settings.backgroundOn
         restartReceiver()
         restartLocation()
         restartCell()
@@ -130,7 +138,46 @@ final class AppStore {
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
-        if phase == .active { applyScreenOn(); restartReceiver() }
+        switch phase {
+        case .background:
+            inBackground = true
+            // Not staying awake: hang up now. iOS suspends the app within seconds, and a suspended iPad would
+            // keep one of the hunter's 4 connections without reading it.
+            if !staysAwake { receiverPaused = true; receiver.stop() }
+        case .active:
+            applyScreenOn()
+            let wasAway = inBackground
+            inBackground = false
+            // No tick for a while means iOS suspended us anyway: the connection can look alive but be dead.
+            let slept = Date().timeIntervalSince(tick) > 5
+            if receiverPaused || slept || receiverState != .connected {
+                receiverPaused = false
+                if wasAway { startedAt = Date() }   // "Connecting…" instead of a red "Not Connected" flash
+                restartReceiver()
+            }
+            if wasAway {
+                map.refreshShips()
+                map.ownShipMoved()
+                mapMoved()
+            }
+        default: break
+        }
+    }
+
+    /// Settings → Receive in Background is on, and iOS will let it work.
+    private var staysAwake: Bool { settings.backgroundOn && locationAllowed }
+
+    func applyBackground() { location.background = settings.backgroundOn }
+
+    private func noteLocation(_ s: CLAuthorizationStatus) { locationAllowed = s == .authorizedWhenInUse || s == .authorizedAlways }
+
+    /// Middle of the CELL area. The map isn't moved while off screen, so there it follows what the map was following.
+    private var areaCentre: CLLocationCoordinate2D? {
+        if inBackground {
+            if followMe, let me { return me.coord }
+            if let r = followShipID.flatMap({ ships[$0]?.report }) { return r.coord }
+        }
+        return map.centre
     }
 
     func restartReceiver() {
@@ -181,7 +228,7 @@ final class AppStore {
     /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots what's new.
     private func refreshCellArea() async {
         guard settings.cellOn else { return }
-        let area = CellArea(around: map.centre, view: map.cellBox(me: nil), selected: selectedID,
+        let area = CellArea(around: areaCentre, view: map.cellBox(me: nil), selected: selectedID,
                             selectedAt: selectedID.flatMap { ships[$0]?.report?.coord })
         let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
         let oldBoxes = lastArea?.boxes ?? []
@@ -304,7 +351,7 @@ final class AppStore {
     }
 
     @MainActor private func merge(cell list: [CellVessel]) {
-        let centre = map.centre ?? me?.coord ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
+        let centre = areaCentre ?? me?.coord ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
         let nearest = list.sorted { Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord) }
             .prefix(settings.cellMaxShips)
         for v in nearest {

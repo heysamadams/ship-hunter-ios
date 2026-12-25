@@ -44,6 +44,8 @@ final class AppSettings {
     var rxProtocol: RxProtocol { didSet { d.set(rxProtocol.rawValue, forKey: "rxp") } }
     var rxHost: String { didSet { d.set(rxHost, forKey: "rxip") } }
     var rxPort: Int { didSet { d.set(rxPort, forKey: "rxport") } }
+    /// Keep receiving ships while another app is open or the screen is locked. Off by default (uses more battery).
+    var backgroundOn: Bool { didSet { d.set(backgroundOn, forKey: "bg") } }
 
     // Cellular AIS
     var cellOn: Bool { didSet { d.set(cellOn, forKey: "cell") } }
@@ -63,7 +65,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
+                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -88,6 +90,7 @@ final class AppSettings {
         scratchpadOn = fresh.scratchpadOn
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
+        backgroundOn = fresh.backgroundOn
         cellOn = fresh.cellOn
         cellMaxAgeMin = fresh.cellMaxAgeMin; cellMaxShips = fresh.cellMaxShips
         return true
@@ -128,6 +131,7 @@ final class AppSettings {
         rxProtocol = RxProtocol(rawValue: s("rxp", "tcp")) ?? .tcp
         rxHost = s("rxip", "192.168.4.1")
         rxPort = i("rxport", 10110)
+        backgroundOn = b("bg", false)
         cellOn = b("cell", true)
         d.removeObject(forKey: "cxp")   // provider choice removed: Open Waters only (Sam, 2026-12-20)
         // Older builds kept the key in UserDefaults; move it into the Keychain once.
