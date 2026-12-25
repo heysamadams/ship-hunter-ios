@@ -33,7 +33,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Lights and lit buoys, with the buoys' names, come from the Canadian Coast Guard's List of Lights (2026 Edition). Shipping lanes, unlit
   buoys, marinas and anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
   (with marinas, anchorages, rocks and wrecks) and Depth Lines have switches in Settings.
-  Yellow buoys are drawn bigger than the others, with their name and place beside them from zoom 10; the others get theirs closer in.
+  Zooming in: at 9 the major lights and all but the small buoys show, without names; at 10 the yellow buoys, which are drawn bigger, get their name and
+  place; at 11 the other buoys get their name, and the small buoys and other lights show. At 13 the other buoys' places follow.
   The 80 lighthouses of coastal B.C., Washington, and Alaska within 100 nm of Prince Rupert show their name from zoom 11.
   Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name: the better known ones from zoom 10, small ones from 12.
   The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows.
