@@ -65,8 +65,8 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
-                       "appear", "wake", "clktop", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
+    static let keys = ["hiddenTypes", "clktop", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
+                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
