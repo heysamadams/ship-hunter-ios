@@ -455,9 +455,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if reason.contains(.gesturePan), store?.followMe != true { store?.userPanned() }
     }
 
-    /// How far one finger has to drag the map to leave locate mode, about half an inch. Less than that is a bump,
-    /// or the first finger of a pinch, and the map stays on the helicopter.
-    private static let leaveLocateDrag: CGFloat = 80
+    /// How far one finger has to drag the map to leave locate mode, just under 0.2 inch. Half an inch made the map
+    /// feel stuck (Sam). Enough for a bump or the first finger of a pinch; the pinch itself is handled below.
+    private static let leaveLocateDrag: CGFloat = 30
 
     /// Locate mode survives zooming and small drags. MapLibre asks here before each step of a gesture;
     /// a refused pan step keeps adding to the recognizer's translation, so that is the whole drag so far.
