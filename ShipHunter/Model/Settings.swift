@@ -138,7 +138,7 @@ final class AppSettings {
         courseLineOn = b("cline", true)
         shipTrailOn = b("trship", true)
         heliTrailOn = b("trheli", true)
-        trailHours = Self.shipTrailChoices.contains(i("trhrs", 3)) ? i("trhrs", 3) : 3     // earlier test builds had 2
+        trailHours = Self.shipTrailChoices.contains(i("trhrs", 12)) ? i("trhrs", 12) : 12     // 12 to start with (Sam); earlier test builds had 2
         heliTrailHours = i("trhclr", 2)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)

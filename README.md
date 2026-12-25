@@ -54,7 +54,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   - Helicopter (green): starts 30 ft above where it was standing, also in a hover at 0 kn, and stops after 5 minutes standing still. Each breadcrumb
     clears after 1, 2, 4 or 6 hours. The iPad's pressure sensor measures the climb (iOS asks for Motion & Fitness once; without it, GPS altitude is used),
     and 40 kn always counts as flying. Stored only on the iPad; switching them off erases them.
-  - Selected ship (light blue): 3, 6, 12, 18 or 24 hours (3 to start with). They start with one Open Waters request per tap
+  - Selected ship (light blue): 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
     (a few KB, about 10 for 24 hours), then grow from what the app hears.
     Without internet they only go back to when the app first heard the ship. Kept in memory, not saved.
 - Run in Background (Settings › Receiver, off by default): the helicopter's breadcrumbs keep recording and ships from the receiver keep coming in
