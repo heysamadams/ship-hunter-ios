@@ -698,6 +698,7 @@ struct Icon24: View {
 }
 
 /// The prototype's locate icon: a ring with four ticks (crosshair), stroke 2.2 in a 24 grid.
+/// The prototype's ticks poked through the ring and left bumps inside it; these don't (Sam).
 /// A Shape, always as wide as it is high and in the middle, so the live glass can't stretch or shift it like a Canvas.
 struct CrosshairGlyph: View {
     let side: CGFloat
@@ -714,8 +715,8 @@ private struct Crosshair: Shape {
         let c = CGPoint(x: rect.midX, y: rect.midY)
         var p = Path(ellipseIn: CGRect(x: c.x - 6.5 * k, y: c.y - 6.5 * k, width: 13 * k, height: 13 * k))
         let ways: [(CGFloat, CGFloat)] = [(0, -1), (0, 1), (-1, 0), (1, 0)]
-        for (dx, dy) in ways {
-            p.move(to: CGPoint(x: c.x + dx * 5.5 * k, y: c.y + dy * 5.5 * k))
+        for (dx, dy) in ways {   // start inside the ring's own stroke (5.4 to 7.6), so its inner edge stays a clean circle
+            p.move(to: CGPoint(x: c.x + dx * 7.2 * k, y: c.y + dy * 7.2 * k))
             p.addLine(to: CGPoint(x: c.x + dx * 9.5 * k, y: c.y + dy * 9.5 * k))
         }
         return p
