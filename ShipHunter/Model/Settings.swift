@@ -12,7 +12,10 @@ final class AppSettings {
 
     // Map
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
+    /// Buoys, lights, marinas, anchorages, rocks and wrecks. (Not "marks": that key holds the saved times.)
+    var showSeamarks: Bool { didSet { d.set(showSeamarks, forKey: "seamarks") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
+    var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
     var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }
 
@@ -47,6 +50,12 @@ final class AppSettings {
     /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
+    // Selected ship (the bottom panel)
+    /// "North Storm": the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).
+    var northStorm: Bool { didSet { d.set(northStorm, forKey: "northstorm") } }
+    var showShipStatus: Bool { didSet { d.set(showShipStatus, forKey: "shipstat") } }
+    var showShipDestination: Bool { didSet { d.set(showShipDestination, forKey: "shipdest") } }
+
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
     var speedUnit: SpeedUnit { didSet { d.set(speedUnit.rawValue, forKey: "spdu") } }
@@ -78,9 +87,9 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "labels", "bignames", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
+                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -113,7 +122,9 @@ final class AppSettings {
     /// Takes every value over from what's saved, so the app follows without a restart.
     private func reload() {
         let fresh = AppSettings()
-        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showShipNames = fresh.showShipNames; showDepth = fresh.showDepth
+        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
+        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; showDepth = fresh.showDepth
+        northStorm = fresh.northStorm; showShipStatus = fresh.showShipStatus; showShipDestination = fresh.showShipDestination
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
@@ -138,7 +149,12 @@ final class AppSettings {
         let hidden = d.stringArray(forKey: "hiddenTypes") ?? [ShipType.fishing.rawValue, ShipType.pleasure.rawValue]
         hiddenTypes = Set(hidden.compactMap(ShipType.init(rawValue:)))
         showLanes = b("lanes", true)
+        showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
         showShipNames = b("labels", true)
+        bigShipNames = b("bignames", false)
+        northStorm = b("northstorm", false)
+        showShipStatus = b("shipstat", false)
+        showShipDestination = b("shipdest", false)
         showDepth = b("depth", true)
         oldAfterMin = i("oldmin", 10)
         tailNumber = TailNumber(rawValue: s("tail", "")) ?? .gtvv

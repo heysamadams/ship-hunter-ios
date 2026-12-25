@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var shown      // day or night as it is on the screen now
 
     var body: some View {
         ZStack {
@@ -18,10 +19,8 @@ struct RootView: View {
         .sheet(isPresented: Bindable(store).showDataSources) { DataSourcesView() }
         .preferredColorScheme(scheme)
         .onChange(of: scheme) { _, _ in store.map.applyAppearance() }
-        .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
-        .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
-        .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
-        .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
+        .onChange(of: shown, initial: true) { _, now in store.systemDark = now == .dark; store.map.applyAppearance() }
+        .modifier(MapSettings())
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
         .onChange(of: settings.demoMode) { _, _ in store.demoChanged() }
         .modifier(TrailSettings())
@@ -42,19 +41,19 @@ struct RootView: View {
 struct MapScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @State private var topHeight: CGFloat = 0
     @State private var sheetHeight: CGFloat = 0
-    @State private var panelOpen = true
-    @State private var showTrue = false   // the ship panel's T pills: swipe up shows them
-    @State private var drag: CGFloat = 0
+    @State private var showTrue = false   // the ship panel's T pills: swipe up shows them, swipe down puts them away
     @State private var padOpen = false
     @State private var padShift: CGFloat = 0
 
     /// How much of the bottom of the map the scratchpad or the ship panel covers.
     private func cover(_ geo: GeometryProxy) -> CGFloat {
-        padOpen ? geo.size.height / 2 : (store.selected != nil && panelOpen ? sheetHeight : 0)
+        padOpen ? geo.size.height / 2 : (store.selected != nil ? sheetHeight : 0)
     }
 
     private func updateMapInset(_ geo: GeometryProxy) {
+        store.map.topInset = topHeight + geo.safeAreaInsets.top
         store.map.bottomInset = cover(geo) + (padOpen ? geo.safeAreaInsets.bottom : 0)
     }
 
@@ -75,10 +74,18 @@ struct MapScreen: View {
                 }
 
                 VStack(spacing: 0) {
-                    TopStrip(width: geo.size.width).zIndex(1)
+                    TopStrip(width: geo.size.width)
+                        .background(GeometryReader { g in
+                            Color.clear.onAppear { topHeight = g.size.height }
+                                .onChange(of: g.size.height) { _, h in topHeight = h }
+                        })
+                        .zIndex(1)
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 8) {
-                            LivePill()
+                            HStack(spacing: 8) {
+                                LivePill()
+                                if let why = store.noPosition { NoPositionPill(why: why).transition(.opacity) }
+                            }
                             if store.showMarks { SavedTimesPopover().transition(.opacity) }
                         }
                         Spacer()
@@ -147,45 +154,21 @@ struct MapScreen: View {
                 } else if let s = store.selected {
                     VStack {
                         Spacer()
-                        if panelOpen {
-                            // Swipe up for the true headings. Swipe down puts them away, and from there
-                            // hides the panel (the ship stays selected; the X or a tap on the open map deselects it).
-                            ShipPanel(ship: s, showTrue: showTrue, width: geo.size.width)
-                                .background(GeometryReader { g in
-                                    Color.clear.onAppear { sheetHeight = g.size.height }
-                                        .onChange(of: g.size.height) { _, h in sheetHeight = h }
-                                })
-                                .offset(y: max(0, drag))
-                                .simultaneousGesture(
-                                    DragGesture(minimumDistance: 12)
-                                        .onChanged { v in if !showTrue && v.translation.height > 0 { drag = v.translation.height } }
-                                        .onEnded { v in
-                                            let down = v.translation.height > 70 || v.predictedEndTranslation.height > 180
-                                            let up = v.translation.height < -40 || v.predictedEndTranslation.height < -120
-                                            withAnimation(.snappy(duration: 0.28)) {
-                                                drag = 0
-                                                if down { if showTrue { showTrue = false } else { panelOpen = false } }
-                                                else if up { showTrue = true }
-                                            }
-                                        }
-                                )
-                                .transition(.move(edge: .bottom))
-                        } else {
-                            // Hidden: a small glass tab at the bottom; tap or swipe up to bring the panel back.
-                            Capsule().fill(Color.primary.opacity(0.35)).frame(width: 40, height: 5)
-                                .frame(width: 120, height: 30)
-                                .liquidGlass(15)
-                                .padding(.bottom, 6)
-                                .contentShape(Rectangle().inset(by: -16))
-                                .onTapGesture { withAnimation(.snappy(duration: 0.28)) { panelOpen = true } }
-                                .gesture(DragGesture(minimumDistance: 8).onEnded { v in
-                                    if v.translation.height < -20 { withAnimation(.snappy(duration: 0.28)) { panelOpen = true } }
-                                })
-                                .accessibilityLabel("Show ship panel")
-                                .transition(.opacity)
-                        }
+                        // Swipe up for the true headings, swipe down to put them away. With North Storm they always show.
+                        // No swipe closes the panel: only its X does, or picking another ship (Sam).
+                        ShipPanel(ship: s, showTrue: showTrue || settings.northStorm, width: geo.size.width)
+                            .background(GeometryReader { g in
+                                Color.clear.onAppear { sheetHeight = g.size.height }
+                                    .onChange(of: g.size.height) { _, h in sheetHeight = h }
+                            })
+                            .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in
+                                let h = v.translation.height
+                                guard abs(h) > abs(v.translation.width), abs(h) > 40 || abs(v.predictedEndTranslation.height) > 120 else { return }
+                                withAnimation(.snappy(duration: 0.28)) { showTrue = h < 0 }
+                            })
+                            .transition(.move(edge: .bottom))
                     }
-                    .ignoresSafeArea(edges: panelOpen ? .bottom : [])
+                    .ignoresSafeArea(edges: .bottom)
                 }
 
                 if let t = store.toast {
@@ -198,9 +181,10 @@ struct MapScreen: View {
                 }
             }
             .animation(.snappy(duration: 0.25), value: store.selectedID)
+            .animation(.snappy(duration: 0.25), value: store.noPosition)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
-            .onChange(of: store.selectedID) { _, _ in panelOpen = true; showTrue = false }
-            .onChange(of: panelOpen) { _, _ in updateMapInset(geo) }
+            .onChange(of: store.selectedID) { _, _ in showTrue = false }
+            .onChange(of: topHeight) { _, _ in updateMapInset(geo) }
             .onChange(of: padOpen) { _, _ in updateMapInset(geo) }
             .onChange(of: sheetHeight) { _, _ in updateMapInset(geo) }
             .onChange(of: settings.scratchpadOn) { _, on in if !on { setPad(false, geo) } }
@@ -214,15 +198,14 @@ struct MapScreen: View {
 
 // MARK: - Top menu
 // Row 1, glass and always there: tail number | COG °M | COG °T | GS | locate.
-// Row 2, glass, only with a ship selected: ship's name | DCT °M | DST | ETE.
-// DCT sits right under COG, so the course being flown and the course to the ship can be compared at a glance.
+// Row 2, glass, always there with a ship selected: ship's name | Direct-To °M | DST | ETE.
+// Direct-To sits right under COG, so the course being flown and the course to the ship can be compared at a glance.
 
 struct TopStrip: View {
     let width: CGFloat
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
-    @State private var rowOpen = true
 
     private var dark: Bool { scheme == .dark }
     private var ink: ReadingInk { ReadingInk(dark: dark) }
@@ -231,17 +214,16 @@ struct TopStrip: View {
     var body: some View {
         VStack(spacing: 0) {
             helicopterRow
-                .zIndex(1)   // the pull-down slides out from behind it
+                .zIndex(1)   // the ship's row slides out from behind it
             if let s = store.selected {
                 shipRow(s).transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .onChange(of: store.selectedID) { _, _ in rowOpen = true }
     }
 
     private var helicopterRow: some View {
         let f = Fmt(s: settings)
-        let me = store.me
+        let me = store.liveMe
         let gs = f.speed(me?.groundSpeed ?? 0)
         let track = me?.track ?? me?.heading
         return HStack(spacing: size.columnGap) {
@@ -301,57 +283,43 @@ struct TopStrip: View {
 
     private func shipRow(_ ship: Ship) -> some View {
         let f = Fmt(s: settings)
-        let me = store.me
+        let me = store.liveMe
         let r = ship.report
         let direct = me.flatMap { m in r.map { Nav.bearing(m.coord, $0.coord) } }
         let nm = me.flatMap { m in r.map { Nav.distanceNM(m.coord, $0.coord) } }
         let dist = f.dist(nm ?? 0)
         let hours = me.flatMap { m in m.groundSpeed.flatMap { gs in r.flatMap { Nav.intercept(me: m.coord, gs: gs, ship: $0) } } }?.hours
         let ete = f.ete(hours: hours)
-        return VStack(spacing: 0) {
-            if rowOpen {
-                HStack(spacing: size.columnGap) {
-                    Text(ship.displayName)
-                        .font(.system(size: 19 * size.k, weight: .heavy))
-                        .foregroundStyle(ink.value)
-                        .lineLimit(2).minimumScaleFactor(0.7)
-                        .frame(width: size.name, height: size.pillHeight, alignment: .leading)
-                    LabeledReading(label: "DCT", size: size, labelWidth: size.label1) {
-                        ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
-                    }
-                    LabeledReading(label: "DST", size: size, labelWidth: size.label2) {
-                        ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)
-                    }
-                    LabeledReading(label: "ETE", size: size, labelWidth: size.label3) {
-                        ReadingPill(value: ete.0, cap: .unit(ete.1), size: size, short: true)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, size.margin)
-                .padding(.top, 14)   // the same as below the pills, grab bar included: 5 + 5 + 4 (Sam)
-                .transition(.opacity)
+        return HStack(spacing: size.columnGap) {
+            Text(ship.displayName)
+                .font(.system(size: 19 * size.k, weight: .heavy))
+                .foregroundStyle(ink.value)
+                .lineLimit(2).minimumScaleFactor(0.7)
+                .frame(width: size.name, height: size.pillHeight, alignment: .leading)
+            LabeledReading(label: "Direct-To", size: size, labelWidth: size.label1, directTo: true) {
+                ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
             }
-            Capsule().fill(ink.grab)
-                .frame(width: 40, height: 5)
-                .padding(.top, 5).padding(.bottom, 4)
+            LabeledReading(label: "DST", size: size, labelWidth: size.label2) {
+                ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)
+            }
+            LabeledReading(label: "ETE", size: size, labelWidth: size.label3) {
+                ReadingPill(value: ete.0, cap: .unit(ete.1), size: size, short: true)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, size.margin)
+        .padding(.vertical, 14)   // the same above and below the pills (Sam)
         .frame(maxWidth: .infinity)
         .background {
-            PanelGlass(shape: UnevenRoundedRectangle(bottomLeadingRadius: rowOpen ? 22 : 12, bottomTrailingRadius: rowOpen ? 22 : 12, style: .continuous))
+            PanelGlass(shape: UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22, style: .continuous))
         }
-        // The hidden row is only a thin strip, so its touch area reaches below it.
-        .contentShape(Rectangle().inset(by: rowOpen ? 0 : -14))
-        .onTapGesture { if !rowOpen { withAnimation(.snappy(duration: 0.28)) { rowOpen = true } } }
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in
-            let h = v.translation.height
-            guard abs(h) > 20 else { return }
-            withAnimation(.snappy(duration: 0.28)) { rowOpen = h > 0 }
-        })
+        .contentShape(Rectangle())   // nothing to swipe or tap here, so a touch can't put the row away or reach the map under it (Sam)
+        .onTapGesture {}
     }
 
-    /// Magnetic, using the variation at the helicopter. COG is also shown in true; DCT is magnetic only.
+    /// Magnetic, using the variation at the helicopter. COG is also shown in true; Direct-To is magnetic only.
     private func mag(_ deg: Double?) -> Double? {
-        guard let deg, let me = store.me else { return nil }
+        guard let deg, let me = store.liveMe else { return nil }
         return Nav.toMag(deg, at: me.coord)
     }
 }
@@ -370,7 +338,7 @@ struct SavedTimesPopover: View {
         let dark = scheme == .dark
         let muted = dark ? Color(hex: "#A9AFB7") : Color(hex: "#5E6875")
         let rule = dark ? Color.white.opacity(0.08) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.08)
-        let red = Color(hex: "#D9480F")
+        let red = SH.red
         VStack(alignment: .leading, spacing: 0) {
             Text("SAVED TIMES").font(.system(size: 12, weight: .heavy)).tracking(0.84).foregroundStyle(muted)
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
@@ -411,7 +379,7 @@ struct SavedTimesPopover: View {
                 } label: {
                     Text(armed ? "Tap Again to Clear All" : "Clear Saved Times")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(armed ? .white : red)
+                        .foregroundStyle(armed ? .white : SH.redText(dark))
                         .frame(maxWidth: .infinity).padding(.vertical, 14)
                         .background(armed ? red : .clear)
                         .contentShape(Rectangle())
@@ -435,12 +403,11 @@ struct SavedTimesPopover: View {
 /// The dot flashes only while ships are live.
 struct LivePill: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var scheme
 
     private func color(_ link: LinkState) -> Color {
         switch link {
-        case .hunter: scheme == .dark ? SH.blueNight : SH.blue
-        case .cell: SH.green
+        case .hunter: SH.ais
+        case .cell: SH.cell
         case .connecting: Color(hex: "#9AA1AB")
         case .none: Color(hex: "#FF3B30")
         }
@@ -461,6 +428,32 @@ struct LivePill: View {
         .buttonStyle(.plain)
         .accessibilityLabel(text)
         .accessibilityHint("Shows the ship list")
+    }
+}
+
+/// Beside the Live pill while the helicopter's position is missing: "No GPS", or "Location Off", which opens the app's page
+/// in the iPad's Settings. The numbers that need the position are dashes then.
+struct NoPositionPill: View {
+    let why: AppStore.NoPosition
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        switch why {
+        case .noGPS: pill("No GPS")
+        case .locationOff:
+            Button { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } label: { pill("Location Off") }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Settings")
+        }
+    }
+
+    private func pill(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            LiveDot(color: Color(hex: "#FF3B30"), flashing: false)
+            Text(text).font(.system(size: 16, weight: .bold))
+        }
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .liquidGlass(30)
     }
 }
 
@@ -488,6 +481,8 @@ private struct LiveDot: View {
 struct OrientationButton: View {
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
+    @State private var needle = 0.0     // counts on past 360, so the needle never spins the long way round when the map passes north
+
     var body: some View {
         Button { store.toggleOrientation() } label: {
             ZStack {
@@ -500,8 +495,8 @@ struct OrientationButton: View {
                         ctx.fill(tip, with: .color(Color(hex: "#FF3B30"))); ctx.fill(tail, with: .color(Color(hex: "#C9CED6")))
                     }
                     .frame(width: 40, height: 40)
-                    .rotationEffect(.degrees(-store.mapBearing))
-                    .animation(.linear(duration: 0.8), value: store.mapBearing)
+                    .rotationEffect(.degrees(needle))
+                    .animation(.linear(duration: 0.8), value: needle)
                 } else {
                     Canvas { ctx, size in
                         let k = size.width / 24, c = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -520,6 +515,11 @@ struct OrientationButton: View {
             .contentShape(Rectangle().inset(by: -14))
         }
         .buttonStyle(.plain)
+        .onAppear {     // already pointing the right way when it appears
+            var still = Transaction(); still.disablesAnimations = true
+            withTransaction(still) { needle = -store.mapBearing }
+        }
+        .onChange(of: store.mapBearing) { _, b in needle += Nav.norm(-b - needle + 180) - 180 }
         .accessibilityLabel(store.trackUp ? "Track Up. Tap for North Up" : "North Up. Tap for Track Up")
     }
 }
@@ -552,7 +552,6 @@ struct LeftButtons: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
-    @State private var showStyle = false
 
     private var ink: Color { scheme == .dark ? .white : Color(hex: "#1C1C1E") }
     private var sep: Color { scheme == .dark ? Color(red: 235/255, green: 235/255, blue: 245/255).opacity(0.14) : Color(red: 60/255, green: 60/255, blue: 67/255).opacity(0.22) }
@@ -561,9 +560,9 @@ struct LeftButtons: View {
         @Bindable var s = settings
         VStack(spacing: 12) {
             VStack(spacing: 0) {
-                cell { store.screen = .settings } label: { Icon24(.gear) }
+                cell { store.showStyleMenu = false; store.screen = .settings } label: { Icon24(.gear) }
                 line
-                cell { withAnimation(.snappy(duration: 0.2)) { showStyle.toggle() } } label: { Icon24(.map) }
+                cell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
                 if s.courseLineFeature {
                     line
                     cell(color: s.courseLineOn ? Color(hex: "#FF00FF") : ink) {
@@ -574,14 +573,15 @@ struct LeftButtons: View {
             }
             .liquidGlass(18)
             .overlay(alignment: .bottomLeading) {
-                if showStyle {
+                if store.showStyleMenu {
                     // prototype #stylemenu: opens to the right of the column (12 pt gap), bottom level with the map button
-                    StyleMenu { showStyle = false }
+                    StyleMenu { store.showStyleMenu = false }
                         .fixedSize()
                         .offset(x: 56 + 12, y: s.courseLineFeature ? -54.5 : 0)
                         .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomLeading)))
                 }
             }
+            .animation(.snappy(duration: 0.2), value: store.showStyleMenu)   // a tap on the map closes it too
 
             if showZoom {
                 VStack(spacing: 0) {
@@ -850,7 +850,22 @@ struct MeasureOverlay: View {
     }
 }
 
-/// Breadcrumb trail switches. A modifier of its own: one more .onChange on RootView's long chain is slow for the compiler.
+/// Switches for what the map shows. Modifiers of their own, these and the breadcrumbs': one long .onChange chain on RootView is slow for the compiler.
+private struct MapSettings: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showSeamarks) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.bigShipNames) { _, _ in store.map.shipNameSizeChanged() }
+            .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
+    }
+}
+
+/// Breadcrumb trail switches.
 private struct TrailSettings: ViewModifier {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings

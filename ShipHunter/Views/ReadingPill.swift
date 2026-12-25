@@ -111,9 +111,9 @@ struct ReadingPill: View {
         case .tru:
             [.init(color: Color(hex: "#2A5F9C"), location: 0), .init(color: Color(hex: "#14427F"), location: 0.55), .init(color: Color(hex: "#113A71"), location: 1)]
         case .source(.ais):
-            [.init(color: Color(hex: "#3D98FF"), location: 0), .init(color: Color(hex: "#0A7CFF"), location: 0.55), .init(color: Color(hex: "#0867D6"), location: 1)]
+            [.init(color: Color(hex: "#3D98FF"), location: 0), .init(color: SH.ais, location: 0.55), .init(color: Color(hex: "#0867D6"), location: 1)]
         case .source(.cell):
-            [.init(color: Color(hex: "#49BC68"), location: 0), .init(color: Color(hex: "#2FA84F"), location: 0.55), .init(color: Color(hex: "#268B41"), location: 1)]
+            [.init(color: Color(hex: "#49BC68"), location: 0), .init(color: SH.cell, location: 0.55), .init(color: Color(hex: "#268B41"), location: 1)]
         case .unit:
             dark ? [.init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.13), location: 1)]
                  : [.init(color: Color(hex: "#0B2545").opacity(0.10), location: 0), .init(color: Color(hex: "#0B2545").opacity(0.17), location: 1)]
@@ -126,12 +126,15 @@ struct LabeledReading<Pills: View>: View {
     let label: String
     let size: ReadingSize
     var labelWidth: CGFloat? = nil
+    var directTo = false        // the Direct-To symbol instead of the word, which VoiceOver still reads
     @ViewBuilder let pills: () -> Pills
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: size.labelGap) {
-            Text(label)
+            Group {
+                if directTo { DirectToIcon(label: size.label).accessibilityLabel(label) } else { Text(label) }
+            }
                 .font(.system(size: size.label, weight: .bold))
                 .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
                 .fixedSize()
@@ -140,6 +143,36 @@ struct LabeledReading<Pills: View>: View {
         }
         .layoutPriority(1)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Aviation's Direct-To symbol, a D with an arrow through it (Sam picked this drawing, 2026-12-25).
+/// The D is the labels' own bold letter, so it is as tall as "DST" beside it and stands on the same line.
+/// Measured on an 18 pt label: 34 wide, the letter 8.6 from the left, the arrow 2 thick.
+struct DirectToIcon: View {
+    let label: CGFloat      // the labels' font size
+
+    var body: some View {
+        let k = label / 18, high = 12 * k
+        let middle = UIFont.systemFont(ofSize: label, weight: .bold).capHeight / 2
+        Text("D")
+            .padding(.leading, 8.6 * k)
+            .frame(width: 34 * k, alignment: .leading)
+            .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                Canvas { ctx, size in
+                    let y = size.height / 2
+                    var shaft = Path()
+                    shaft.move(to: CGPoint(x: k, y: y)); shaft.addLine(to: CGPoint(x: 28 * k, y: y))
+                    ctx.stroke(shaft, with: .foreground, style: StrokeStyle(lineWidth: 2 * k, lineCap: .round))
+                    var head = Path()
+                    head.move(to: CGPoint(x: 26.2 * k, y: y - 4.35 * k)); head.addLine(to: CGPoint(x: 33.3 * k, y: y))
+                    head.addLine(to: CGPoint(x: 26.2 * k, y: y + 4.35 * k)); head.closeSubpath()
+                    ctx.fill(head, with: .foreground)
+                    ctx.stroke(head, with: .foreground, style: StrokeStyle(lineWidth: 1.2 * k, lineJoin: .round))
+                }
+                .frame(width: 34 * k, height: high)
+                .alignmentGuide(.firstTextBaseline) { _ in high / 2 + middle }   // through the middle of the letter
+            }
     }
 }
 

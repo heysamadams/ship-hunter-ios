@@ -88,14 +88,16 @@ struct CellFeed {
             let q = f.properties
             let kind = String((q.source ?? "").split(separator: ":").first ?? "")
             guard CellLicence.allowed(kind), q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
-                  let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr),
-                  now.timeIntervalSince(seen) < maxAge else { return nil }
+                  let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr) else { return nil }
             let cog = (q.cog ?? 360) >= 360 ? nil : q.cog
             let sog = (q.sog ?? 102.3) >= 102 ? 0 : (q.sog ?? 0)
-            let hdg = (q.heading ?? 511) < 360 ? q.heading : cog
+            let hdg = (q.heading ?? 511) < 360 ? q.heading : nil     // a ship that sends no heading has none; it isn't its course
+            let report = Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: seen)
+            let ship = Ship(id: mmsi, type: ShipType(aisCode: q.type), navStatus: q.nav_status, length: q.length, cell: report)
+            guard now.timeIntervalSince(seen) < max(maxAge, ship.staysFor) else { return nil }
             return CellVessel(mmsi: mmsi, name: q.name, typeCode: q.type, destination: q.destination?.trimmingCharacters(in: .whitespaces),
                               navStatus: q.nav_status, length: q.length, sourceKind: kind,
-                              report: Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: seen))
+                              report: report)
         }
         // One credit line per data source (keyed by source kind, as the answer keys them), each with
         // its licence link, as https://openwaters.io/ais/faq/license/ asks.

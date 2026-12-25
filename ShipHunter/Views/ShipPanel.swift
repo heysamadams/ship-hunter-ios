@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Bottom ship panel: grab bar, then ship icon, name and the X, then the age with its source (AIS/CELL) and the ship's HDG, COG and SOG.
-/// Magnetic only, unless `showTrue` is on (swipe up on the panel): then a T pill sits under each M pill.
+/// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with North Storm): then a T pill sits under each M pill.
+/// The ship's status and destination can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
 struct ShipPanel: View {
     let ship: Ship
@@ -19,7 +20,7 @@ struct ShipPanel: View {
         let _ = store.tick  // redraw every second for the age
 
         VStack(spacing: 0) {
-            Capsule().fill(ink.grab)
+            Capsule().fill(settings.northStorm ? .clear : ink.grab)   // North Storm: nothing to swipe
                 .frame(width: 40, height: 5)
                 .padding(.top, 4).padding(.bottom, 5)   // the pull-down row's grab bar, mirrored
 
@@ -36,6 +37,7 @@ struct ShipPanel: View {
                     .font(.system(size: 29 * size.k, weight: .heavy)).foregroundStyle(ink.value)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                voyage(size, ink)
                 closeButton(size, ink)
             }
             .frame(height: size.pillHeight)
@@ -66,7 +68,19 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
-    /// Closes the panel and deselects the ship, like a tap on the open map. Round, like Apple's standard close button (Sam).
+    /// Status over destination, against the X. They take the room they need first; a long name shrinks to fit the rest.
+    @ViewBuilder private func voyage(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
+        let lines = [settings.showShipStatus ? ship.statusText : "", settings.showShipDestination ? ship.destination ?? "" : ""].filter { !$0.isEmpty }
+        if !lines.isEmpty {
+            VStack(alignment: .trailing, spacing: 0) {
+                ForEach(lines, id: \.self) { Text($0) }
+            }
+            .font(.system(size: 17 * size.k, weight: .bold)).foregroundStyle(ink.label)
+            .lineLimit(1).minimumScaleFactor(0.75)
+        }
+    }
+
+    /// Closes the panel and deselects the ship. Only this, or picking another ship, does (Sam). Round, like Apple's standard close button (Sam).
     private func closeButton(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
         GlassIconButton(name: "Close", size: size, round: true, action: { store.select(nil) }) {
             Image(systemName: "xmark")

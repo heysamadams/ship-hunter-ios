@@ -30,11 +30,8 @@ enum Nav {
 
     static func norm(_ d: Double) -> Double { let x = d.truncatingRemainder(dividingBy: 360); return x < 0 ? x + 360 : x }
 
-    /// Magnetic variation (east positive). Same simple BC-coast fit as the prototype.
-    /// TODO: replace with the World Magnetic Model (WMM2025) for anywhere-accurate values.
-    static func magvar(_ p: CLLocationCoordinate2D) -> Double {
-        15.5 + (p.latitude - 49.3) * 0.4 + (-123.1 - p.longitude) * 0.15
-    }
+    /// Magnetic variation in degrees, east positive.
+    static func magvar(_ p: CLLocationCoordinate2D) -> Double { WMM.variation(p) }
     static func toMag(_ trueDeg: Double, at p: CLLocationCoordinate2D) -> Double { norm(trueDeg - magvar(p)) }
 
     /// Intercept course (true) and time (hours) for a helicopter at `me` doing `gs` kn
@@ -131,10 +128,14 @@ struct Fmt {
     func coord(_ c: CLLocationCoordinate2D) -> String {
         func part(_ v: Double, _ pos: String, _ neg: String) -> String {
             let h = v >= 0 ? pos : neg, a = abs(v)
-            let d = Int(a), m = (a - Double(d)) * 60
+            // Rounded as a whole before it is split, so 59.6″ becomes the next minute, never 60 or 00.
             switch s.coordFormat {
-            case .dm: return String(format: "%d°%06.3f′%@", d, m, h)
-            case .dms: return String(format: "%d°%02d′%02d″%@", d, Int(m), Int(((m - Double(Int(m))) * 60).rounded()) % 60, h)
+            case .dm:
+                let t = Int((a * 60_000).rounded())
+                return String(format: "%d°%06.3f′%@", t / 60_000, Double(t % 60_000) / 1000, h)
+            case .dms:
+                let t = Int((a * 3600).rounded())
+                return String(format: "%d°%02d′%02d″%@", t / 3600, t / 60 % 60, t % 60, h)
             default: return String(format: "%.4f°", v)
             }
         }

@@ -41,6 +41,7 @@ final class AppStore {
     var cellCreditByKind: [String: String] = [:]
     var cellCredits: [String] {
         let kinds = Set(ships.values.compactMap { $0.source == .cell ? $0.cellSource : nil })
+            .union(ships.values.compactMap(\.nameSource))
             .union(settings.shipTrailOn && shipHistory?.mmsi == selectedID ? shipHistory?.kinds ?? [] : [])
         // A source heard on the stream before a snapshot named its licence still gets credited.
         return Array(Set(kinds.map { cellCreditByKind[$0] ?? "Open Waters AIS (https://openwaters.io/ais/)" })).sorted()
@@ -65,6 +66,8 @@ final class AppStore {
     var mapBearing: Double = 0
     var toast: String?
     var showMarks = false
+    var showStyleMenu = false     // the Day/Night menu on the map
+    var systemDark = true         // what the iPad itself shows now, for Appearance › Automatic
     var recent: [Int] = UserDefaults.standard.array(forKey: "recent") as? [Int] ?? []
     var savedTimes: [SavedTime] = {
         guard let d = UserDefaults.standard.data(forKey: "marks") else { return [] }
@@ -96,7 +99,7 @@ final class AppStore {
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
     /// Names, types and lengths already heard, kept when a ship leaves the area so it comes back named.
-    @ObservationIgnored private var knownStatic: [Int: (name: String?, typeCode: Int?, length: Double?)] = [:]
+    @ObservationIgnored private var knownStatic: [Int: (name: String?, typeCode: Int?, length: Double?, from: String?)] = [:]
     /// When each unnamed ship was last looked up (at most every 10 min a ship), and how many MMSIs a call may name.
     @ObservationIgnored private var nameAsked: [Int: Date] = [:]
     @ObservationIgnored private var nameBatch = 50
@@ -106,6 +109,8 @@ final class AppStore {
     @ObservationIgnored private var receiverPaused = false
     /// Without location access iOS won't let the app run in the background.
     var locationAllowed = false
+    var locationRefused = false                             // switched off for this app, or for the whole iPad
+    @ObservationIgnored private var gpsWasLost = false
     private var timer: Timer?
     private var cellTask: Task<Void, Never>?
     private var started = false
@@ -175,6 +180,7 @@ final class AppStore {
                 restartReceiver()
             }
             if wasAway {
+                location.wake()
                 map.refreshShips()
                 map.ownShipMoved()
                 resumeCell()
@@ -208,7 +214,10 @@ final class AppStore {
         watchCellArea()
     }
 
-    private func noteLocation(_ s: CLAuthorizationStatus) { locationAllowed = s == .authorizedWhenInUse || s == .authorizedAlways }
+    private func noteLocation(_ s: CLAuthorizationStatus) {
+        locationAllowed = s == .authorizedWhenInUse || s == .authorizedAlways
+        locationRefused = s == .denied || s == .restricted
+    }
 
     func restartReceiver() {
         if settings.aisOn {
@@ -355,20 +364,17 @@ final class AppStore {
         flushCell()
         if Int(tick.timeIntervalSince1970) % 3 == 0 { lookUpMissingNames() }
         cellDiag = cellStream.diag
-        // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"
-        let cutoff = Date().addingTimeInterval(-1800)
-        let cellCutoff = Date().addingTimeInterval(-Double(settings.cellMaxAgeMin) * 60)
+        // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"; big ships at anchor stay longer
+        let cellMaxAge = Double(settings.cellMaxAgeMin) * 60
         ships = ships.filter { k, s in
             if k == selectedID { return true }
-            if s.direct == nil, let c = s.cell {
-                if let a = lastArea, !a.keeps(c.coord) { return false }
-                return c.time > cellCutoff
-            }
-            return (s.report?.time ?? .distantPast) > cutoff
+            if s.direct == nil, let c = s.cell, let a = lastArea, !a.keeps(c.coord) { return false }
+            return s.age < max(s.direct == nil ? cellMaxAge : 1800, s.staysFor)
         }
         if shipTrails.count > ships.count { shipTrails = shipTrails.filter { ships[$0.key] != nil } }
         clearOldBreadcrumbs()
         if Date().timeIntervalSince(trailSaved) > 60 { saveHeliTrail() }
+        if gpsLost != gpsWasLost { gpsWasLost = gpsLost; map.refreshOverlays() }
         map.refreshShips()
         map.refreshTrails()
     }
@@ -381,22 +387,23 @@ final class AppStore {
         rxDiag.reports += 1; rxDiag.lastReport = Date()
         switch m {
         case let .position(mmsi, coord, sog, cog, heading, nav):
-            var s = ships[mmsi] ?? Ship(id: mmsi)
-            s.direct = Report(coord: coord, cog: cog, sog: sog ?? 0, heading: heading ?? cog, time: Date())
+            var s = ships[mmsi] ?? remembered(Ship(id: mmsi))
+            s.direct = Report(coord: coord, cog: cog, sog: sog ?? 0, heading: heading, time: Date())
             if let nav { s.navStatus = nav }
             ships[mmsi] = s
             recordTrail(mmsi, s.direct)
             addLog(.ais, s, s.direct, raw: line)
         case let .staticData(mmsi, name, type, dest, len):
-            var s = ships[mmsi] ?? Ship(id: mmsi)
-            if let name { s.name = name }
+            var s = ships[mmsi] ?? remembered(Ship(id: mmsi))
+            if let name { s.name = name; s.nameSource = nil }
             if let type { s.aisTypeCode = type; s.type = ShipType(aisCode: type) }
             if let dest { s.destination = dest }
             if let len { s.length = len }
+            remember(s)
             ships[mmsi] = s
             addLog(.ais, s, nil, raw: line)
         }
-        map.refreshShips()
+        // The map takes it over with the next tick. A busy area sends dozens of these a second, and each redraw draws every ship.
     }
 
     private func addLog(_ src: Source, _ s: Ship, _ r: Report?, raw: String) {
@@ -447,7 +454,7 @@ final class AppStore {
                 var r = s.cell ?? Report(coord: CLLocationCoordinate2D(latitude: lat, longitude: lon), cog: nil, sog: 0, heading: nil, time: e.time)
                 r.coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
                 r.time = e.time
-                if e.isPosition { r.cog = e.cog; r.sog = e.sog ?? 0; r.heading = e.heading ?? e.cog }
+                if e.isPosition { r.cog = e.cog; r.sog = e.sog ?? 0; r.heading = e.heading }
                 if s.cell == nil { cellCount += 1 }
                 s.cell = r
                 s.cellSource = e.sourceKind
@@ -455,7 +462,7 @@ final class AppStore {
                 addLog(.cell, s, r, raw: "{\"mmsi\":\(e.mmsi),\"source\":\"\(e.sourceKind)\",\"msg\":\"\(e.msgType)\",\"lat\":\(lat),\"lon\":\(lon),\"sog\":\(r.sog),\"cog\":\(r.cog ?? -1)}")
             }
             if !stale, let n = e.navStatus { s.navStatus = n }
-            if let n = e.name { s.name = n }
+            if let n = e.name, n != s.name || s.nameSource != nil { s.name = n; s.nameSource = e.sourceKind }
             if let t = e.shipType { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = e.destination { s.destination = d }
             if let l = e.length { s.length = l }
@@ -489,7 +496,7 @@ final class AppStore {
             s.cell = v.report
             s.cellSource = v.sourceKind
             recordTrail(v.mmsi, v.report)
-            if s.name == nil { s.name = v.name }
+            if s.name == nil, let n = v.name { s.name = n; s.nameSource = v.sourceKind }
             if s.aisTypeCode == nil, let t = v.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = v.destination, !d.isEmpty { s.destination = d }
             if let n = v.navStatus { s.navStatus = n }
@@ -507,26 +514,26 @@ final class AppStore {
 
     private func remember(_ s: Ship) {
         guard s.name != nil || s.aisTypeCode != nil || s.length != nil else { return }
-        knownStatic[s.id] = (s.name, s.aisTypeCode, s.length)
+        knownStatic[s.id] = (s.name, s.aisTypeCode, s.length, s.nameSource)
         if knownStatic.count > 20_000 { knownStatic.removeAll() }   // a few MB at most; start over if it ever gets there
     }
 
     private func remembered(_ s: Ship) -> Ship {
         guard let k = knownStatic[s.id] else { return s }
         var s = s
-        if s.name == nil { s.name = k.name }
+        if s.name == nil { s.name = k.name; s.nameSource = k.from }
         if s.aisTypeCode == nil, let t = k.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
         if s.length == nil { s.length = k.length }
         return s
     }
 
-    /// Ships the stream placed without a name: ask Open Waters for their static data by MMSI, in batches,
+    /// Ships placed without a name, by the stream or by the hunter: ask Open Waters for their static data by MMSI, in batches,
     /// at most once every 10 minutes per ship. Names show within a few seconds instead of up to 6 minutes.
     private func lookUpMissingNames() {
         guard settings.cellOn, !inBackground, nameTask == nil else { return }
         let now = Date()
         let missing = ships.values.filter { s in
-            s.name == nil && s.direct == nil && s.cell != nil &&
+            s.name == nil && s.report != nil &&
                 (nameAsked[s.id].map { now.timeIntervalSince($0) > 600 } ?? true)
         }.map(\.id)
         guard !missing.isEmpty else { return }
@@ -558,7 +565,7 @@ final class AppStore {
 
     private func fillStatic(_ v: CellVessel) {
         guard var s = ships[v.mmsi] else { return }
-        if s.name == nil, let n = v.name, !n.isEmpty { s.name = n }
+        if s.name == nil, let n = v.name, !n.isEmpty { s.name = n; s.nameSource = v.sourceKind }
         if s.aisTypeCode == nil, let t = v.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
         if s.length == nil { s.length = v.length }
         if s.destination == nil, let d = v.destination, !d.isEmpty { s.destination = d }
@@ -635,7 +642,7 @@ final class AppStore {
     }
 
     func saveTime() {
-        guard let p = me?.coord else { showToast("No GPS Position Yet"); return }
+        guard let p = liveMe?.coord else { showToast(me == nil ? "No GPS Position Yet" : "No GPS"); return }
         savedTimes.insert(SavedTime(time: Date(), lat: p.latitude, lon: p.longitude), at: 0)
         if savedTimes.count > 50 { savedTimes.removeLast(savedTimes.count - 50) }
         persistMarks()
@@ -667,7 +674,23 @@ final class AppStore {
     // MARK: - Derived
 
     func visibleShips() -> [Ship] {
-        ships.values.filter { $0.report != nil && !settings.hiddenTypes.contains($0.type) }
+        ships.values.filter { $0.report != nil && (!settings.hiddenTypes.contains($0.type) || $0.id == selectedID) }
+    }
+
+    /// The GPS has stopped sending positions: nothing for 10 seconds in flight, or 20 parked, where a slow one matters less.
+    var gpsLost: Bool {
+        guard let me else { return false }
+        return tick.timeIntervalSince(me.time) > ((me.groundSpeed ?? 0) >= 3 ? 10 : 20)
+    }
+    /// The helicopter while its GPS works. Everything counted from its position uses this one, so an old position never looks live.
+    var liveMe: OwnShip? { gpsLost ? nil : me }
+
+    /// Why there is no helicopter position, for the note beside the Live pill.
+    enum NoPosition { case locationOff, noGPS }
+    var noPosition: NoPosition? {
+        if settings.demoMode { return nil }
+        if locationRefused { return .locationOff }
+        return gpsLost || (me == nil && locationAllowed && tick.timeIntervalSince(startedAt) > 20) ? .noGPS : nil
     }
 
     /// Hunter, internet or nothing. Re-checked every second (tick).
@@ -694,7 +717,7 @@ final class AppStore {
         switch settings.appearance {
         case .day: false
         case .night: true
-        case .automatic: UITraitCollection.current.userInterfaceStyle == .dark
+        case .automatic: systemDark
         }
     }
 }

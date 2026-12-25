@@ -11,7 +11,7 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-depth.pmtiles` | Depth lines: 5, 10, 20, 30, 50, 100, 150, 200, 300, 400 m, then every 500 m to 3,000 m | `depth_lines.py`, `deep_lines.py`, `line_zooms.py` |
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
 | `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, and the helicopter boarding station | `marks.py`, `coast_guard.py` |
-| `map-symbols*` | Buoy, light, marina and anchor symbols (our drawings) | `icons.js` |
+| `map-symbols*` | Buoy, light, marina and anchor symbols (our drawings). Light, rock and wreck symbols also come in a light colour for the night map (`-night`), and yellow buoys at double the detail, because they're drawn bigger | `icons.js` |
 | `noto_sans_regular-*.pbf` | Letters for the names | tiles.versatiles.org |
 
 `python3 -I preview.py out.png -123.25 49.29 10.5 0 night` draws the map from the app's own files with the same engine, and says
@@ -74,4 +74,5 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    The list has no unlit buoys, day beacons or anchorages.
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
-their place as the name.
+their place as the name. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
+filters and zooms together.

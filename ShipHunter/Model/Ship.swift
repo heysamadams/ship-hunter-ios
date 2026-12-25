@@ -53,7 +53,12 @@ enum ShipType: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-enum Source: String { case ais, cell }
+/// Where a position comes from: our own receiver, or the internet.
+enum Source: String {
+    case ais, cell
+    /// Blue for AIS and green for CELL, the same everywhere in the app.
+    var hex: String { self == .ais ? "#0A7CFF" : "#2FA84F" }
+}
 
 /// One position report from either feed.
 struct Report {
@@ -64,10 +69,10 @@ struct Report {
     var time: Date
 }
 
+/// What a ship says it is doing, in short words that fit beside its name.
 let navStatusText: [Int: String] = [
-    0: "Under Way, Engine", 1: "At Anchor", 2: "Not Under Command", 3: "Restricted Manoeuvring",
-    4: "Constrained by Draught", 5: "Moored", 6: "Aground", 7: "Fishing", 8: "Under Way, Sailing",
-    11: "Towing Astern", 12: "Pushing Ahead", 14: "AIS-SART",
+    0: "Underway", 1: "At Anchor", 2: "Not Under Command", 3: "Restricted", 4: "Deep Draught", 5: "Moored", 6: "Aground",
+    7: "Fishing", 8: "Sailing", 11: "Towing", 12: "Pushing", 14: "AIS-SART",
 ]
 
 struct Ship: Identifiable {
@@ -81,12 +86,14 @@ struct Ship: Identifiable {
     var direct: Report?   // from our receiver
     var cell: Report?     // from the internet feed
     var cellSource: String?  // Open Waters source kind of that report (kept per record, for the credit)
+    var nameSource: String?  // the same for a name that came from the internet; nil once the ship itself told us
 
-    /// Direct (our receiver) wins while it has heard the ship in the last 3 minutes.
+    /// The newest position wins. Ours counts as the newest until the internet's is half a minute fresher, so a ship
+    /// both can hear doesn't jump back and forth between the two.
     var source: Source {
-        if let d = direct, Date().timeIntervalSince(d.time) < 180 { return .ais }
-        if cell != nil { return .cell }
-        return .ais
+        guard let c = cell else { return .ais }
+        guard let d = direct else { return .cell }
+        return c.time.timeIntervalSince(d.time) > 30 ? .cell : .ais
     }
     var report: Report? { source == .ais ? (direct ?? cell) : (cell ?? direct) }
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
@@ -95,10 +102,24 @@ struct Ship: Identifiable {
     var isOld: Bool { age >= Self.oldAfter }
     var isWarn: Bool { age >= 60 && !isOld }
     var displayName: String { (name?.isEmpty == false) ? name! : "MMSI \(id)" }
-    var statusText: String? { navStatus.flatMap { navStatusText[$0] } }
+    /// What the ship itself reports. Ships that report nothing (most small boats), and ones clearly moving with an old
+    /// "At Anchor" still set, go by their speed.
+    var statusText: String {
+        let sog = report?.sog ?? 0
+        if let n = navStatus, let t = navStatusText[n], !([1, 5, 6].contains(n) && sog >= 3) { return t }
+        return sog >= 0.5 ? "Underway" : "Stopped"
+    }
+    /// The ship list's word for a ship that isn't moving: the crew's own, unless that says it's under way.
+    var stoppedText: String { ["Underway", "Sailing"].contains(statusText) ? "Stopped" : statusText }
     var isParked: Bool {
         if let n = navStatus { return n == 1 || n == 5 }
         return (report?.sog ?? 0) < 0.5
+    }
+    /// How long the ship stays on the map after it was last heard, at least. A big ship at anchor gets an hour: it reports only
+    /// every 3 minutes, hills block many of those, and its last position is still good.
+    var staysFor: TimeInterval {
+        let sog = report?.sog ?? 0
+        return !isSmallCraft && (sog < 0.5 || (isParked && sog < 3)) ? 3600 : 0
     }
     /// Small craft (marina clutter): pleasure or sailing boats, or anything AIS says is under 30 m long.
     /// A ship with no type and no length counts as big, so it's never held back.

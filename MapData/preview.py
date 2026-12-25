@@ -30,7 +30,10 @@ for name, day, dark, halo in re.findall(r'Paint\(layer: "(\w+)", day: "(#\w+)", 
     if p[key].upper() != day.upper(): print('day colour differs from chart-style.json:', name, p[key], day)
     p[key] = dark if night else day
     if halos: p['text-halo-color'] = halos[night]
-for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|depthLayers|reliefLayers) = \[([^\]]*)\]', swift))):
+twins = dict(re.findall(r'"(\w+)": "(\w+)"', re.search(r'nightSymbols = \[([^\]]*)\]', swift)[1]))
+for dark, light in twins.items():
+    layers[dark]['layout']['visibility'], layers[light]['layout']['visibility'] = ('none', 'visible') if night else ('visible', 'none')
+for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|seamarkLayers|depthLayers|reliefLayers|nightSymbols) = \[([^\]]*)\]', swift))):
     if name not in layers: print('no such layer in chart-style.json:', name)
 with Map(json.dumps(style), 744, 1133, 2, lon, lat, zoom, provider=None) as m:
     m.setBearing(turn)

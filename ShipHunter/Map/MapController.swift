@@ -9,6 +9,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private(set) var mapView: MLNMapView?
     private var style: MLNStyle?
     private var styleDark: Bool?
+    private var heliFaded = false
     private var registeredImages = Set<String>()
 
     private var shipsSrc: MLNShapeSource?
@@ -24,6 +25,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var lockedDrag = CGPoint.zero           // how far the map has been pulled while locating
     private var dragging: Bool { pan?.state == .began || pan?.state == .changed }
     var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
+    var topInset: CGFloat = 0        // how much of the map the top bars cover
     var markToShow: SavedTime?
 
     var centre: CLLocationCoordinate2D? { mapView?.centerCoordinate }
@@ -61,6 +63,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         self.style = style
         registeredImages = []
         styleDark = nil
+        heliFaded = false
 
         let ships = MLNShapeSource(identifier: "ships", shape: nil, options: nil)
         let parked = MLNShapeSource(identifier: "parked", shape: nil, options: nil)
@@ -131,8 +134,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
         // Source dot (prototype .mk .src): 12 pt, white 2 pt edge, blue = AIS (our receiver),
         // green = CELL; upper right of the ship, hidden when zoomed out past 10.
-        image("src-ais") { MapImages.dot(hex: "#0A7CFF") }
-        image("src-cell") { MapImages.dot(hex: "#2FA84F") }
+        image("src-ais") { MapImages.dot(hex: Source.ais.hex) }
+        image("src-cell") { MapImages.dot(hex: Source.cell.hex) }
         for (id, src, minZ) in [("psrc", parked, 13.0), ("ssrc", ships, 10.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             configureIcon(l, image: NSExpression(forKeyPath: "src"), rotate: false)
@@ -162,9 +165,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
             l.iconAnchor = NSExpression(forConstantValue: "left")
             l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 30, dy: 0)))
+            l.iconIgnoresPlacement = NSExpression(forConstantValue: false)   // no other name, a buoy's included, is written across it
             if id != "selname" {
                 l.iconAllowsOverlap = NSExpression(forConstantValue: false)
-                l.iconIgnoresPlacement = NSExpression(forConstantValue: false)
                 l.symbolSortKey = NSExpression(forKeyPath: "rank")
             }
             l.minimumZoomLevel = Float(minZ)
@@ -253,15 +256,30 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     func applyLayerToggles() {
         guard let style, let store else { return }
         for id in Chart.laneLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showLanes }
+        for id in Chart.seamarkLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showSeamarks }
+        for (dark, light) in Chart.nightSymbols {
+            style.layer(withIdentifier: dark)?.isVisible = store.settings.showSeamarks && !store.isDark
+            style.layer(withIdentifier: light)?.isVisible = store.settings.showSeamarks && store.isDark
+        }
         for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
         for id in Chart.depthLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth }
     }
 
     // MARK: - Ships
 
+    /// Settings › Bigger Ship Names. The old size's pictures aren't needed any more.
+    func shipNameSizeChanged() {
+        let old = registeredImages.filter { $0.hasPrefix("lbl-") }
+        refreshShips()
+        for name in old { style?.removeImage(forName: name) }
+        registeredImages.subtract(old)
+    }
+
     func refreshShips() {
         guard let store, !store.inBackground, let shipsSrc, let parkedSrc else { return }   // nothing to draw off screen
         let dark = store.isDark
+        // Bigger is the size of the ship's name in the top menu.
+        let nameSize: CGFloat = store.settings.bigShipNames ? 19 : 14
         var moving: [MLNPointFeature] = [], parked: [MLNPointFeature] = []
         var vecs: [MLNPolylineFeature] = []
         for s in store.visibleShips() {
@@ -269,8 +287,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             let isMoving = r.sog >= 0.5 && r.cog != nil
             let iconName = MapImages.shipName(type: s.type, moving: isMoving, old: s.isOld, dark: dark)
             image(iconName) { MapImages.ship(type: s.type, moving: isMoving, old: s.isOld, dark: dark) }
-            let labelName = "lbl-\(s.id)-\(s.displayName.hashValue)-\(dark)"
-            image(labelName) { MapImages.pill(s.displayName, dark: dark, size: 14, pad: CGSize(width: 10, height: 5)) }
+            let labelName = "lbl-\(s.id)-\(s.displayName.hashValue)-\(dark)-\(Int(nameSize))"
+            image(labelName) { MapImages.pill(s.displayName, dark: dark, size: nameSize, pad: CGSize(width: 10, height: 5)) }
             let f = MLNPointFeature()
             f.coordinate = r.coord
             let sel = s.id == store.selectedID
@@ -357,9 +375,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         var lines: [MLNPolylineFeature] = []
         var pts: [MLNPointFeature] = []
         let track = me.track ?? me.heading ?? 0
+        // No GPS: the helicopter stays where it was last seen, faded, without the rings and lines that start from it.
+        let lost = store.gpsLost
 
         // Distance rings
-        if s.ringsOn {
+        if s.ringsOn, !lost {
             let rings = s.ringSet.rings ?? autoRings(mv)
             for nm in rings {
                 var c = (0...72).map { Nav.destination(me.coord, nm: nm, bearing: Double($0) * 5) }
@@ -383,14 +403,14 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             }
         }
         // Track vector
-        if s.trackVectorOn, (me.groundSpeed ?? 0) > 5 {
+        if s.trackVectorOn, !lost, (me.groundSpeed ?? 0) > 5 {
             var c = [me.coord, Nav.destination(me.coord, nm: s.trackVectorNM, bearing: track)]
             let l = MLNPolylineFeature(coordinates: &c, count: 2)
             l.attributes = ["kind": "vector"]
             lines.append(l)
         }
         // Course line to the selected ship (starts at the rotor hub, ~8 pt ahead of the icon centre)
-        if s.courseLineFeature, s.courseLineOn, let sel = store.selected?.report {
+        if s.courseLineFeature, s.courseLineOn, !lost, let sel = store.selected?.report {
             let mpp = mv.metersPerPoint(atLatitude: me.coord.latitude)
             let start = Nav.destination(me.coord, nm: 8 * mpp / 1852, bearing: track)
             var c = [start, sel.coord]
@@ -405,6 +425,10 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         h.coordinate = me.coord
         h.attributes = ["icon": "heli", "rot": track]
         heliSrc.shape = h
+        if heliFaded != lost {
+            heliFaded = lost
+            (style?.layer(withIdentifier: "heliLayer") as? MLNSymbolStyleLayer)?.iconOpacity = NSExpression(forConstantValue: lost ? 0.45 : 1)
+        }
 
         if let m = markToShow, let markSrc {
             let f = MLNPointFeature(); f.coordinate = m.coord; f.attributes = ["icon": "mark-dot"]
@@ -440,9 +464,18 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         mv.setCenter(mv.convert(CGPoint(x: c.x, y: c.y + pts), toCoordinateFrom: mv), animated: true)
     }
 
+    /// Brings a place to the middle of the open part of the map, between the top bars and the ship panel.
     func show(_ coord: CLLocationCoordinate2D, minZoom: Double = 12) {
-        guard let mv = mapView else { return }
-        mv.setCenter(coord, zoomLevel: max(mv.zoomLevel, minZoom), animated: true)
+        // A ship picked just now still has to open its row and panel, so wait until it's known how much they cover.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, let mv = self.mapView else { return }
+            let zoom = max(mv.zoomLevel, minZoom)
+            // MapLibre centres inside its own inset, which locate mode leaves low on the screen. Aim past the place by the difference.
+            let open = (self.topInset + mv.bounds.height - self.bottomInset) / 2
+            let middle = (mv.contentInset.top + mv.bounds.height - mv.contentInset.bottom) / 2
+            let metres = Double(open - middle) * mv.metersPerPoint(atLatitude: coord.latitude) * pow(2, mv.zoomLevel - zoom)
+            mv.setCenter(Nav.destination(coord, nm: metres / 1852, bearing: mv.direction), zoomLevel: zoom, animated: true)
+        }
     }
 
     /// Area to ask the internet AIS feed for: screen + 25% margin + helicopter area, max 9.5°.
@@ -559,6 +592,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard let mv = mapView, let store else { return }
         if store.showMarks { store.showMarks = false; return }
+        if store.showStyleMenu { store.showStyleMenu = false; return }
         if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
@@ -568,11 +602,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             hypot(mv.convert(b.coordinate, toPointTo: mv).x - p.x, mv.convert(b.coordinate, toPointTo: mv).y - p.y)
         }
         if markToShow != nil { markToShow = nil; refreshOverlays() }
-        if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue {
-            store.select(id)
-        } else {
-            store.select(nil)
-        }
+        // A tap on the open map keeps the ship selected: only the panel's X, or picking another ship, lets go of it (Sam).
+        if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue { store.select(id) }
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

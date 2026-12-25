@@ -199,13 +199,13 @@ struct ScratchpadPanel: View {
 
     /// Two taps: the first turns it red ("Tap Again"), the second within 3 s clears the page.
     private var clearButton: some View {
-        let red = Color(hex: dark ? "#FF6B6F" : "#E5484D")
+        let red = SH.redText(dark)
         return Button {
             if clearArmed { pad.clear() }
             clearArmed.toggle()
         } label: {
             label(Text(clearArmed ? "Tap Again" : "Clear"), clearArmed ? .white : red, width: 116,
-                  tint: clearArmed ? Color(hex: "#E5484D") : nil)
+                  tint: clearArmed ? SH.red : nil)
         }
         .buttonStyle(.plain)
         .disabled(pad.isEmpty)

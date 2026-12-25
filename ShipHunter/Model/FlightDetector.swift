@@ -47,8 +47,9 @@ struct FlightDetector {
     private mutating func takeOff() { flying = true; above = nil; still = nil }
 
     /// Landed: standing still at one height for 5 minutes. A hover over a ship moves up and down more than that.
+    /// A speed the GPS can't tell, as in a hangar, doesn't stand in the way.
     private mutating func checkLanded(_ h: Double, _ now: Date) {
-        guard let kn, kn < 3 else { still = nil; return }
+        guard (kn ?? 0) < 3 else { still = nil; return }
         guard let s = still else { still = (now, h, h); return }
         let low = min(s.low, h), high = max(s.high, h)
         if high - low > Self.landedSpread { still = (now, h, h); return }

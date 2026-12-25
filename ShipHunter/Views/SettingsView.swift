@@ -1,5 +1,5 @@
 import SwiftUI
-
+import Combine
 import UniformTypeIdentifiers
 
 /// Settings, laid out like the prototype (same groups, order, labels and defaults),
@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var confirmClear = false
     @State private var exportURL: URL?
     @State private var importing = false
+    @State private var importResult: String?
 
     var body: some View {
         @Bindable var s = settings
@@ -76,12 +77,40 @@ struct SettingsView: View {
                 // Offline Map and Save Area on Screen for Offline Use aren't needed: the whole map is in the app.
                 Section {
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
+                    Toggle(isOn: $s.showSeamarks) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Buoys and Lights")
+                            Text("Also Marinas, Anchorages, Rocks and Wrecks").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Depth Lines", isOn: $s.showDepth)
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
                         ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } header: { Text("Map") }
+
+                Section("Selected Ship") {
+                    Toggle(isOn: $s.northStorm) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("North Storm")
+                            Text(s.northStorm ? "True Always Shows Under Magnetic" : "Swipe Up on the Ship Panel for True").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showShipStatus) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Status")
+                            Text("At Anchor, Underway or Moored, Next to the Name").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showShipDestination) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Destination")
+                            Text("As Entered by the Ship’s Crew").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
 
                 Section("Helicopter") {
                     LabeledContent("Tail Number") {
@@ -132,7 +161,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Matt’s Magenta")
-                            Text("DCT in the Same Color as the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
+                            Text("Direct-To Course in the Same Color as the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     LabeledContent("Clock Time") {
@@ -220,10 +249,10 @@ struct SettingsView: View {
                         } label: {
                             Text(confirmClear ? "Tap Again to Clear All" : "Clear Saved Times")
                                 .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(confirmClear ? .white : (scheme == .dark ? Color(hex: "#FF6B6E") : Color(hex: "#E5484D")))
+                                .foregroundStyle(confirmClear ? .white : SH.redText(scheme == .dark))
                                 .frame(maxWidth: .infinity)
                         }
-                        .listRowBackground(confirmClear ? Color(hex: "#E5484D") : nil)
+                        .listRowBackground(confirmClear ? SH.red : nil)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
                 }
@@ -269,16 +298,21 @@ struct SettingsView: View {
                 }
             }
             .onAppear { writeExport() }
+            // The file to share always holds the settings as they are now, also after a change on this page.
+            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in writeExport() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data]) { result in
                 guard case .success(let url) = result else { return }
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
                 if let data = try? Data(contentsOf: url), settings.importData(data) {
                     settingsReplaced()
-                    store.showToast("Settings Imported")
+                    tell("Settings Imported")
                 } else {
-                    store.showToast("Not a Ship Hunter Settings File")
+                    tell("Not a Ship Hunter Settings File")
                 }
+            }
+            .alert(importResult ?? "", isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })) {
+                Button("OK") {}
             }
         }
     }
@@ -287,6 +321,11 @@ struct SettingsView: View {
     private func settingsReplaced() {
         store.restartReceiver(); store.restartCell(); store.map.applyLayerToggles(); store.map.refreshOverlays()
         writeExport()
+    }
+
+    /// On this page itself: the app's toasts are on the map, behind it. Waits for the file picker to be gone, or iOS drops the alert.
+    private func tell(_ result: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { importResult = result }
     }
 
     private func writeExport() {
@@ -330,7 +369,7 @@ private struct RestoreDefaultsButton: View {
                 .foregroundStyle(color)
                 .frame(maxWidth: .infinity)
         }
-        .listRowBackground(step == .confirm ? Color(hex: "#E5484D") : nil)
+        .listRowBackground(step == .confirm ? SH.red : nil)
     }
 
     private var title: String {
@@ -343,7 +382,7 @@ private struct RestoreDefaultsButton: View {
 
     private var color: Color {
         switch step {
-        case .idle: scheme == .dark ? Color(hex: "#FF6B6E") : Color(hex: "#E5484D")
+        case .idle: SH.redText(scheme == .dark)
         case .confirm: .white
         case .done: .secondary
         }
@@ -439,6 +478,7 @@ struct CellSourceView: View {
                 ForEach([200, 400, 800, 2000], id: \.self) { Text($0.formatted()).tag($0) }
             }
             LabeledContent("Area", value: "\(Int(CellArea.radiusNM)) nm Around the Map Centre")
+            LabeledContent("Big Ships at Anchor", value: "Shown for at Least 1 Hour")
             Section {
                 LabeledContent("Plan", value: "Open Waters Region")
                 LabeledContent("This iPad Uses", value: "1 Stream of \(store.cellStreamLimit > 0 ? "\(store.cellStreamLimit)" : "10")")

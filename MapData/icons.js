@@ -1,4 +1,4 @@
-// Buoys, lights, marinas and anchors, drawn by us in the style of today's symbols. One sheet at 1x and 2x, 3x.
+// Buoys, lights, marinas and anchors, drawn by us in the style of today's symbols. One sheet at 1x and one at 2x.
 const sharp=require('sharp'),fs=require('fs');
 const C={red:'#D8232A',green:'#12A150',yellow:'#F2B200',white:'#FFFFFF',black:'#222222',orange:'#F07A1A',grey:'#9AA3AB'};
 const S=30, ink='#2A2F36', purple='#A03CB8';
@@ -21,7 +21,14 @@ icons['anchor']=wrap(`<g fill="none" stroke="${purple}" stroke-width="1.9" strok
 icons['lane-arrow']=wrap(`<path d="M15 3L20 9.5H17.2V26H12.8V9.5H10Z" fill="none" stroke="#B45CFF" stroke-width="1.6" stroke-linejoin="round"/>`);
 icons['wreck']=wrap(`<path d="M8 15h14M11 12v6M15 10.5v9M19 12v6" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>`);
 icons['rock']=wrap(`<path d="M15 10.5v9M10.5 15h9" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`);
-(async()=>{ const names=Object.keys(icons),col=Math.ceil(Math.sqrt(names.length)); const out=process.argv[3];
- for(const r of [1,2,3]){ const T=S*r+2, comp=[],j={}; for(let i=0;i<names.length;i++){ const x=(i%col)*T,y=Math.floor(i/col)*T; comp.push({input:await sharp(Buffer.from(icons[names[i]]),{density:72*r}).resize(S*r,S*r).png().toBuffer(),left:x,top:y}); j[names[i]]={x,y,width:S*r,height:S*r,pixelRatio:r}; }
-  await sharp({create:{width:col*T,height:Math.ceil(names.length/col)*T,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(comp).png().toFile(out+(r>1?`@${r}x`:'')+'.png'); fs.writeFileSync(out+(r>1?`@${r}x`:'')+'.json',JSON.stringify(j)); }
+// The dark ones again in a light ink, for the night map (the layers lightsNight and hazardsNight).
+for(const n of ['light','light-major','wreck','rock']) icons[n+'-night']=icons[n].replaceAll('#fff','#1B2836').replaceAll(ink,'#D5DCE4');
+// The yellow buoys of the shipping lanes are drawn larger than their size here (chart-style.json), so they get twice the pixels to stay sharp.
+const fine=n=>/^buoy-[a-z]+-yellow$/.test(n)?2:1;
+(async()=>{ const names=Object.keys(icons),out=process.argv[3],wide=8;
+ for(const r of [1,2]){ const comp=[],j={}; let x=0,y=0,row=0;
+  for(const f of [1,2]) { const T=S*r*f+2; for(const n of names.filter(n=>fine(n)===f)){ if(x+T>wide*(S*r+2)){ x=0; y+=row; row=0; }
+    comp.push({input:await sharp(Buffer.from(icons[n]),{density:72*r*f}).resize(S*r*f,S*r*f).png().toBuffer(),left:x,top:y}); j[n]={x,y,width:S*r*f,height:S*r*f,pixelRatio:r*f}; x+=T; row=Math.max(row,T); }
+   x=0; y+=row; row=0; }
+  await sharp({create:{width:wide*(S*r+2),height:y,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(comp).png().toFile(out+(r>1?`@${r}x`:'')+'.png'); fs.writeFileSync(out+(r>1?`@${r}x`:'')+'.json',JSON.stringify(j)); }
  console.log(names.length,'icons'); })();

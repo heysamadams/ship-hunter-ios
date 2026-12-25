@@ -17,6 +17,7 @@ struct ShipListView: View {
     @State private var sort: ShipSort = .distance
     @State private var hiddenInList = Set<ShipType>()
     @State private var showTypes = false
+    @State private var showHidden = false     // the matches of this search whose type is switched off
 
     private var dark: Bool { scheme == .dark }
     private var ink: Color { dark ? Color(hex: "#F2F3F5") : Color(hex: "#0B2545") }
@@ -27,7 +28,7 @@ struct ShipListView: View {
     var body: some View {
         let f = Fmt(s: settings)
         let _ = store.tick
-        let list = rows
+        let list = rows, left = hiddenMatches
         let total = store.ships.values.filter { $0.report != nil }.count
         ZStack(alignment: .top) {
             // The map stays behind the page, frosted, so the glass has something to bend.
@@ -41,6 +42,20 @@ struct ShipListView: View {
                         .zIndex(2)
                     LazyVStack(spacing: 10) {
                         ForEach(list) { s in card(s, f) }
+                        if left > 0 {
+                            // A ship picked from here stays on the map while it's selected, whatever its type.
+                            Button { showHidden = true } label: {
+                                Text("\(left) \(left == 1 ? "Match" : "Matches") Hidden by Vessel Type · Show")
+                                    .font(.system(size: 17, weight: .bold)).foregroundStyle(ink)
+                                    .frame(maxWidth: .infinity).padding(16)
+                                    .liquidGlass(24)
+                            }
+                            .buttonStyle(.plain)
+                        } else if list.isEmpty && !query.isEmpty {
+                            Text("No Ships Found")
+                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(muted)
+                                .frame(maxWidth: .infinity).padding(24)
+                        }
                         if settings.cellOn && !store.cellCredits.isEmpty {
                             // Open Waters' terms: credit each source wherever its data appears.
                             Button { store.showDataSources = true } label: {
@@ -50,14 +65,14 @@ struct ShipListView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        if sort == .recent {
+                        if sort == .recent && query.isEmpty {
                             if list.isEmpty {
                                 Text("None Yet · Ships You Open Show Here")
                                     .font(.system(size: 16, weight: .semibold)).foregroundStyle(muted)
                                     .frame(maxWidth: .infinity).padding(24)
                             } else {
                                 Button { store.clearRecent() } label: {
-                                    Text("Clear Recent").font(.system(size: 17, weight: .bold)).foregroundStyle(Color(hex: "#D9480F"))
+                                    Text("Clear Recent").font(.system(size: 17, weight: .bold)).foregroundStyle(SH.redText(dark))
                                         .frame(maxWidth: .infinity).padding(16)
                                         .liquidGlass(24)
                                 }
@@ -72,6 +87,7 @@ struct ShipListView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.immediately)
         }
+        .onChange(of: search) { _, _ in showHidden = false }
     }
 
     // MARK: Header
@@ -221,14 +237,20 @@ struct ShipListView: View {
 
     // MARK: Rows
 
-    private var rows: [Ship] {
-        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        var list = Array(store.ships.values.filter {
-            $0.report != nil && !settings.hiddenTypes.contains($0.type) && !hiddenInList.contains($0.type)
-        })
-        if !q.isEmpty {
-            list = list.filter { $0.displayName.lowercased().contains(q) || String($0.id).contains(q) }
+    private var query: String { search.trimmingCharacters(in: .whitespaces).lowercased() }
+    private var found: [Ship] {
+        let q = query
+        return store.ships.values.filter {
+            $0.report != nil && (q.isEmpty || $0.displayName.lowercased().contains(q) || String($0.id).contains(q))
         }
+    }
+    /// Its type is switched off, in Settings or in this page's own list of types.
+    private func typeIsOff(_ s: Ship) -> Bool { settings.hiddenTypes.contains(s.type) || hiddenInList.contains(s.type) }
+    private var hiddenMatches: Int { query.isEmpty || showHidden || sort == .recent ? 0 : found.filter(typeIsOff).count }
+
+    private var rows: [Ship] {
+        var list = found
+        if query.isEmpty || !showHidden { list = list.filter { !typeIsOff($0) } }
         switch sort {
         case .distance: list.sort { (store.distanceNM(to: $0) ?? .infinity) < (store.distanceNM(to: $1) ?? .infinity) }
         case .alphabetical: list.sort { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
@@ -270,7 +292,7 @@ struct ShipListView: View {
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
                         Circle().fill(moving ? SH.green : (dark ? Color(hex: "#6B7178") : Color(hex: "#98A0A9"))).frame(width: 9, height: 9)
-                        Text(s.type.title + " · " + (moving ? "\(sp.0) \(sp.1)" : "At Anchor"))
+                        Text(s.type.title + " · " + (moving ? "\(sp.0) \(sp.1)" : s.stoppedText))
                             .font(.system(size: 15, weight: .medium)).foregroundStyle(muted).lineLimit(1)
                         chip(s.source, size: 10, padH: 6, padV: 2).padding(.leading, 4)
                         Text(f.ago(s.age)).font(.system(size: 14, weight: s.isOld ? .bold : .regular))
@@ -279,7 +301,7 @@ struct ShipListView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let d = store.distanceNM(to: s) {
+                if !store.gpsLost, let d = store.distanceNM(to: s) {
                     let x = f.dist(d)
                     Text("\(x.0) \(x.1)").font(.system(size: 24, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
                 }
@@ -297,6 +319,6 @@ struct ShipListView: View {
             .font(.system(size: size, weight: .heavy)).tracking(size * 0.06)
             .foregroundStyle(.white)
             .padding(.horizontal, padH).padding(.vertical, padV)
-            .background(src == .ais ? Color(hex: "#0A7CFF") : Color(hex: "#2FA84F"), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(src == .ais ? SH.ais : SH.cell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

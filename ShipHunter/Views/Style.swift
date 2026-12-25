@@ -11,8 +11,11 @@ enum SH {
     static let magBadge = Color(red: 0.761, green: 0.255, blue: 0.047)   // #C2410C
     static let magTextNight = Color(red: 1, green: 0.604, blue: 0.361)  // #FF9A5C, magnetic values at night
     static let magTileDay = Color(red: 0.984, green: 0.937, blue: 0.902)   // #FBEFE6
-    static let aisChip = Color(red: 0.039, green: 0.424, blue: 1.0)        // blue = our receiver
-    static let cellChip = Color(red: 0.204, green: 0.78, blue: 0.349)      // green = internet
+    static let ais = Color(hex: Source.ais.hex)      // blue = our receiver
+    static let cell = Color(hex: Source.cell.hex)    // green = internet
+    /// Buttons that erase something, and their lettering, which is lighter at night.
+    static let red = Color(hex: "#E5484D")
+    static func redText(_ dark: Bool) -> Color { dark ? Color(hex: "#FF6B6E") : red }
 }
 
 /// Round/rounded glass-like map button with an enlarged touch area.
@@ -69,7 +72,7 @@ struct SourceChip: View {
             .font(.system(size: 12, weight: .heavy))
             .foregroundStyle(.white)
             .padding(.horizontal, 7).padding(.vertical, 2)
-            .background(source == .ais ? SH.aisChip : SH.cellChip, in: Capsule())
+            .background(source == .ais ? SH.ais : SH.cell, in: Capsule())
     }
 }
 

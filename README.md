@@ -31,7 +31,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Chart: our own map of the BC coast, all of it inside the app (about 120 MB), so it needs no internet. Day and Night. Zooms in to 18.
   Depth lines at 5, 10, 20, 30, 50 and 100 m and deeper, from the 10 m seabed grid of Natural Resources Canada (NOAA's in U.S. waters); more of them show as you zoom in.
   Lights and lit buoys, with the buoys' names, come from the Canadian Coast Guard's List of Lights (2026 Edition). Shipping lanes, unlit
-  buoys, marinas and anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes and Depth Lines have switches in Settings.
+  buoys, marinas and anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
+  (with marinas, anchorages, rocks and wrecks) and Depth Lines have switches in Settings.
+  Yellow buoys are drawn bigger than the others, with their name and place beside them from zoom 10; the others get theirs closer in.
   The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
@@ -40,16 +42,21 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Everything that floats over the map is Apple's Liquid Glass (iPadOS 26; a drawn look before that): the bars, pills, buttons, pop-ups and gPad.
 - Top bar (always there): tail number, COG (°M, then °T), GS and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
-- Pull-down row (glass, only with a ship selected): ship's name, DCT (straight bearing to the ship, °M), DST and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over DCT, true COG over DST, GS over ETE.
-  Swipe it up to tuck it away, tap or swipe down to bring it back.
-  Settings › Display › Matt's Magenta (off by default) shows DCT in the colour of the course line.
-- Ships: our receiver (AIS, blue chip) has priority over Cellular AIS (CELL, green chip) for 3 minutes.
+- Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
+  Settings › Display › Matt's Magenta (off by default) shows the Direct-To course in the colour of the course line.
+- No GPS: after 10 seconds without a position in flight, or 20 parked, a "No GPS" note shows beside the Live pill, every number that needs the position turns
+  into a dash, and the helicopter fades without its rings and lines. "Location Off" there opens the iPad's Settings.
+- Magnetic headings use the World Magnetic Model 2025 (`WMM.swift`), good until the end of 2029.
+- Ships: the newest position wins. Our receiver (AIS, blue chip) has priority unless Cellular AIS (CELL, green chip) is more than 30 seconds fresher.
+  Big ships at anchor or stopped stay for at least an hour after they were last heard.
   A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
   (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
-  Anchored and moored ships, and ship names, are hidden below zoom 13. The selected ship always shows.
+  Small boats sitting still are hidden below zoom 13; big ships never are. The selected ship always shows, also when its type is switched off.
+  Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
-  swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
-- Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
+  swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
+  Settings › Selected Ship (all off by default): North Storm keeps the true ones there always; Ship Status and Ship Destination show both, stacked, between the name and the X.
+- Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
 - gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
@@ -69,9 +76,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   When it's off, the app hangs up from the receiver as it leaves the screen, so it doesn't hold one of the 4 connections.
 
 ## Not in v0.1 yet (from the prototype)
-The other pilot stations, north-coast routes, control zones,
-the two-finger measure tool, Export and Import Settings, and the World Magnetic Model
-(magnetic variation uses the same simple BC fit as the prototype for now).
+The other pilot stations, north-coast routes and control zones.
 
 ## Before inviting outside testers or releasing publicly
 Not needed for internal TestFlight testers (people on the developer team). Apple reviews the app for anyone else.

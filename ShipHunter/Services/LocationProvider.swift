@@ -52,13 +52,20 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         lm.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         lm.activityType = .airborne
         lm.distanceFilter = kCLDistanceFilterNone
+        // iOS may otherwise pause the GPS after a long sit on deck, and it doesn't start again by itself.
+        lm.pausesLocationUpdatesAutomatically = false
     }
 
-    private func applyBackground() {
-        lm.allowsBackgroundLocationUpdates = background
-        // Parked on deck, iOS could otherwise pause the updates, and the app would be suspended with them.
-        lm.pausesLocationUpdatesAutomatically = !background
+    private func applyBackground() { lm.allowsBackgroundLocationUpdates = background }
+
+    /// Starts the GPS again, in case iOS stopped it while the app was away.
+    func wake() {
+        guard running else { return }
+        lm.stopUpdatingLocation()
+        startUpdates()
     }
+
+    func locationManagerDidPauseLocationUpdates(_ m: CLLocationManager) { wake() }
 
     /// Demo Flight doesn't need the real GPS, except to keep the app running in the background.
     private func startUpdates() {
@@ -159,11 +166,12 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 }
 
 /// Keeps the map still while the iPad sits still and the GPS is settling (like ForeFlight).
-/// - Drops cached fixes (older than 10 s) and poor fixes (worse than 100 m) while a good one is
-///   recent; if accuracy stays poor for 20 s, the poor fixes are shown so the real position is never hidden.
+/// - Drops cached fixes (older than 10 s), and parked it holds its position through poor fixes (worse than 100 m) while a
+///   good one is recent; if accuracy stays poor for 20 s, the poor fixes are shown so the real position is never hidden.
 /// - Speed only counts when iOS says it's accurate (indoors it can report a false 2-5 kn).
 /// - Parked vs moving: once a good speed says 3 kn or more we stay "moving" until a good speed
-///   says otherwise, so poor GPS in flight never freezes the helicopter or shows a false 0 kn.
+///   says otherwise, however long that takes, so poor GPS in flight never freezes the helicopter or shows a false 0 kn.
+/// - 0 kn is only shown while a good speed said so in the last 2 minutes. After that the speed is unknown.
 /// - Parked: the position is held until a fix is clearly somewhere else (further than both
 ///   accuracy circles) or is much more accurate. At 3 kn and above every fix goes straight through, no lag.
 /// - Track only comes from GPS course at 5 kn and above; below that the last good track is kept,
@@ -171,7 +179,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 struct SteadyFix {
     struct Fix { var coord: CLLocationCoordinate2D; var acc: Double; var track: Double?; var kn: Double?; var time: Date; var gpsTrack = false }
     static let maxAge = 10.0, poorAcc = 100.0, poorWait = 20.0
-    static let holdBelowKn = 3.0, trackFromKn = 5.0, movingAcc = 50.0, unknownToParked = 120.0
+    static let holdBelowKn = 3.0, trackFromKn = 5.0, movingAcc = 50.0, stillKnown = 120.0
 
     private(set) var held: Fix?
     private var lastGood: Date?
@@ -183,7 +191,10 @@ struct SteadyFix {
         let now = Date()
         guard l.horizontalAccuracy >= 0, now.timeIntervalSince(l.timestamp) < Self.maxAge else { return nil }
         let acc = l.horizontalAccuracy
-        if acc > Self.poorAcc, !moving, let g = lastGood, now.timeIntervalSince(g) < Self.poorWait { return nil }
+        if acc > Self.poorAcc, !moving, let g = lastGood, now.timeIntervalSince(g) < Self.poorWait {
+            held?.time = l.timestamp; held?.gpsTrack = false     // too poor to use, but the GPS is alive
+            return held
+        }
         if acc <= Self.poorAcc { lastGood = now }
 
         // Indoors or with a weak signal iOS can report a false 2-5 kn. Only trust the speed
@@ -192,15 +203,13 @@ struct SteadyFix {
         if speedOK {
             lastTrusted = now
             moving = l.speed * 1.943844 >= Self.holdBelowKn
-        } else if moving, let t = lastTrusted, now.timeIntervalSince(t) > Self.unknownToParked {
-            moving = false   // no good speed for 2 min: treat as parked again
         }
         // Speed shown: trusted speed; if we were moving and GPS got worse, iOS's own speed when it's
         // roughly right (within 5 m/s), otherwise unknown (nil, shown as "–"), never a false 0.
         let kn: Double?
         if speedOK { kn = l.speed * 1.943844 }
         else if moving { kn = (l.speed >= 0 && l.speedAccuracy >= 0 && l.speedAccuracy <= 5) ? l.speed * 1.943844 : nil }
-        else { kn = 0 }
+        else { kn = lastTrusted.map { now.timeIntervalSince($0) < Self.stillKnown } == true ? 0 : nil }
 
         var courseOK = speedOK && l.course >= 0 && l.speed * 1.943844 >= Self.trackFromKn
         if l.courseAccuracy < 0 || l.courseAccuracy > 20 { courseOK = false }
@@ -212,7 +221,7 @@ struct SteadyFix {
             let elsewhere = moved > h.acc + acc
             let sharper = acc < h.acc * 0.5
             if !elsewhere && !sharper {
-                held?.track = track; held?.kn = 0; held?.time = l.timestamp; held?.gpsTrack = false
+                held?.track = track; held?.kn = kn.map { _ in 0 }; held?.time = l.timestamp; held?.gpsTrack = false
                 return held
             }
         }
