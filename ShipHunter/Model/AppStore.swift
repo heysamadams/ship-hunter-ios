@@ -127,7 +127,7 @@ final class AppStore {
         }
         location.onAuth = { [weak self] in self?.noteLocation($0) }
         noteLocation(location.status)
-        location.background = settings.backgroundOn
+        applyBackground()
         restartReceiver()
         restartLocation()
         restartCell()
@@ -144,6 +144,7 @@ final class AppStore {
             // Not staying awake: hang up now. iOS suspends the app within seconds, and a suspended iPad would
             // keep one of the hunter's 4 connections without reading it.
             if !staysAwake { receiverPaused = true; receiver.stop() }
+            pauseCell()
         case .active:
             applyScreenOn()
             let wasAway = inBackground
@@ -158,27 +159,36 @@ final class AppStore {
             if wasAway {
                 map.refreshShips()
                 map.ownShipMoved()
-                mapMoved()
+                resumeCell()
             }
         default: break
         }
     }
 
-    /// Settings → Receive in Background is on, and iOS will let it work.
-    private var staysAwake: Bool { settings.backgroundOn && locationAllowed }
+    /// Only the hunter's feed runs off screen, so with Ship Hunter AIS off there is nothing to stay awake for.
+    private var wantsBackground: Bool { settings.backgroundOn && settings.aisOn }
 
-    func applyBackground() { location.background = settings.backgroundOn }
+    /// Settings → Receive in Background is on, and iOS will let it work.
+    private var staysAwake: Bool { wantsBackground && locationAllowed }
+
+    func applyBackground() { location.background = wantsBackground }
+
+    /// CELL never runs off screen, so it uses no cellular data there (Sam, 2026-12-25).
+    private func pauseCell() {
+        cellTask?.cancel()
+        moveTask?.cancel()
+        cellStream.stop()
+    }
+
+    /// Back on screen: reopens the stream. The area is kept, so a short trip to another app doesn't
+    /// download a new snapshot; after 5 minutes away `refreshCellArea` fetches one.
+    private func resumeCell() {
+        guard settings.cellOn else { return }
+        cellStream.start(token: settings.cellToken)
+        watchCellArea()
+    }
 
     private func noteLocation(_ s: CLAuthorizationStatus) { locationAllowed = s == .authorizedWhenInUse || s == .authorizedAlways }
-
-    /// Middle of the CELL area. The map isn't moved while off screen, so there it follows what the map was following.
-    private var areaCentre: CLLocationCoordinate2D? {
-        if inBackground {
-            if followMe, let me { return me.coord }
-            if let r = followShipID.flatMap({ ships[$0]?.report }) { return r.coord }
-        }
-        return map.centre
-    }
 
     func restartReceiver() {
         if settings.aisOn {
@@ -204,6 +214,11 @@ final class AppStore {
         guard settings.cellOn else { cellStatus = "Off"; cellCreditByKind = [:]; removeCellOnly(); return }
         cellStatus = "Connecting…"
         cellStream.start(token: settings.cellToken)
+        watchCellArea()
+    }
+
+    private func watchCellArea() {
+        cellTask?.cancel()
         cellTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshCellArea()
@@ -216,7 +231,7 @@ final class AppStore {
     /// (ships show in about a second) and extend the stream to it.
     @ObservationIgnored private var moveTask: Task<Void, Never>?
     func mapMoved() {
-        guard settings.cellOn else { return }
+        guard settings.cellOn, !inBackground else { return }
         moveTask?.cancel()
         moveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -227,8 +242,8 @@ final class AppStore {
 
     /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots what's new.
     private func refreshCellArea() async {
-        guard settings.cellOn else { return }
-        let area = CellArea(around: areaCentre, view: map.cellBox(me: nil), selected: selectedID,
+        guard settings.cellOn, !inBackground else { return }
+        let area = CellArea(around: map.centre, view: map.cellBox(me: nil), selected: selectedID,
                             selectedAt: selectedID.flatMap { ships[$0]?.report?.coord })
         let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
         let oldBoxes = lastArea?.boxes ?? []
@@ -306,6 +321,7 @@ final class AppStore {
                 self.cellCreditByKind.merge(res.credits) { _, new in new }
                 self.merge(cell: res.vessels)
             } catch {
+                if inBackground { lastSnapshot = .distantPast }   // cut off by leaving the app: fetch it on return
                 if !streamLive { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }
             }
         }
@@ -351,7 +367,7 @@ final class AppStore {
     }
 
     @MainActor private func merge(cell list: [CellVessel]) {
-        let centre = areaCentre ?? me?.coord ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
+        let centre = map.centre ?? me?.coord ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
         let nearest = list.sorted { Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord) }
             .prefix(settings.cellMaxShips)
         for v in nearest {

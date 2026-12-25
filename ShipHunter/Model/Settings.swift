@@ -44,7 +44,7 @@ final class AppSettings {
     var rxProtocol: RxProtocol { didSet { d.set(rxProtocol.rawValue, forKey: "rxp") } }
     var rxHost: String { didSet { d.set(rxHost, forKey: "rxip") } }
     var rxPort: Int { didSet { d.set(rxPort, forKey: "rxport") } }
-    /// Keep receiving ships while another app is open or the screen is locked. Off by default (uses more battery).
+    /// Keep receiving ships from the hunter (not CELL) while another app is open or the screen is locked. Off by default (uses more battery).
     var backgroundOn: Bool { didSet { d.set(backgroundOn, forKey: "bg") } }
 
     // Cellular AIS

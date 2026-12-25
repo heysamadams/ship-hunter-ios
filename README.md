@@ -44,9 +44,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Scratchpad: pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
   The writing stays until cleared. Settings › Display › Scratchpad turns the button on or off.
 - Keep Screen On.
-- Receive in Background (Settings › Receiver, off by default): ships keep coming in while another app is open or the screen is locked.
+- Receive AIS in Background (Settings › Receiver, off by default): ships from the receiver keep coming in while another app is open or the screen is locked.
   It uses iOS's background location mode with "While Using" permission, so iOS shows its location indicator meanwhile.
-  It covers whichever sources are on (CELL keeps using cellular data) and uses more battery. Swiping the app away stops it.
+  Cellular AIS always pauses off screen, so it uses no cellular data there. It uses more battery. Swiping the app away stops it.
   When it's off, the app hangs up from the receiver as it leaves the screen, so it doesn't hold one of the 4 connections.
 
 ## Not in v0.1 yet (from the prototype)

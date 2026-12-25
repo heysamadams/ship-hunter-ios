@@ -64,7 +64,7 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $s.backgroundOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Receive in Background")
+                            Text("Receive AIS in Background")
                             Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -248,7 +248,8 @@ struct SettingsView: View {
 
     private var backgroundText: String {
         if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
-        return store.locationAllowed ? "On · Keeps Receiving in Other Apps and When Locked"
+        if !settings.aisOn { return "Needs Ship Hunter AIS Turned On" }
+        return store.locationAllowed ? "On · Ship Hunter AIS Only, Cellular AIS Pauses"
                                      : "Allow Location for Ship Hunter in iPad Settings"
     }
 
