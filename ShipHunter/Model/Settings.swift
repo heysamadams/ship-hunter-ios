@@ -105,11 +105,11 @@ final class AppSettings {
 
     /// Every setting back to its default. The tail number and API token belong to this iPad and stay, as with an import.
     func restoreDefaults() {
-        demoMode = false
+        demoMode = false; seamap = false
         for k in Self.keys { d.removeObject(forKey: k) }
         reload()
         // Reloading saved each default as if it had been picked here. Clear them again, so later defaults still reach this iPad.
-        for k in Self.keys + ["demo"] { d.removeObject(forKey: k) }
+        for k in Self.keys + ["demo", "seamap"] { d.removeObject(forKey: k) }
     }
 
     /// Takes every value over from what's saved, so the app follows without a restart.
