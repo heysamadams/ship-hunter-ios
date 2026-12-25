@@ -279,13 +279,13 @@ struct SettingsView: View {
         exportURL = url
     }
 
-    /// One short line (Sam): the switch shows on or off, so this only says what it costs or what's missing.
+    /// One short line in everyday iOS wording (Sam): the switch shows on or off, so this only says what it costs or needs.
     private var backgroundText: String {
         if settings.backgroundOn {
-            if !settings.aisOn && !settings.heliTrailOn { return "Turn On Ship Hunter AIS or Helicopter Breadcrumbs" }
-            if !store.locationAllowed { return "Allow Location in iPad Settings" }
+            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter AIS or Helicopter Breadcrumbs" }
+            if !store.locationAllowed { return "Requires Location Access in iPad Settings" }
         }
-        return "Uses More Battery"
+        return "May Reduce Battery Life"
     }
 
     private var statusText: String {
