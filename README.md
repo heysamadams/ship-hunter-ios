@@ -46,7 +46,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Source and Messages Received (decoded or raw).
-- gPad (the scratchpad): pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
+- gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
+  Undo takes back the last stroke, erase or clear, Erase removes the strokes you touch, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Keep Screen On.
 - Breadcrumbs (Settings › Breadcrumbs), only drawn while a ship is selected:

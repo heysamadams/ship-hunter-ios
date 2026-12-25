@@ -2,49 +2,98 @@ import SwiftUI
 import PencilKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// The scratchpad's writing: one general pad, not tied to a ship (Sam, 2026-12-22).
-/// Kept on the iPad until it is cleared, also when the button is switched off in Settings.
+/// The scratchpad's writing: general pages, not tied to a ship (Sam, 2026-12-22).
+/// Kept on the iPad until cleared, also when the button is switched off in Settings.
 @MainActor @Observable
 final class Scratchpad {
-    private(set) var drawing = PKDrawing()
-    /// The writing before the last Clear, so Undo can bring it back.
-    private var cleared: PKDrawing?
+    struct Page: Codable, Identifiable {
+        var id = UUID()
+        var ink = PKDrawing()
+        /// The writing before the last Clear, so Undo can bring it back even after the app was closed.
+        var cleared: PKDrawing?
+    }
 
-    private struct Saved: Codable { var ink: PKDrawing; var cleared: PKDrawing? }
+    static let maxPages = 10
+    private(set) var pages = [Page()]
+    private(set) var index = 0
+    /// Each page's earlier drawings since the app opened, for Undo. Not saved.
+    private var history: [UUID: [PKDrawing]] = [:]
+
+    private struct Saved: Codable { var pages: [Page]; var index: Int }
+    /// Before pages (December 2026): one drawing.
+    private struct SavedOnePage: Codable { var ink: PKDrawing; var cleared: PKDrawing? }
     private static let file = URL.applicationSupportDirectory.appending(path: "scratchpad.json")
 
-    var isEmpty: Bool { drawing.strokes.isEmpty }
-    var canUndo: Bool { !isEmpty || cleared != nil }
+    var page: Page { pages[index] }
+    var isEmpty: Bool { page.ink.strokes.isEmpty }
+    var canUndo: Bool { !isEmpty || page.cleared != nil || !(history[page.id] ?? []).isEmpty }
+    /// A blank page is already there to write on, so no second one.
+    var canAddPage: Bool { !isEmpty && pages.count < Self.maxPages }
 
     init() {
-        guard let data = try? Data(contentsOf: Self.file),
-              let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
-        drawing = s.ink
-        cleared = s.cleared
+        guard let data = try? Data(contentsOf: Self.file) else { return }
+        if let s = try? JSONDecoder().decode(Saved.self, from: data), !s.pages.isEmpty {
+            pages = s.pages
+            index = min(max(0, s.index), s.pages.count - 1)
+        } else if let s = try? JSONDecoder().decode(SavedOnePage.self, from: data) {
+            pages = [Page(ink: s.ink, cleared: s.cleared)]
+        }
     }
 
-    /// The canvas has a new stroke.
+    /// The canvas has a new stroke, or strokes were erased.
     func wrote(_ d: PKDrawing) {
-        drawing = d
+        guard d != page.ink else { return }
+        remember()
+        pages[index].ink = d
         save()
     }
 
-    /// Removes the last stroke. On a cleared pad, brings the writing back.
+    /// Takes back the last thing done on this page: a stroke, an erase or a Clear.
     func undo() {
-        if !isEmpty { drawing = PKDrawing(strokes: drawing.strokes.dropLast()) }
-        else if let c = cleared { drawing = c; cleared = nil }
+        if let before = history[page.id]?.popLast() { pages[index].ink = before }
+        else if !isEmpty { pages[index].ink = PKDrawing(strokes: page.ink.strokes.dropLast()) }
+        else if let c = page.cleared { pages[index].ink = c }
+        if !isEmpty { pages[index].cleared = nil }
         save()
     }
 
+    /// Clears this page only.
     func clear() {
         guard !isEmpty else { return }
-        cleared = drawing
-        drawing = PKDrawing()
+        remember()
+        pages[index].cleared = page.ink
+        pages[index].ink = PKDrawing()
+        save()
+    }
+
+    private func remember() {
+        history[page.id, default: []].append(page.ink)
+        if history[page.id]!.count > 100 { history[page.id]!.removeFirst() }
+    }
+
+    func addPage() {
+        guard canAddPage else { return }
+        pages.append(Page())
+        index = pages.count - 1
+        save()
+    }
+
+    /// Goes one page back (-1) or on (+1). A page left blank is dropped.
+    func turn(_ step: Int) {
+        let to = index + step
+        guard pages.indices.contains(to) else { return }
+        if isEmpty {
+            history[page.id] = nil
+            pages.remove(at: index)
+            index = step > 0 ? index : to
+        } else {
+            index = to
+        }
         save()
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(Saved(ink: drawing, cleared: cleared)) else { return }
+        guard let data = try? JSONEncoder().encode(Saved(pages: pages, index: index)) else { return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         try? data.write(to: Self.file, options: .atomic)
     }
@@ -57,6 +106,8 @@ struct ScratchpadPanel: View {
     let close: () -> Void
     @Environment(\.colorScheme) private var scheme
     @State private var drag: CGFloat = 0
+    @State private var clearArmed = false
+    @State private var erasing = false
 
     private var dark: Bool { scheme == .dark }
 
@@ -65,7 +116,7 @@ struct ScratchpadPanel: View {
             header
             Rectangle().fill(dark ? Color.white.opacity(0.12) : Color.black.opacity(0.12)).frame(height: 1)
             ZStack {
-                PadCanvas(pad: pad)
+                PadCanvas(page: pad.page, erasing: erasing) { pad.wrote($0) }
                 if pad.isEmpty {
                     Text("Write With a Finger or Apple Pencil")
                         .font(.system(size: 18, weight: .semibold))
@@ -85,12 +136,13 @@ struct ScratchpadPanel: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            PadTitle()
+            pageControls
             Spacer(minLength: 0)
-            button("Undo", dark ? SH.blueNight : Color(hex: "#007AFF"), enabled: pad.canUndo) { pad.undo() }
-            button("Clear", Color(hex: dark ? "#FF6B6F" : "#E5484D"), enabled: !pad.isEmpty) { pad.clear() }
+            eraseButton
+            iconButton("arrow.uturn.backward", "Undo", enabled: pad.canUndo) { pad.undo() }
+            clearButton
         }
-        .padding(.leading, 22).padding(.trailing, 16).padding(.top, 20)
+        .padding(.horizontal, 16).padding(.top, 20)
         .frame(height: 84)
         .overlay(alignment: .top) {
             Capsule().fill(Color.primary.opacity(0.3)).frame(width: 40, height: 5).padding(.top, 9)
@@ -106,94 +158,131 @@ struct ScratchpadPanel: View {
                 }
         )
         .accessibilityAction(.escape) { close() }
+        // Back to the pen on another page, and when there is nothing left to erase.
+        .onChange(of: pad.page.id) { _, _ in erasing = false }
+        .onChange(of: pad.isEmpty) { _, empty in if empty { erasing = false } }
     }
 
-    private func button(_ title: String, _ color: Color, enabled: Bool, _ action: @escaping () -> Void) -> some View {
+    /// Top left: + adds a page; with more than one page, arrows turn them.
+    private var pageControls: some View {
+        HStack(spacing: 10) {
+            if pad.pages.count > 1 {
+                iconButton("chevron.left", "Previous Page", enabled: pad.index > 0) { pad.turn(-1) }
+                Text("\(pad.index + 1) of \(pad.pages.count)")
+                    .font(.system(size: 20, weight: .bold).monospacedDigit())
+                    .fixedSize()
+                iconButton("chevron.right", "Next Page", enabled: pad.index < pad.pages.count - 1) { pad.turn(1) }
+            }
+            iconButton("plus", "Add Page", enabled: pad.canAddPage) { pad.addPage() }
+        }
+    }
+
+    /// Lit while on: touching a pen stroke removes it. Tap again to write.
+    private var eraseButton: some View {
+        let blue = dark ? SH.blueNight : Color(hex: "#007AFF")
+        return Button { erasing.toggle() } label: {
+            label(Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: 96, fill: erasing ? blue : buttonFill)
+        }
+        .buttonStyle(.plain)
+        .disabled(pad.isEmpty)
+        .opacity(pad.isEmpty ? 0.35 : 1)
+        .accessibilityAddTraits(erasing ? .isSelected : [])
+    }
+
+    /// Two taps: the first turns it red ("Tap Again"), the second within 3 s clears the page.
+    private var clearButton: some View {
+        let red = Color(hex: dark ? "#FF6B6F" : "#E5484D")
+        return Button {
+            if clearArmed { pad.clear() }
+            clearArmed.toggle()
+        } label: {
+            label(Text(clearArmed ? "Tap Again" : "Clear"), clearArmed ? .white : red, width: 116,
+                  fill: clearArmed ? Color(hex: "#E5484D") : buttonFill)
+        }
+        .buttonStyle(.plain)
+        .disabled(pad.isEmpty)
+        .opacity(pad.isEmpty ? 0.35 : 1)
+        .task(id: clearArmed) {
+            guard clearArmed else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { clearArmed = false }
+        }
+        // Writing, Undo or another page in between: start over.
+        .onChange(of: pad.page.ink) { _, _ in clearArmed = false }
+        .onChange(of: pad.page.id) { _, _ in clearArmed = false }
+    }
+
+    private var buttonFill: Color { dark ? Color.white.opacity(0.09) : Color(hex: "#F2F2F7") }
+
+    private func label<L: View>(_ content: L, _ color: Color, width: CGFloat, fill: Color) -> some View {
+        content.font(.system(size: 18, weight: .bold)).foregroundStyle(color)
+            .frame(width: width, height: 54)
+            .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+    }
+
+    private func iconButton(_ symbol: String, _ name: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(color)
-                .frame(width: 96, height: 54)
-                .background(dark ? Color.white.opacity(0.09) : Color(hex: "#F2F2F7"),
-                            in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .contentShape(Rectangle())
+            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: 54, fill: buttonFill)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
-    }
-}
-
-/// "gPad" (the scratchpad's name in the app, Sam), or the selected ship's time to target and distance, because the pad covers the ship panel.
-private struct PadTitle: View {
-    @Environment(AppStore.self) private var store
-    @Environment(AppSettings.self) private var settings
-
-    var body: some View {
-        let _ = store.tick  // redraw every second
-        if let ship = store.selected {
-            let f = Fmt(s: settings)
-            let me = store.me
-            let r = ship.report
-            let dist = me.flatMap { m in r.map { Nav.distanceNM(m.coord, $0.coord) } }
-            let ic = me.flatMap { m in m.groundSpeed.flatMap { gs in r.flatMap { Nav.intercept(me: m.coord, gs: gs, ship: $0) } } }
-            let t = f.time(hours: ic?.hours)
-            let d = f.dist(dist ?? 0)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(ship.displayName).font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
-                HStack(spacing: 20) {
-                    value(t.0, t.1)
-                    value(dist == nil ? "–" : d.0, dist == nil ? "" : d.1)
-                }
-            }
-        } else {
-            Text("gPad").font(.system(size: 24, weight: .heavy))
-        }
-    }
-
-    private func value(_ v: String, _ unit: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(v).font(.system(size: 38, weight: .heavy).monospacedDigit())
-            if !unit.isEmpty { Text(unit).font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary) }
-        }
-        .lineLimit(1).minimumScaleFactor(0.6)
+        .accessibilityLabel(name)
     }
 }
 
 /// PencilKit canvas: finger or Apple Pencil. Black ink turns white by itself in night colours.
 private struct PadCanvas: UIViewRepresentable {
-    let pad: Scratchpad
+    /// Passed as a value, so SwiftUI updates the canvas after Undo, Clear and a page turn.
+    let page: Scratchpad.Page
+    let erasing: Bool
+    let wrote: (PKDrawing) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(pad) }
+    private var tool: PKTool {
+        erasing ? PKEraserTool(.vector) : PKInkingTool(.pen, color: .black, width: 5)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> FittingCanvas {
         let v = FittingCanvas()
         v.backgroundColor = .clear
         v.isOpaque = false
-        v.tool = PKInkingTool(.pen, color: .black, width: 5)
+        v.tool = tool
         v.drawingPolicy = .anyInput
         v.isScrollEnabled = false
         v.pinchGestureRecognizer?.isEnabled = false
         v.contentInsetAdjustmentBehavior = .never
-        v.drawing = pad.drawing
+        v.drawing = page.ink
         v.delegate = context.coordinator
         v.addGestureRecognizer(PencilTouch { [weak c = context.coordinator] in c?.pencilUsed = true })
         return v
     }
 
     func updateUIView(_ v: FittingCanvas, context: Context) {
-        // Only Undo and Clear change the drawing from outside the canvas.
-        if v.drawing != pad.drawing { v.drawing = pad.drawing }
+        let turned = context.coordinator.parent.page.id != page.id
+        if context.coordinator.parent.erasing != erasing {
+            v.tool = tool
+            // Erase works with a finger right away, also just after a Pencil stroke.
+            if erasing { v.drawingPolicy = .anyInput }
+        }
+        context.coordinator.parent = self
+        // Undo, Clear and page turns change the drawing from outside the canvas.
+        if v.drawing != page.ink { v.drawing = page.ink }
+        if turned { v.fitWriting() }
     }
 
     @MainActor
     final class Coordinator: NSObject, PKCanvasViewDelegate {
-        let pad: Scratchpad
+        var parent: PadCanvas
         var pencilUsed = false
         private var fingersBack: Task<Void, Never>?
 
-        init(_ pad: Scratchpad) { self.pad = pad }
+        init(_ parent: PadCanvas) { self.parent = parent }
 
         func canvasViewDrawingDidChange(_ v: PKCanvasView) {
-            if v.drawing != pad.drawing { pad.wrote(v.drawing) }
+            if v.drawing != parent.page.ink { parent.wrote(v.drawing) }
         }
 
         /// After a Pencil stroke, a resting palm is ignored until the Pencil has been idle for 30 s.
@@ -218,6 +307,11 @@ private final class FittingCanvas: PKCanvasView {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, bounds.size != fitted else { return }
         fitted = bounds.size
+        fitWriting()
+    }
+
+    func fitWriting() {
+        guard bounds.width > 0, bounds.height > 0 else { return }
         let ink: CGRect = drawing.strokes.isEmpty ? .zero : drawing.bounds
         let k = min(1, bounds.width / (ink.maxX + 8), bounds.height / (ink.maxY + 8))
         minimumZoomScale = k
