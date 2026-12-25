@@ -85,8 +85,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         }
         style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
         style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
-        // Same thickness as ForeFlight's route line, measured on Sam's iPad mini: 6 pt magenta, 8 pt with the black edge
-        style.addLayer(line("courseO", kind: "course", color: .black, width: 8, under: false))
+        // Same thickness as ForeFlight's route line, measured on Sam's iPad mini: 6 pt magenta, 9 pt with the black edge
+        style.addLayer(line("courseO", kind: "course", color: .black, width: 9, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
         style.addLayer(line("vecO", kind: "vector", color: .black, width: 5.1, under: true))
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3.5, under: false))
