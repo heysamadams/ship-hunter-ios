@@ -45,7 +45,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Source and Messages Received (decoded or raw).
 - Scratchpad: pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
-  The writing stays until cleared. Settings › Display › Scratchpad turns the button on or off.
+  The writing stays until cleared. Off by default: Settings › Display › Scratchpad turns the button on.
 - Keep Screen On.
 
 ## Not in v0.1 yet (from the prototype)

@@ -123,7 +123,7 @@ final class AppSettings {
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)
         clockZulu = b("clkz", false)
-        scratchpadOn = b("pad", true)
+        scratchpadOn = b("pad", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes
