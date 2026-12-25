@@ -23,7 +23,8 @@ struct RootView: View {
         .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
         .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
-        .onChange(of: settings.demoMode) { _, _ in store.restartLocation() }
+        .onChange(of: settings.demoMode) { _, _ in store.demoChanged() }
+        .modifier(TrailSettings())
         .onChange(of: settings.backgroundOn) { _, _ in store.applyBackground() }
         .onChange(of: settings.aisOn) { _, _ in store.restartReceiver(); store.applyBackground() }
         .onChange(of: settings.cellOn) { _, _ in store.restartCell() }
@@ -829,5 +830,17 @@ struct MeasureOverlay: View {
                 .position(mid)
             }
         }
+    }
+}
+
+/// Breadcrumb trail switches. A modifier of its own: one more .onChange on RootView's long chain is slow for the compiler.
+private struct TrailSettings: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: settings.shipTrailOn) { _, _ in store.shipTrailChanged() }
+            .onChange(of: settings.heliTrailOn) { _, _ in store.heliTrailChanged() }
+            .onChange(of: settings.trailHours) { _, _ in store.shipTrailChanged() }
     }
 }

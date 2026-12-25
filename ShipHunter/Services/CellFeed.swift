@@ -94,6 +94,56 @@ struct CellFeed {
         return (vessels, credits, meter.bytes > 0 ? meter.bytes : data.count / 6)
     }
 
+    /// Where a ship has been over the last hours, already simplified by Open Waters (about 2 KB for 2 hours, 10 KB for 24).
+    func track(mmsi: Int, hours: Int, token: String = "") async throws -> (points: [TrailPoint], credits: [String: String], bytes: Int) {
+        let from = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-Double(hours) * 3600))
+        var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels/\(String(format: "%09d", mmsi))/track?from=\(from)")!)
+        req.timeoutInterval = 15
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let meter = ByteMeter()
+        let (data, resp) = try await session.data(for: req, delegate: meter)
+        if let h = resp as? HTTPURLResponse, h.statusCode != 200 { throw CellFeedError.http(h.statusCode) }
+        let (points, credits) = try Self.parseTrack(data)
+        return (points, credits, meter.bytes > 0 ? meter.bytes : data.count / 4)
+    }
+
+    static func parseTrack(_ data: Data) throws -> (points: [TrailPoint], credits: [String: String]) {
+        let f = try JSONDecoder().decode(TrackFeature.self, from: data)
+        let credits = f.attribution ?? [:]
+        // The answer doesn't say which point came from which source, so one with a source we may not show is left out whole.
+        guard credits.keys.allSatisfy(CellLicence.allowed) else { return ([], [:]) }
+        guard f.geometry?.type == "LineString", let line = f.geometry?.coordinates, line.count == f.properties.times.count else { return ([], [:]) }
+        let iso = ISO8601DateFormatter(), frac = ISO8601DateFormatter()
+        frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let breaks = Set(f.properties.breaks ?? [])
+        var out: [TrailPoint] = [], gap = false
+        for (i, c) in line.enumerated() {
+            if breaks.contains(i) { gap = true }
+            guard c.count >= 2, let t = iso.date(from: f.properties.times[i]) ?? frac.date(from: f.properties.times[i]) else { continue }
+            out.append(TrailPoint(CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), t, gap: gap && !out.isEmpty))
+            gap = false
+        }
+        return (out, credits.mapValues(CellLicence.complete))
+    }
+
+    private struct TrackFeature: Decodable {
+        struct Geo: Decodable {
+            var type: String
+            var coordinates: [[Double]]?
+            enum K: String, CodingKey { case type, coordinates }
+            init(from d: Decoder) throws {      // a single position is a Point, whose coordinates aren't a list of points
+                let c = try d.container(keyedBy: K.self)
+                type = try c.decode(String.self, forKey: .type)
+                coordinates = try? c.decode([[Double]].self, forKey: .coordinates)
+            }
+        }
+        struct Props: Decodable { var times: [String]; var breaks: [Int]? }
+        var geometry: Geo?
+        var properties: Props
+        var attribution: [String: String]?
+    }
+
     private struct FeatureCollection: Decodable {
         var features: [Feature]
         var attribution: [String: String] = [:]

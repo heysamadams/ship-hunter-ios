@@ -49,8 +49,12 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - gPad (the scratchpad): pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Keep Screen On.
-- Receive AIS in Background (Settings › Receiver, off by default): ships from the receiver keep coming in while another app is open or the screen is locked.
-  It uses iOS's background location mode with "While Using" permission, so iOS shows its location indicator meanwhile.
+- Breadcrumb trails (Settings › Helicopter): where the helicopter (light blue) and the selected ship (green) have been, 2 or 24 hours back.
+  Both only show while a ship is selected; in the 24 hour trail anything older than 2 hours fades. The helicopter's trail comes from the iPad's GPS
+  and is stored only on the iPad; switching it off erases it. The ship's starts with one Open Waters request per tap (about 2 KB for 2 hours,
+  10 KB for 24), then grows from what the app hears.
+- Run in Background (Settings › Receiver, off by default): the helicopter's trail keeps recording and ships from the receiver keep coming in
+  while another app is open or the screen is locked. It uses iOS's background location mode with "While Using" permission, so iOS shows its location indicator.
   Cellular AIS always pauses off screen, so it uses no cellular data there. It uses more battery. Swiping the app away stops it.
   When it's off, the app hangs up from the receiver as it leaves the screen, so it doesn't hold one of the 4 connections.
 
@@ -61,9 +65,9 @@ the two-finger measure tool, Export and Import Settings, and the World Magnetic 
 
 ## Before inviting outside testers or releasing publicly
 Not needed for internal TestFlight testers (people on the developer team). Apple reviews the app for anyone else.
-- **A background feature that uses the position.** Apple rejects the location background mode in apps without a feature that needs
-  live location in the background (guideline 2.5.4). Keeping the receiver connected isn't one. The helicopter breadcrumb trail would be.
-- **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that Open Waters and the map servers are asked
+- **Why it uses background location.** Apple rejects the location background mode in apps without a feature that needs live location in the
+  background (guideline 2.5.4). In the review notes, name the helicopter trail: it records the path flown while a pilot is in another app.
+- **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that the helicopter's trail stays on the iPad, and that Open Waters and the map servers are asked
   for the area on screen. Fill in App Privacy in App Store Connect to match.
 - **Review notes:** the receiver is separate hardware, so point the reviewer to Settings › Testing › Demo Flight and attach a video of it connected.
 - **"Coming Soon" rows** in Settings: finish or remove them (2.1, no placeholder content).

@@ -27,6 +27,10 @@ final class AppSettings {
     var ringSet: RingSet { didSet { d.set(ringSet.rawValue, forKey: "rset") } }
     var courseLineFeature: Bool { didSet { d.set(courseLineFeature, forKey: "clf") } }
     var courseLineOn: Bool { didSet { d.set(courseLineOn, forKey: "cline") } }
+    // Breadcrumb trails, drawn only while a ship is selected (Sam)
+    var shipTrailOn: Bool { didSet { d.set(shipTrailOn, forKey: "trship") } }
+    var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
+    var trailHours: Int { didSet { d.set(trailHours, forKey: "trhrs") } }
 
     // Display
     var appearance: Appearance { didSet { d.set(appearance.rawValue, forKey: "appear") } }
@@ -51,7 +55,7 @@ final class AppSettings {
     var rxProtocol: RxProtocol { didSet { d.set(rxProtocol.rawValue, forKey: "rxp") } }
     var rxHost: String { didSet { d.set(rxHost, forKey: "rxip") } }
     var rxPort: Int { didSet { d.set(rxPort, forKey: "rxport") } }
-    /// Keep receiving ships from the hunter (not CELL) while another app is open or the screen is locked. Off by default (uses more battery).
+    /// Keep receiving ships from the hunter (not CELL) and recording the helicopter's trail while another app is open or the screen is locked. Off by default (uses more battery).
     var backgroundOn: Bool { didSet { d.set(backgroundOn, forKey: "bg") } }
 
     // Cellular AIS
@@ -70,7 +74,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
 
@@ -94,6 +98,7 @@ final class AppSettings {
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
+        shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
@@ -127,6 +132,9 @@ final class AppSettings {
         ringSet = RingSet(rawValue: s("rset", "auto")) ?? .auto
         courseLineFeature = b("clf", true)
         courseLineOn = b("cline", true)
+        shipTrailOn = b("trship", true)
+        heliTrailOn = b("trheli", true)
+        trailHours = i("trhrs", 2)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)

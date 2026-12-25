@@ -64,7 +64,7 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $s.backgroundOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Receive AIS in Background")
+                            Text("Run in Background")
                             Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
                             Text("Uses More Battery").font(.footnote).foregroundStyle(.secondary)
                         }
@@ -101,6 +101,22 @@ struct SettingsView: View {
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
                     Toggle("Course Line (Button on the Map)", isOn: $s.courseLineFeature)
+                    Toggle(isOn: $s.heliTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Helicopter Trail")
+                            Text("Shows While a Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.shipTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Trail")
+                            Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Trail Length", selection: $s.trailHours) {
+                        Text("2 Hours").tag(2)
+                        Text("24 Hours").tag(24)
+                    }
                 }
                 .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
@@ -263,9 +279,10 @@ struct SettingsView: View {
 
     private var backgroundText: String {
         if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
-        if !settings.aisOn { return "Needs Ship Hunter AIS Turned On" }
-        return store.locationAllowed ? "On · Ship Hunter AIS Only, Cellular AIS Pauses"
-                                     : "Allow Location for Ship Hunter in iPad Settings"
+        if !settings.aisOn && !settings.heliTrailOn { return "Needs Ship Hunter AIS or Helicopter Trail Turned On" }
+        if !store.locationAllowed { return "Allow Location for Ship Hunter in iPad Settings" }
+        let what = [settings.heliTrailOn ? "Helicopter Trail" : nil, settings.aisOn ? "Ship Hunter AIS" : nil].compactMap { $0 }
+        return "On · " + what.joined(separator: " and ") + ", Cellular AIS Pauses"
     }
 
     private var statusText: String {

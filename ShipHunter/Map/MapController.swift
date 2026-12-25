@@ -18,6 +18,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var overlayPtsSrc: MLNShapeSource?
     private var heliSrc: MLNShapeSource?
     private var markSrc: MLNShapeSource?
+    private var trailSrc: MLNShapeSource?
     private var ignoreRegionChange = false
     private weak var pan: UIPanGestureRecognizer?   // MapLibre's own one-finger drag
     private var lockedDrag = CGPoint.zero           // how far the map has been pulled while locating
@@ -71,6 +72,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let svec = MLNShapeSource(identifier: "shipvecs", shape: nil, options: nil)
         [ships, parked, ov, ovp, heli, mark, svec].forEach(style.addSource)
         shipVecSrc = svec
+        let trails = MLNShapeSource(identifier: "trails", shape: nil, options: nil)
+        style.addSource(trails)
+        trailSrc = trails
         addDepth(style)
         shipsSrc = ships; parkedSrc = parked; overlaySrc = ov; overlayPtsSrc = ovp; heliSrc = heli; markSrc = mark
 
@@ -85,6 +89,18 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             if under { l.lineOpacity = NSExpression(forConstantValue: 0.85) }
             return l
         }
+        // Breadcrumb trails, under everything else we draw. ForeFlight's thickness (2.6 pt, measured on Sam's screenshot
+        // against its 6 pt route line) with a 0.8 pt black edge (Sam).
+        for (id, width, color) in [("trailO", 4.2, NSExpression(forConstantValue: UIColor.black)), ("trail", 2.6, NSExpression(forKeyPath: "color"))] {
+            let l = MLNLineStyleLayer(identifier: id, source: trails)
+            l.lineColor = color
+            l.lineWidth = NSExpression(forConstantValue: width)
+            l.lineOpacity = NSExpression(forKeyPath: "op")
+            l.lineCap = NSExpression(forConstantValue: "round")
+            l.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(l)
+        }
+
         // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
         style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
@@ -309,6 +325,28 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         parkedSrc.shape = MLNShapeCollectionFeature(shapes: parked)
         shipVecSrc?.shape = MLNShapeCollectionFeature(shapes: vecs)
         if store.followShipID != nil { ownShipMoved() }
+    }
+
+    // MARK: - Breadcrumb trails
+
+    static let shipTrailColor = "#2FE929"     // ForeFlight's green, from Sam's screenshot
+    static let heliTrailColor = "#5AB0FF"     // light blue, from the mockup Sam saw
+
+    /// The helicopter's trail ends at the helicopter and the ship's at the ship. Both only show while a ship is selected.
+    func refreshTrails() {
+        guard let store, !store.inBackground, let trailSrc else { return }
+        var lines: [MLNPolylineFeature] = []
+        let now = Date()
+        for (pts, color) in [(store.shipTrailPoints, Self.shipTrailColor), (store.heliTrailPoints, Self.heliTrailColor)] {
+            for s in Trail.strokes(pts, now: now, hours: store.settings.trailHours) {
+                var c = s.coords
+                let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
+                l.attributes = ["color": color, "op": s.opacity]   // hex, like the ship vectors
+                lines.append(l)
+            }
+        }
+        if lines.isEmpty && trailSrc.shape == nil { return }
+        trailSrc.shape = lines.isEmpty ? nil : MLNShapeCollectionFeature(shapes: lines)
     }
 
     // MARK: - Helicopter, rings, vectors
