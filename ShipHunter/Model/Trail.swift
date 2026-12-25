@@ -24,7 +24,7 @@ struct Trail: Codable {
     private var pending: [TrailPoint] = []  // heard since the last kept point
     private var lastHeard: Double = 0
 
-    /// Helicopter: every GPS fix, so a 2 minute hole means the app wasn't running.
+    /// Helicopter: every GPS fix, so a 2 minute hole means it was on the ground or the app wasn't running.
     static var helicopter: Trail { Trail(tolerance: 10, gapAfter: 120) }
     /// Ships report every few seconds to every few minutes, and can be out of range for a while.
     static var ship: Trail { Trail(tolerance: 15, gapAfter: 1800) }
@@ -58,6 +58,7 @@ struct Trail: Codable {
     }
 
     mutating func trim(before t: Double) {
+        if let l = pending.last, l.t < t { pending = [] }
         guard let f = points.first, f.t < t else { return }
         points.removeFirst(points.firstIndex { $0.t >= t } ?? points.count)
         if !points.isEmpty { points[0].gap = false }
@@ -79,13 +80,13 @@ struct Trail: Codable {
         return (dx * dx + dy * dy).squareRoot()
     }
 
-    /// The trail as lines to draw: split at gaps, and by age. The last 2 hours are solid; older parts fade in steps,
-    /// so a ferry's day of crossings stays readable.
-    static func strokes(_ pts: [TrailPoint], now: Date, hours: Int) -> [(coords: [CLLocationCoordinate2D], opacity: Double)] {
+    /// The trail as lines to draw: split at gaps, and by age. The last 2 hours are solid; with `fade`, older parts fade in
+    /// steps, so a ferry's day of crossings stays readable.
+    static func strokes(_ pts: [TrailPoint], now: Date, hours: Int, fade: Bool = true) -> [(coords: [CLLocationCoordinate2D], opacity: Double)] {
         let t1 = now.timeIntervalSince1970, from = t1 - Double(hours) * 3600
         func band(_ p: TrailPoint) -> Int {
             let h = (t1 - p.t) / 3600
-            return h <= 2 ? 0 : 1 + min(6, Int((h - 2) / 22 * 7))
+            return h <= 2 || !fade ? 0 : 1 + min(6, Int((h - 2) / 22 * 7))
         }
         var out: [(coords: [CLLocationCoordinate2D], opacity: Double)] = []
         var run: [CLLocationCoordinate2D] = [], runBand = 0

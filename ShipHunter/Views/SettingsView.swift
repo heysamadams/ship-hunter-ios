@@ -101,11 +101,22 @@ struct SettingsView: View {
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
                     Toggle("Course Line (Button on the Map)", isOn: $s.courseLineFeature)
+                }
+                .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
+
+                Section("Breadcrumbs") {
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Helicopter Breadcrumbs")
-                            Text("Shows While a Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
+                            Text("Start at 30 ft, Show While a Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
                         }
+                    }
+                    Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
+                        ForEach([1, 2, 4, 6], id: \.self) { Text($0 == 1 ? "1 Hour" : "\($0) Hours").tag($0) }
                     }
                     Toggle(isOn: $s.shipTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -113,16 +124,11 @@ struct SettingsView: View {
                             Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Picker("Breadcrumbs Length", selection: $s.trailHours) {
+                    Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
                         Text("2 Hours").tag(2)
-                        Text("24 Hours").tag(24)
+                        Text("24 Hours, Older Part Fades").tag(24)
                     }
                 }
-                .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
 
                 Section("Display") {
                     Toggle("gPad (Scratchpad Button on the Map)", isOn: $s.scratchpadOn)

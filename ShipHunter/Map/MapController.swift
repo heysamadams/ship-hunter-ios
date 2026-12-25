@@ -337,8 +337,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         guard let store, !store.inBackground, let trailSrc else { return }
         var lines: [MLNPolylineFeature] = []
         let now = Date()
-        for (pts, color) in [(store.shipTrailPoints, Self.shipTrailColor), (store.heliTrailPoints, Self.heliTrailColor)] {
-            for s in Trail.strokes(pts, now: now, hours: store.settings.trailHours) {
+        for (pts, color, hours, fade) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours, true),
+                                          (store.heliTrailPoints, Self.heliTrailColor, store.settings.heliTrailHours, false)] {
+            for s in Trail.strokes(pts, now: now, hours: hours, fade: fade) {
                 var c = s.coords
                 let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
                 l.attributes = ["color": color, "op": s.opacity]   // hex, like the ship vectors

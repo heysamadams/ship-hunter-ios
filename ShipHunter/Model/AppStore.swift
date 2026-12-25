@@ -237,6 +237,9 @@ final class AppStore {
         map.refreshTrails()
     }
 
+    /// The helicopter's breadcrumbs clear by themselves, on the iPad too, not just on the map.
+    func clearOldBreadcrumbs() { heliTrail.trim(before: Date().timeIntervalSince1970 - Double(settings.heliTrailHours) * 3600) }
+
     private func saveHeliTrail() {
         trailSaved = Date()
         if settings.heliTrailOn && !settings.demoMode { heliTrail.saveHelicopter() }
@@ -354,6 +357,7 @@ final class AppStore {
             return (s.report?.time ?? .distantPast) > cutoff
         }
         if shipTrails.count > ships.count { shipTrails = shipTrails.filter { ships[$0.key] != nil } }
+        clearOldBreadcrumbs()
         if Date().timeIntervalSince(trailSaved) > 60 { saveHeliTrail() }
         map.refreshShips()
         map.refreshTrails()
@@ -487,7 +491,7 @@ final class AppStore {
     private func handle(me new: OwnShip) {
         let newFix = me?.time != new.time      // between GPS fixes only the heading changes
         me = new
-        if newFix, settings.heliTrailOn { heliTrail.add(new.coord, at: new.time) }
+        if newFix, settings.heliTrailOn, new.flying { heliTrail.add(new.coord, at: new.time) }
         map.ownShipMoved()
         if newFix { map.refreshTrails() }
     }

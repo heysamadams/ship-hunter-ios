@@ -49,10 +49,12 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - gPad (the scratchpad): pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Keep Screen On.
-- Breadcrumbs (Settings › Helicopter): where the helicopter (green) and the selected ship (light blue) have been, 2 or 24 hours back.
-  Both only show while a ship is selected; at 24 hours anything older than 2 hours fades. The helicopter's breadcrumbs come from the iPad's GPS
-  and are stored only on the iPad; switching them off erases them. The ship's start with one Open Waters request per tap (about 2 KB for 2 hours,
-  10 KB for 24), then grow from what the app hears.
+- Breadcrumbs (Settings › Breadcrumbs), only drawn while a ship is selected:
+  - Helicopter (green): starts 30 ft above where it was standing, also in a hover at 0 kn, and stops after 5 minutes standing still. Each breadcrumb
+    clears after 1, 2, 4 or 6 hours. The iPad's pressure sensor measures the climb (iOS asks for Motion & Fitness once; without it, GPS altitude is used),
+    and 40 kn always counts as flying. Stored only on the iPad; switching them off erases them.
+  - Selected ship (light blue): 2 hours, or 24 with anything older than 2 hours fading. They start with one Open Waters request per tap
+    (about 2 KB for 2 hours, 10 KB for 24), then grow from what the app hears.
 - Run in Background (Settings › Receiver, off by default): the helicopter's breadcrumbs keep recording and ships from the receiver keep coming in
   while another app is open or the screen is locked. It uses iOS's background location mode with "While Using" permission, so iOS shows its location indicator.
   Cellular AIS always pauses off screen, so it uses no cellular data there. It uses more battery. Swiping the app away stops it.

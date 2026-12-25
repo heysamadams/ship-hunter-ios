@@ -30,6 +30,9 @@ final class AppSettings {
     // Breadcrumb trails, drawn only while a ship is selected (Sam)
     var shipTrailOn: Bool { didSet { d.set(shipTrailOn, forKey: "trship") } }
     var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
+    /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6 (Sam).
+    var heliTrailHours: Int { didSet { d.set(heliTrailHours, forKey: "trhclr") } }
+    /// How far back the ship's go: 2 hours, or 24 with the older part fading.
     var trailHours: Int { didSet { d.set(trailHours, forKey: "trhrs") } }
 
     // Display
@@ -74,7 +77,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
 
@@ -98,7 +101,7 @@ final class AppSettings {
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
-        shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours
+        shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
@@ -135,6 +138,7 @@ final class AppSettings {
         shipTrailOn = b("trship", true)
         heliTrailOn = b("trheli", true)
         trailHours = i("trhrs", 2)
+        heliTrailHours = i("trhclr", 2)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)

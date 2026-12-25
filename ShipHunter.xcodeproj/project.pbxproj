@@ -153,6 +153,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Ship Hunter connects to a compatible AIS receiver on its Wi‑Fi network to show nearby ships.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Ship Hunter uses the iPad's pressure sensor to tell when the helicopter has lifted off, to start its breadcrumbs.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Ship Hunter uses your location to show your position on the chart and work out distance and time to each ship. If you turn on Run in Background, it keeps recording your breadcrumbs and receiving ships while you use another app or the screen is locked.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -188,6 +189,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Ship Hunter connects to a compatible AIS receiver on its Wi‑Fi network to show nearby ships.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Ship Hunter uses the iPad's pressure sensor to tell when the helicopter has lifted off, to start its breadcrumbs.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Ship Hunter uses your location to show your position on the chart and work out distance and time to each ship. If you turn on Run in Background, it keeps recording your breadcrumbs and receiving ships while you use another app or the screen is locked.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
