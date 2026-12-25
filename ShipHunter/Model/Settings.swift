@@ -153,7 +153,7 @@ final class AppSettings {
         showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
-        showTrueHeadings = b("northstorm", false)
+        showTrueHeadings = b("northstorm", true)     // on to start with (Sam)
         showShipStatus = b("shipstat", false)
         showShipDestination = b("shipdest", false)
         showDepth = b("depth", true)
