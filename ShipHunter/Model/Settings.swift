@@ -32,7 +32,7 @@ final class AppSettings {
     var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
     /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6 (Sam).
     var heliTrailHours: Int { didSet { d.set(heliTrailHours, forKey: "trhclr") } }
-    /// How far back the ship's go: 2 hours, or 24 with the older part fading.
+    /// How far back the ship's go: 2, 6, 12 or 24 hours (Sam). Past 2 hours they fade.
     var trailHours: Int { didSet { d.set(trailHours, forKey: "trhrs") } }
 
     // Display

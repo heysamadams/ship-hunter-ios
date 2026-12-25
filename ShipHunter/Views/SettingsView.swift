@@ -125,8 +125,7 @@ struct SettingsView: View {
                         }
                     }
                     Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
-                        Text("2 Hours").tag(2)
-                        Text("24 Hours, Older Part Fades").tag(24)
+                        ForEach([2, 6, 12, 24], id: \.self) { Text("\($0) Hours").tag($0) }
                     }
                 }
 
