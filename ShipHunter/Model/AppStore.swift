@@ -95,6 +95,12 @@ final class AppStore {
     @ObservationIgnored private var startedAt = Date()
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
+    /// Names, types and lengths already heard, kept when a ship leaves the area so it comes back named.
+    @ObservationIgnored private var knownStatic: [Int: (name: String?, typeCode: Int?, length: Double?)] = [:]
+    /// When each unnamed ship was last looked up (at most every 10 min a ship), and how many MMSIs a call may name.
+    @ObservationIgnored private var nameAsked: [Int: Date] = [:]
+    @ObservationIgnored private var nameBatch = 50
+    @ObservationIgnored private var nameTask: Task<Void, Never>?
     /// The app is off screen (another app, or the screen locked).
     @ObservationIgnored private(set) var inBackground = false
     @ObservationIgnored private var receiverPaused = false
@@ -336,7 +342,10 @@ final class AppStore {
             lastSnapshot = Date()
             await pollCell(boxes: area.boxes)
         } else {
-            let added = area.boxes.filter { !oldBoxes.contains($0) && $0 != area.heli }
+            var added = area.boxes.filter { !oldBoxes.contains($0) && $0 != area.heli }
+            // The circle moved a little (the stream already follows it): fetch just the strips it gained,
+            // so the parked ships there show at once, with names, instead of over the next minutes.
+            if let old = oldBoxes.first, area.heli != old { added += CellArea.strips(of: area.heli, outside: old) }
             if !added.isEmpty { await pollCell(boxes: added) }
         }
     }
@@ -345,6 +354,7 @@ final class AppStore {
         if cellStream.isUp { cellLastUp = Date() }
         tick = Date()
         flushCell()
+        if Int(tick.timeIntervalSince1970) % 3 == 0 { lookUpMissingNames() }
         cellDiag = cellStream.diag
         // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"
         let cutoff = Date().addingTimeInterval(-1800)
@@ -425,11 +435,13 @@ final class AppStore {
             }
             let known = ships[e.mmsi]
             // A ship not on the map yet needs a position, and room under "Most Ships Shown".
+            // Big ships never wait for room: a Class A ship (big ships must carry Class A) always gets in, so a full map of marina boats can't push out a ship at anchor (Sam).
             if known?.cell == nil && known?.direct == nil {
-                guard let lat = e.lat, let lon = e.lon, cellCount < settings.cellMaxShips || e.mmsi == selectedID else { continue }
+                let big = e.msgType == "PositionReport"
+                guard let lat = e.lat, let lon = e.lon, cellCount < settings.cellMaxShips || big || e.mmsi == selectedID else { continue }
                 if e.mmsi != selectedID, let a = lastArea, !a.keeps(CLLocationCoordinate2D(latitude: lat, longitude: lon)) { continue }
             }
-            var s = known ?? Ship(id: e.mmsi)
+            var s = known ?? remembered(Ship(id: e.mmsi))
             // AISHub lags minutes behind the live feeds, so a late report never drags a ship backwards.
             let stale = (s.cell?.time).map { e.time < $0.addingTimeInterval(-1) } ?? false
             if let lat = e.lat, let lon = e.lon, !stale, !e.isUTCResponse {
@@ -447,6 +459,8 @@ final class AppStore {
             if let n = e.name { s.name = n }
             if let t = e.shipType { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = e.destination { s.destination = d }
+            if let l = e.length { s.length = l }
+            remember(s)
             ships[e.mmsi] = s
         }
         cellUpdated = Date()
@@ -455,11 +469,21 @@ final class AppStore {
 
     @MainActor private func merge(cell list: [CellVessel]) {
         let centre = map.centre ?? me?.coord ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
-        let nearest = list.sorted { Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord) }
-            .prefix(settings.cellMaxShips)
+        // Big ships first, then nearest: when the area holds more than "Most Ships Shown", it's
+        // the small boats far from the map centre that are left out, never a big ship (Sam).
+        func small(_ v: CellVessel) -> Bool {
+            if ShipType(aisCode: v.typeCode) == .pleasure { return true }
+            if let l = v.length, l > 0 { return l < 30 }
+            return false
+        }
+        let nearest = list.sorted {
+            let a = small($0), b = small($1)
+            if a != b { return !a }
+            return Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord)
+        }.prefix(settings.cellMaxShips)
         for v in nearest {
             if v.mmsi != selectedID, ships[v.mmsi]?.direct == nil, let a = lastArea, !a.keeps(v.report.coord) { continue }
-            var s = ships[v.mmsi] ?? Ship(id: v.mmsi)
+            var s = ships[v.mmsi] ?? remembered(Ship(id: v.mmsi))
             let changed = s.cell?.time != v.report.time
             // Never replace a newer streamed position with an older snapshot one.
             if let old = s.cell, old.time > v.report.time { ships[v.mmsi] = s; continue }
@@ -471,6 +495,7 @@ final class AppStore {
             if let d = v.destination, !d.isEmpty { s.destination = d }
             if let n = v.navStatus { s.navStatus = n }
             if s.length == nil { s.length = v.length }
+            remember(s)
             ships[v.mmsi] = s
             if changed {
                 addLog(.cell, s, v.report, raw: "{\"mmsi\":\(v.mmsi),\"lat\":\(v.report.coord.latitude),\"lon\":\(v.report.coord.longitude),\"sog\":\(v.report.sog),\"cog\":\(v.report.cog ?? -1)}")
@@ -479,6 +504,67 @@ final class AppStore {
         cellUpdated = Date()
         if !streamLive { cellStatus = "Live · \(nearest.count) Ships" }
         map.refreshShips()
+    }
+
+    private func remember(_ s: Ship) {
+        guard s.name != nil || s.aisTypeCode != nil || s.length != nil else { return }
+        knownStatic[s.id] = (s.name, s.aisTypeCode, s.length)
+        if knownStatic.count > 20_000 { knownStatic.removeAll() }   // a few MB at most; start over if it ever gets there
+    }
+
+    private func remembered(_ s: Ship) -> Ship {
+        guard let k = knownStatic[s.id] else { return s }
+        var s = s
+        if s.name == nil { s.name = k.name }
+        if s.aisTypeCode == nil, let t = k.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
+        if s.length == nil { s.length = k.length }
+        return s
+    }
+
+    /// Ships the stream placed without a name: ask Open Waters for their static data by MMSI, in batches,
+    /// at most once every 10 minutes per ship. Names show within a few seconds instead of up to 6 minutes.
+    private func lookUpMissingNames() {
+        guard settings.cellOn, !inBackground, nameTask == nil else { return }
+        let now = Date()
+        let missing = ships.values.filter { s in
+            s.name == nil && s.direct == nil && s.cell != nil &&
+                (nameAsked[s.id].map { now.timeIntervalSince($0) > 600 } ?? true)
+        }.map(\.id)
+        guard !missing.isEmpty else { return }
+        let batch = Array(missing.prefix(nameBatch * 4))
+        for id in batch { nameAsked[id] = now }
+        if nameAsked.count > 20_000 { nameAsked = nameAsked.filter { now.timeIntervalSince($0.value) < 600 } }
+        nameTask = Task { [weak self] in
+            defer { self?.nameTask = nil }
+            guard let self else { return }
+            var i = 0
+            while i < batch.count, !Task.isCancelled {
+                let part = Array(batch[i..<min(i + self.nameBatch, batch.count)])
+                do {
+                    let res = try await self.cellFeed.lookup(mmsi: part, token: self.settings.cellToken)
+                    self.cellStream.addSnapshotBytes(res.bytes)
+                    self.cellCreditByKind.merge(res.credits) { _, new in new }
+                    for v in res.vessels { self.fillStatic(v) }
+                    i += part.count
+                } catch CellFeedError.http(400) where self.nameBatch > 10 {
+                    self.nameBatch = 10          // over this token's MMSI cap: smaller calls from now on
+                } catch {
+                    for id in batch[i...] { self.nameAsked[id] = nil }   // try again on the next tick
+                    return
+                }
+            }
+            self.map.refreshShips()
+        }
+    }
+
+    private func fillStatic(_ v: CellVessel) {
+        guard var s = ships[v.mmsi] else { return }
+        if s.name == nil, let n = v.name, !n.isEmpty { s.name = n }
+        if s.aisTypeCode == nil, let t = v.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
+        if s.length == nil { s.length = v.length }
+        if s.destination == nil, let d = v.destination, !d.isEmpty { s.destination = d }
+        remember(s)
+        ships[v.mmsi] = s
     }
 
     private func removeCellOnly() {
@@ -660,6 +746,18 @@ struct CellArea: Equatable {
 
     private static func box(_ b: [Double], has p: CLLocationCoordinate2D) -> Bool {
         p.latitude >= b[0] && p.latitude <= b[2] && p.longitude >= b[1] && p.longitude <= b[3]
+    }
+
+    /// The parts of box `n` (s, w, n, e) outside box `o`: up to two strips (east/west, then north/south).
+    static func strips(of n: [Double], outside o: [Double]) -> [[Double]] {
+        guard n[0] < o[2], n[2] > o[0], n[1] < o[3], n[3] > o[1] else { return [n] }   // no overlap: all of it
+        var out: [[Double]] = []
+        if n[1] < o[1] { out.append([n[0], n[1], n[2], o[1]]) }
+        if n[3] > o[3] { out.append([n[0], o[3], n[2], n[3]]) }
+        let w = max(n[1], o[1]), e = min(n[3], o[3])
+        if n[0] < o[0] { out.append([n[0], w, o[0], e]) }
+        if n[2] > o[2] { out.append([o[2], w, n[2], e]) }
+        return out
     }
 
     var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) + (selBox.map { [$0] } ?? []) }

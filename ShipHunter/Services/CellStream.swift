@@ -21,6 +21,7 @@ struct CellEvent {
     var name: String?
     var shipType: Int?
     var destination: String?
+    var length: Double? = nil      // metres, from the static message (type 5 / 24B)
     var isUTCResponse: Bool       // type 11: a ship answering a coast station; no course/speed
 
     static let positionTypes: Set<String> = ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport",
@@ -220,14 +221,16 @@ final class CellStream {
             let kind = String(station.split(separator: ":").first ?? "")
             switch m {
             case let .position(mmsi, coord, sog, cog, heading, nav):
-                onEvent?(CellEvent(mmsi: mmsi, time: time, sourceKind: kind, attribution: nil, msgType: "PositionReport",
+                // Class A (types 1-3) always carries a nav status field; Class B (18/19) doesn't.
+                onEvent?(CellEvent(mmsi: mmsi, time: time, sourceKind: kind, attribution: nil,
+                                   msgType: nav != nil ? "PositionReport" : "StandardClassBPositionReport",
                                    lat: coord.latitude, lon: coord.longitude, cog: cog, sog: sog, heading: heading,
                                    navStatus: (nav == 15) ? nil : nav, name: nil, shipType: nil, destination: nil, isUTCResponse: false))
-            case let .staticData(mmsi, name, type, dest, _):
+            case let .staticData(mmsi, name, type, dest, len):
                 onEvent?(CellEvent(mmsi: mmsi, time: time, sourceKind: kind, attribution: nil, msgType: "ShipStaticData",
                                    lat: nil, lon: nil, cog: nil, sog: nil, heading: nil, navStatus: nil,
                                    name: (name?.isEmpty == false) ? name : nil, shipType: (type ?? 0) > 0 ? type : nil,
-                                   destination: (dest?.isEmpty == false) ? dest : nil, isUTCResponse: false))
+                                   destination: (dest?.isEmpty == false) ? dest : nil, length: len, isUTCResponse: false))
             }
         }
     }

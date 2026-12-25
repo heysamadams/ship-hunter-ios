@@ -73,7 +73,7 @@ final class AppSettings {
     var cellToken: String { cellAPIKey.isEmpty ? Self.builtInToken : cellAPIKey }
     var cellAPIKey: String { didSet { Keychain.set(cellAPIKey.trimmingCharacters(in: .whitespacesAndNewlines), for: "cxkey") } }   // Keychain, not UserDefaults
     var cellMaxAgeMin: Int { didSet { d.set(cellMaxAgeMin, forKey: "cxage") } }
-    var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax") } }
+    var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax2") } }
 
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
@@ -182,7 +182,10 @@ final class AppSettings {
         cellAPIKey = Keychain.get("cxkey")
         d.removeObject(forKey: "cxint")   // polling interval removed: CELL is a live stream now
         cellMaxAgeMin = i("cxage", 15)
-        cellMaxShips = i("cxmax", 400)
+        // 400 was too few: Vancouver has 1,000+ ships within 50 nm, and 140 within 4 nm of English Bay
+        // alone (Open Waters, 2026-12-25). New key so iPads on the old 400 move up to 2,000.
+        d.removeObject(forKey: "cxmax")
+        cellMaxShips = i("cxmax2", 2000)
         demoMode = b("demo", false)
         seamap = b("seamap", false)
         Ship.oldAfter = Double(oldAfterMin) * 60
