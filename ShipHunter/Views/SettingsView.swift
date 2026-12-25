@@ -99,7 +99,7 @@ struct SettingsView: View {
                 .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
 
                 Section("Display") {
-                    Toggle("gPad (Button on the Map)", isOn: $s.scratchpadOn)
+                    Toggle("gPad (Scratchpad Button on the Map)", isOn: $s.scratchpadOn)
                     Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {
