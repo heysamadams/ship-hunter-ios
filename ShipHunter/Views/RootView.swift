@@ -243,14 +243,22 @@ struct TopStrip: View {
         let gs = f.speed(me?.groundSpeed ?? 0)
         return HStack(spacing: size.gap) {
             // Tap saves the time and position; hold shows the saved times.
-            Text(settings.clockOn ? f.clock(store.tick) : settings.tailNumber.rawValue)
-                .font(.system(size: 29 * size.k, weight: .heavy).monospacedDigit())
-                .foregroundStyle(ink.value)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { store.saveTime() }
-                .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
+            HStack(spacing: size.gap) {
+                if settings.clockOn {
+                    Text(settings.clockZulu ? "UTC" : "LCL")
+                        .font(.system(size: size.label, weight: .bold))
+                        .foregroundStyle(ink.label)
+                        .fixedSize()
+                }
+                Text(settings.clockOn ? f.clock(store.tick) : settings.tailNumber.rawValue)
+                    .font(.system(size: 29 * size.k, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(ink.value)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { store.saveTime() }
+            .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
             LabeledReading(label: "COG", size: size, labelWidth: 42) {
                 ReadingPill(value: f.deg(mag(me?.track ?? me?.heading)), cap: .mag, size: size)
             }
