@@ -697,31 +697,27 @@ struct Icon24: View {
     }
 }
 
-/// The locate icon, like ForeFlight's button that the prototype's was styled after: a ring with four lines pointing in (Sam, 2026-12-25).
-/// In a 28 pt box the ring is 22 pt across. Every edge lands on a whole pixel, so the four sides are drawn exactly alike.
+/// The locate icon: the prototype's ring with four lines, reaching clearly into the ring as well as out of it
+/// (Sam picked this one, 2026-12-25). In a 24 grid: ring radius 6.5, stroke 2.2.
 struct CrosshairGlyph: View {
     let side: CGFloat
     var body: some View {
-        let k = side / 28
-        ZStack {
-            Circle().strokeBorder(lineWidth: 2.5 * k)
-            CrosshairLines().fill()
-        }
-        .frame(width: 22 * k, height: 22 * k)
-        .frame(width: side, height: side)
+        Crosshair()
+            .stroke(style: StrokeStyle(lineWidth: 2.2 * side / 24, lineCap: .round))
+            .frame(width: side, height: side)
     }
 }
 
-/// Four lines from the ring towards the middle, in a 22 grid: 2 wide, ending 4.5 from the centre.
-private struct CrosshairLines: Shape {
+private struct Crosshair: Shape {
     func path(in rect: CGRect) -> Path {
-        let k = min(rect.width, rect.height) / 22
-        let w = 2 * k, from = 4.5 * k, long = 5 * k   // the outer end is hidden under the ring
-        var p = Path()
-        p.addRect(CGRect(x: rect.midX - w / 2, y: rect.midY - from - long, width: w, height: long))
-        p.addRect(CGRect(x: rect.midX - w / 2, y: rect.midY + from, width: w, height: long))
-        p.addRect(CGRect(x: rect.midX - from - long, y: rect.midY - w / 2, width: long, height: w))
-        p.addRect(CGRect(x: rect.midX + from, y: rect.midY - w / 2, width: long, height: w))
+        let k = min(rect.width, rect.height) / 24
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        var p = Path(ellipseIn: CGRect(x: c.x - 6.5 * k, y: c.y - 6.5 * k, width: 13 * k, height: 13 * k))
+        let ways: [(CGFloat, CGFloat)] = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+        for (dx, dy) in ways {
+            p.move(to: CGPoint(x: c.x + dx * 3.7 * k, y: c.y + dy * 3.7 * k))
+            p.addLine(to: CGPoint(x: c.x + dx * 9.5 * k, y: c.y + dy * 9.5 * k))
+        }
         return p
     }
 }
