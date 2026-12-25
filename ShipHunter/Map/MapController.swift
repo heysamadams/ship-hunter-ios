@@ -88,8 +88,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // Magenta as thick as ForeFlight's route line (6 pt). The black edge is thinner than theirs: 8 pt in all, not 9 (Sam)
         style.addLayer(line("courseO", kind: "course", color: .black, width: 8, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
-        style.addLayer(line("vecO", kind: "vector", color: .black, width: 5.1, under: true))
-        style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3.5, under: false))
+        // Track vector the same way: ForeFlight's 3 pt of blue, with a thinner edge than theirs (4.4 pt in all, not 5)
+        style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.4, under: true))
+        style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
         // Ship course vectors: 6 minutes ahead, type colour (prototype)
         let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
