@@ -329,8 +329,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     // MARK: - Breadcrumb trails
 
-    static let shipTrailColor = "#2FE929"     // ForeFlight's green, from Sam's screenshot
-    static let heliTrailColor = "#5AB0FF"     // light blue, from the mockup Sam saw
+    static let shipTrailColor = "#5AB0FF"     // light blue (Sam)
+    static let heliTrailColor = "#2FE929"     // ForeFlight's green, from Sam's screenshot (Sam)
 
     /// The helicopter's trail ends at the helicopter and the ship's at the ship. Both only show while a ship is selected.
     func refreshTrails() {

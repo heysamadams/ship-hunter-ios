@@ -49,7 +49,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - gPad (the scratchpad): pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Keep Screen On.
-- Breadcrumb trails (Settings › Helicopter): where the helicopter (light blue) and the selected ship (green) have been, 2 or 24 hours back.
+- Breadcrumb trails (Settings › Helicopter): where the helicopter (green) and the selected ship (light blue) have been, 2 or 24 hours back.
   Both only show while a ship is selected; in the 24 hour trail anything older than 2 hours fades. The helicopter's trail comes from the iPad's GPS
   and is stored only on the iPad; switching it off erases it. The ship's starts with one Open Waters request per tap (about 2 KB for 2 hours,
   10 KB for 24), then grows from what the app hears.
