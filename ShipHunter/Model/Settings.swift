@@ -99,8 +99,23 @@ final class AppSettings {
               let s = doc["settings"] as? [String: Any] else { return false }
         for k in Self.keys { d.removeObject(forKey: k) }
         for (k, v) in s where Self.keys.contains(k) { d.set(v, forKey: k) }
+        reload()
+        return true
+    }
+
+    /// Every setting back to its default. The tail number and API token belong to this iPad and stay, as with an import.
+    func restoreDefaults() {
+        demoMode = false
+        for k in Self.keys { d.removeObject(forKey: k) }
+        reload()
+        // Reloading saved each default as if it had been picked here. Clear them again, so later defaults still reach this iPad.
+        for k in Self.keys + ["demo"] { d.removeObject(forKey: k) }
+    }
+
+    /// Takes every value over from what's saved, so the app follows without a restart.
+    private func reload() {
         let fresh = AppSettings()
-        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showShipNames = fresh.showShipNames
+        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showShipNames = fresh.showShipNames; showDepth = fresh.showDepth
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
@@ -112,7 +127,6 @@ final class AppSettings {
         backgroundOn = fresh.backgroundOn
         cellOn = fresh.cellOn
         cellMaxAgeMin = fresh.cellMaxAgeMin; cellMaxShips = fresh.cellMaxShips
-        return true
     }
 
     init() {
@@ -138,10 +152,10 @@ final class AppSettings {
         ringSet = RingSet(rawValue: s("rset", "auto")) ?? .auto
         courseLineFeature = b("clf", true)
         courseLineOn = b("cline", true)
-        shipTrailOn = b("trship", true)
-        heliTrailOn = b("trheli", true)
-        trailHours = Self.shipTrailChoices.contains(i("trhrs", 3)) ? i("trhrs", 3) : 3     // earlier test builds had 2
-        heliTrailHours = i("trhclr", 2)
+        shipTrailOn = b("trship", false)     // both breadcrumbs start switched off (Sam)
+        heliTrailOn = b("trheli", false)
+        trailHours = Self.shipTrailChoices.contains(i("trhrs", 12)) ? i("trhrs", 12) : 12     // 12 to start with (Sam); earlier test builds had 2
+        heliTrailHours = i("trhclr", 4)     // 4 to start with (Sam)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)
