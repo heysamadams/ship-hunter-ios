@@ -36,8 +36,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Zooming in: at 9 the major lights and all but the small buoys show, without names; at 10 the yellow buoys, which are drawn bigger, get their name and
   place; at 11 the other buoys get their name, and the small buoys and other lights show. At 13 the other buoys' places follow.
   The 80 lighthouses of coastal B.C., Washington, and Alaska within 100 nm of Prince Rupert show their name from zoom 11.
-  Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name: the better known ones from zoom 10, small ones from 12.
-  The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows.
+  Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name: the better known ones from zoom 10, small ones from 11.
+  The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its name comes on at zoom 10.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.

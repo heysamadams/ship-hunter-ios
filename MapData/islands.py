@@ -14,7 +14,7 @@ from pmtiles.reader import MmapSource, all_tiles
 
 PRINCE_RUPERT = {'lat': 54.315, 'lon': -130.32}
 REACH = 50 * 1852
-KNOWN, SMALL = 10, 12       # the zoom a name starts at: an island on maps of 1:250,000 or wider, or only on closer ones
+KNOWN, SMALL = 10, 11       # the zoom a name starts at: an island on maps of 1:250,000 or wider, or only on closer ones
 CREDIT = '<a href="https://open.canada.ca/en/open-government-licence-canada">Island names: Open Government Licence – Canada</a>'
 
 def near(place, reach=REACH):
