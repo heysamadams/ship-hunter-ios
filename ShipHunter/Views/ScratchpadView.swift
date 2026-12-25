@@ -177,7 +177,7 @@ struct ScratchpadPanel: View {
         }
     }
 
-    /// Lit while on: touching a pen stroke removes it. Tap again to write.
+    /// Lit while on: a circle follows the finger or Pencil and erases what is inside it. Tap again to write.
     private var eraseButton: some View {
         let blue = dark ? SH.blueNight : Color(hex: "#007AFF")
         return Button { erasing.toggle() } label: {
@@ -238,10 +238,8 @@ private struct PadCanvas: UIViewRepresentable {
     let page: Scratchpad.Page
     let erasing: Bool
     let wrote: (PKDrawing) -> Void
-
-    private var tool: PKTool {
-        erasing ? PKEraserTool(.vector) : PKInkingTool(.pen, color: .black, width: 5)
-    }
+    /// Across, in points: about 23 mm on an iPad mini, a bit bigger than a thumb (Sam, 2026-12-25).
+    static let circle: CGFloat = 150
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -249,7 +247,7 @@ private struct PadCanvas: UIViewRepresentable {
         let v = FittingCanvas()
         v.backgroundColor = .clear
         v.isOpaque = false
-        v.tool = tool
+        v.tool = PKInkingTool(.pen, color: .black, width: 5)
         v.drawingPolicy = .anyInput
         v.isScrollEnabled = false
         v.pinchGestureRecognizer?.isEnabled = false
@@ -257,19 +255,19 @@ private struct PadCanvas: UIViewRepresentable {
         v.drawing = page.ink
         v.delegate = context.coordinator
         v.addGestureRecognizer(PencilTouch { [weak c = context.coordinator] in c?.pencilUsed = true })
+        context.coordinator.addEraser(to: v)
         return v
     }
 
     func updateUIView(_ v: FittingCanvas, context: Context) {
         let turned = context.coordinator.parent.page.id != page.id
         if context.coordinator.parent.erasing != erasing {
-            v.tool = tool
-            // Erase works with a finger right away, also just after a Pencil stroke.
-            if erasing { v.drawingPolicy = .anyInput }
+            context.coordinator.setErasing(erasing, v)
         }
         context.coordinator.parent = self
         // Undo, Clear and page turns change the drawing from outside the canvas.
-        if v.drawing != page.ink { v.drawing = page.ink }
+        // Not during an erase, which is saved when the finger lifts.
+        if context.coordinator.eraser == nil, v.drawing != page.ink { v.drawing = page.ink }
         if turned { v.fitWriting() }
     }
 
@@ -279,10 +277,68 @@ private struct PadCanvas: UIViewRepresentable {
         var pencilUsed = false
         private var fingersBack: Task<Void, Never>?
 
+        /// Set from finger down to finger up while erasing.
+        private(set) var eraser: InkEraser?
+        private var last = CGPoint.zero
+        private let circle = UIView()
+        private var eraseTouch: EraseTouch?
+
         init(_ parent: PadCanvas) { self.parent = parent }
 
+        func addEraser(to v: FittingCanvas) {
+            circle.bounds.size = CGSize(width: PadCanvas.circle, height: PadCanvas.circle)
+            circle.layer.cornerRadius = PadCanvas.circle / 2
+            circle.layer.borderWidth = 3
+            circle.isUserInteractionEnabled = false
+            circle.isHidden = true
+            v.addSubview(circle)
+            let g = EraseTouch { [weak self, weak v] phase, at in
+                if let self, let v { self.erase(phase, at, v) }
+            }
+            g.isEnabled = false
+            v.addGestureRecognizer(g)
+            eraseTouch = g
+        }
+
+        func setErasing(_ on: Bool, _ v: FittingCanvas) {
+            v.drawingGestureRecognizer.isEnabled = !on
+            eraseTouch?.isEnabled = on
+            eraseTouch?.pencilAt = nil
+            pencilUsed = false
+        }
+
+        private func erase(_ phase: EraseTouch.Phase, _ at: CGPoint, _ v: FittingCanvas) {
+            // The pad's own coordinates: the writing can be zoomed out to fit.
+            let k = v.zoomScale
+            let p = CGPoint(x: at.x / k, y: at.y / k)
+            switch phase {
+            case .down:
+                // Also when the Pencil takes over from a palm: what the palm erased comes back.
+                if eraser != nil { v.drawing = parent.page.ink }
+                eraser = InkEraser(parent.page.ink)
+                last = p
+                circle.layer.borderColor = UIColor.label.resolvedColor(with: v.traitCollection).cgColor
+                circle.backgroundColor = .label.withAlphaComponent(0.1)
+                v.bringSubviewToFront(circle)
+                circle.isHidden = false
+            case .move: break
+            case .up:
+                circle.isHidden = true
+                guard eraser != nil else { return }
+                eraser = nil
+                // One erase is one step for Undo.
+                if v.drawing != parent.page.ink { parent.wrote(v.drawing) }
+                return
+            }
+            circle.center = at
+            // Half the pen's width more, so no ink is left inside the circle.
+            let radius = PadCanvas.circle / 2 / k + 2.5
+            if eraser?.erase(from: last, to: p, radius: radius) == true, let d = eraser?.drawing { v.drawing = d }
+            last = p
+        }
+
         func canvasViewDrawingDidChange(_ v: PKCanvasView) {
-            if v.drawing != parent.page.ink { parent.wrote(v.drawing) }
+            if eraser == nil, v.drawing != parent.page.ink { parent.wrote(v.drawing) }
         }
 
         /// After a Pencil stroke, a resting palm is ignored until the Pencil has been idle for 30 s.
@@ -337,5 +393,58 @@ private final class PencilTouch: UIGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         touched()
         state = .failed
+    }
+}
+
+/// Follows one finger or the Apple Pencil while erasing. The Pencil goes before a resting palm:
+/// it takes over from it, and fingers are ignored until the Pencil has been idle for 30 s.
+private final class EraseTouch: UIGestureRecognizer {
+    enum Phase { case down, move, up }
+
+    /// When the Pencil last touched the pad.
+    var pencilAt: Date?
+    private let moved: (Phase, CGPoint) -> Void
+    private var touch: UITouch?
+
+    init(moved: @escaping (Phase, CGPoint) -> Void) {
+        self.moved = moved
+        super.init(target: nil, action: nil)
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        let pencil = touches.first { $0.type == .pencil }
+        guard let t = pencil ?? touches.first else { return }
+        if pencil != nil {
+            if touch?.type == .pencil { return }
+            pencilAt = .now
+        } else if touch != nil || pencilAt.map({ Date.now.timeIntervalSince($0) < 30 }) == true {
+            return
+        }
+        touch = t
+        state = state == .possible ? .began : .changed
+        moved(.down, t.location(in: view))
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let t = touch, touches.contains(t) else { return }
+        state = .changed
+        moved(.move, t.location(in: view))
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches, .ended) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches, .cancelled) }
+
+    private func finish(_ touches: Set<UITouch>, _ end: UIGestureRecognizer.State) {
+        guard let t = touch, touches.contains(t) else { return }
+        if t.type == .pencil { pencilAt = .now }
+        touch = nil
+        moved(.up, t.location(in: view))
+        state = end
+    }
+
+    /// Also called when the recognizer is switched off in the middle of an erase.
+    override func reset() {
+        super.reset()
+        if touch != nil { touch = nil; moved(.up, .zero) }
     }
 }
