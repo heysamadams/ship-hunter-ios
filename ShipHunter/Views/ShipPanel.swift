@@ -66,11 +66,11 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
-    /// Closes the panel and deselects the ship, like a tap on the open map. Same button as locate in the top bar.
+    /// Closes the panel and deselects the ship, like a tap on the open map. Round, like Apple's standard close button (Sam).
     private func closeButton(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
-        SquareGlassButton(name: "Close", size: size, action: { store.select(nil) }) {
+        GlassIconButton(name: "Close", size: size, round: true, action: { store.select(nil) }) {
             Image(systemName: "xmark")
-                .font(.system(size: 18 * size.k, weight: .bold))
+                .font(.system(size: 18 * size.k, weight: .medium))
                 .foregroundStyle(ink.value)
         }
     }

@@ -289,9 +289,9 @@ struct TopStrip: View {
     private var locateButton: some View {
         let on = store.followMe
         let blue = dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)
-        return SquareGlassButton(name: "Follow Helicopter", size: size,
-                                 tint: on ? blue.opacity(dark ? 0.16 : 0.10) : nil,
-                                 action: { store.locateTapped() }) {
+        return GlassIconButton(name: "Follow Helicopter", size: size,
+                               tint: on ? blue.opacity(dark ? 0.16 : 0.10) : nil,
+                               action: { store.locateTapped() }) {
             CrosshairGlyph(side: 28 * size.k)
                 .foregroundStyle(on ? blue : Color(hex: dark ? "#E9ECEF" : "#1B2230"))
         }
