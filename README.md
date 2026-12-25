@@ -33,9 +33,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
   The compass button switches between Track Up and North Up.
-- Top bar (solid, always there): tail number, COG (°M), GS and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
+- Top bar (solid, always there): tail number, COG (°M, then °T), GS and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
-- Pull-down row (glass, only with a ship selected): ship's name, DCT (straight bearing to the ship, °M), DIST and ETE.
+- Pull-down row (glass, only with a ship selected): ship's name, DCT (straight bearing to the ship, °M), DST and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over DCT, true COG over DST, GS over ETE.
   Swipe it up to tuck it away, tap or swipe down to bring it back.
   Settings › Display › Matt's Magenta (off by default) shows DCT in the colour of the course line.
 - Ships: our receiver (AIS, blue chip) has priority over Cellular AIS (CELL, green chip) for 3 minutes.

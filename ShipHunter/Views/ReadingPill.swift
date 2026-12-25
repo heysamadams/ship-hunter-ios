@@ -7,6 +7,8 @@ struct ReadingSize {
     init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
 
     var pillWidth: CGFloat { 126 * k }
+    /// GS and ETE in the top menu: never more than "180" or "60+" (Sam, 2026-12-25).
+    var shortPillWidth: CGFloat { 108 * k }
     var pillHeight: CGFloat { 42 * k }
     var cap: CGFloat { 36 * k }
     var radius: CGFloat { 12 * k }
@@ -35,6 +37,7 @@ struct ReadingPill: View {
     let value: String
     let cap: Cap
     let size: ReadingSize
+    var short = false        // GS and ETE in the top menu; the lettering stays the same size
     var tint: Color? = nil   // only for Matt's Magenta; every other number is plain
     @Environment(\.colorScheme) private var scheme
 
@@ -45,8 +48,9 @@ struct ReadingPill: View {
             number
                 .foregroundStyle(tint ?? ReadingInk(dark: dark).value)
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 5 * size.k)
-                .frame(minWidth: size.pillWidth - (capText.isEmpty ? 0 : size.cap))
+                .padding(.horizontal, 3 * size.k)
+                // Exact, so a long number can't push the columns of the two top rows apart.
+                .frame(width: (short ? size.shortPillWidth : size.pillWidth) - (capText.isEmpty ? 0 : size.cap))
             if !capText.isEmpty {
                 Text(capText)
                     .font(.system(size: capSize, weight: isUnit ? .bold : .heavy))
@@ -111,7 +115,7 @@ struct LabeledReading<Pills: View>: View {
                 .font(.system(size: size.label, weight: .bold))
                 .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
                 .fixedSize()
-                .frame(minWidth: labelWidth.map { $0 * size.k }, alignment: .trailing)
+                .frame(width: labelWidth.map { $0 * size.k }, alignment: .trailing)
             VStack(spacing: size.gap, content: pills)
         }
         .layoutPriority(1)
