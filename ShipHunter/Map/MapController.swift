@@ -152,13 +152,19 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.6, under: true))
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
-        // Names (images, below the icon). Names show from zoom 13; the selected ship always.
-        for (id, src, pred, minZ) in [("names", ships, "sel == NO", 13.0), ("pnames", parked, "sel == NO", 13.0), ("selname", ships, "sel == YES", 0.0)] {
+        // Names (images, beside the icon). Names show from zoom 12.5 (was 13; Sam wanted them a little sooner);
+        // the selected ship always. Other names skip any spot where they'd cover another name, so busy
+        // anchorages like English Bay don't turn into a pile of labels. The ship icons always show.
+        for (id, src, pred, minZ) in [("names", ships, "sel == NO", 12.5), ("pnames", parked, "sel == NO", 12.5), ("selname", ships, "sel == YES", 0.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             l.predicate = NSPredicate(format: pred)
             configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
             l.iconAnchor = NSExpression(forConstantValue: "left")
             l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 30, dy: 0)))
+            if id != "selname" {
+                l.iconAllowsOverlap = NSExpression(forConstantValue: false)
+                l.iconIgnoresPlacement = NSExpression(forConstantValue: false)
+            }
             l.minimumZoomLevel = Float(minZ)
             style.addLayer(l)
         }
