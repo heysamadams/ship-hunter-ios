@@ -103,17 +103,17 @@ struct SettingsView: View {
                     Toggle("Course Line (Button on the Map)", isOn: $s.courseLineFeature)
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Helicopter Trail")
+                            Text("Helicopter Breadcrumbs")
                             Text("Shows While a Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.shipTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Trail")
+                            Text("Ship Breadcrumbs")
                             Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Picker("Trail Length", selection: $s.trailHours) {
+                    Picker("Breadcrumbs Length", selection: $s.trailHours) {
                         Text("2 Hours").tag(2)
                         Text("24 Hours").tag(24)
                     }
@@ -279,9 +279,9 @@ struct SettingsView: View {
 
     private var backgroundText: String {
         if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
-        if !settings.aisOn && !settings.heliTrailOn { return "Needs Ship Hunter AIS or Helicopter Trail Turned On" }
+        if !settings.aisOn && !settings.heliTrailOn { return "Needs Ship Hunter AIS or Helicopter Breadcrumbs Turned On" }
         if !store.locationAllowed { return "Allow Location for Ship Hunter in iPad Settings" }
-        let what = [settings.heliTrailOn ? "Helicopter Trail" : nil, settings.aisOn ? "Ship Hunter AIS" : nil].compactMap { $0 }
+        let what = [settings.heliTrailOn ? "Helicopter Breadcrumbs" : nil, settings.aisOn ? "Ship Hunter AIS" : nil].compactMap { $0 }
         return "On · " + what.joined(separator: " and ") + ", Cellular AIS Pauses"
     }
 
