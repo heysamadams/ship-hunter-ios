@@ -2,11 +2,15 @@ import Foundation
 import Network
 
 /// Connects to the Ship Hunter receiver (Pico + dAISy) and hands each NMEA line to `onLine`.
-/// TCP (default): plain BSD socket client to host:port (works with a manual Wi-Fi address and no router), reconnects every 3 s while on.
-/// UDP: listens on the port for the Pico's broadcast. Receiving broadcast on iOS needs
-/// Apple's com.apple.developer.networking.multicast entitlement, so TCP is the default.
+/// UDP (default): signs in to the hunter and gets its own copy of every sentence, see `HunterSignIn`. The hunter never waits
+/// for an iPad this way, so one lost iPad can't hold up the others. A hunter that doesn't answer the sign-in (an older
+/// program, or the Raspberry Pi) is used over TCP, and the app goes back to UDP by itself as soon as it's answered.
+/// TCP: plain BSD socket client to host:port (works with a manual Wi-Fi address and no router), reconnects every 3 s while on.
 final class ReceiverClient {
-    enum State: Equatable { case off, connecting, connected, failed(String) }
+    enum State: Equatable {
+        case off, connecting, connected(RxProtocol), failed(String)
+        var isConnected: Bool { if case .connected = self { true } else { false } }
+    }
 
     var onLine: ((String) -> Void)?
     var onState: ((State) -> Void)?
@@ -14,8 +18,8 @@ final class ReceiverClient {
     var onBytes: ((Int) -> Void)?
 
     private let queue = DispatchQueue(label: "receiver")
-    private var connection: NWConnection?
-    private var listener: NWListener?
+    private var signIn: HunterSignIn?
+    private var signedIn = false
     private var buffer = Data()
     private var wanted: (proto: RxProtocol, host: String, port: Int)?
     private var retry: DispatchWorkItem?
@@ -61,8 +65,12 @@ final class ReceiverClient {
 
     private func stopLocked() {
         retry?.cancel(); retry = nil
-        connection?.cancel(); connection = nil
-        listener?.cancel(); listener = nil
+        signIn?.stop(); signIn = nil
+        signedIn = false
+        hangUpTCPLocked()
+    }
+
+    private func hangUpTCPLocked() {
         sockGen &+= 1
         closeSocket()
         buffer.removeAll()
@@ -72,54 +80,80 @@ final class ReceiverClient {
         DispatchQueue.main.async { self.onState?(s) }
     }
 
+    /// Tries TCP again in 3 s. A running UDP sign-in carries on by itself.
     private func scheduleRetry() {
         guard wanted != nil else { return }
+        retry?.cancel()
         let w = DispatchWorkItem { [weak self] in
-            guard let self, self.wanted != nil else { return }
-            self.stopLocked()
-            self.connectLocked()
+            guard let self, self.wanted != nil, !self.signedIn else { return }
+            self.hangUpTCPLocked()
+            self.connectTCPLocked()
         }
         retry = w
         queue.asyncAfter(deadline: .now() + 3, execute: w)
     }
 
     private func connectLocked() {
-        guard let w = wanted, let port = NWEndpoint.Port(rawValue: UInt16(clamping: w.port)) else { return }
+        guard let w = wanted else { return }
         report(.connecting)
-        switch w.proto {
-        case .tcp:
-            // Plain BSD socket, like SEAiq. Network.framework waits for iOS to call the Wi-Fi
-            // "ready", and with a manual address and the Router left blank (to keep cellular
-            // internet) iOS never does: Settings just spins. The kernel still has the 192.168.4.x
-            // route on Wi-Fi, so a plain socket connects straight away.
-            sockGen &+= 1
-            let gen = sockGen, host = w.host, tcpPort = UInt16(clamping: w.port)
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                self?.runSocket(host: host, port: tcpPort, gen: gen)
-            }
-        case .udp:
-            do {
-                let params = NWParameters.udp
-                params.allowLocalEndpointReuse = true
-                let l = try NWListener(using: params, on: port)
-                listener = l
-                l.newConnectionHandler = { [weak self] c in
-                    c.start(queue: self?.queue ?? .main)
-                    self?.receiveUDP(c)
-                }
-                l.stateUpdateHandler = { [weak self] st in
-                    switch st {
-                    case .ready: self?.report(.connected)
-                    case .failed(let e): self?.report(.failed(e.localizedDescription)); self?.scheduleRetry()
-                    default: break
-                    }
-                }
-                l.start(queue: queue)
-            } catch {
-                report(.failed(error.localizedDescription))
-                scheduleRetry()
+        guard w.proto == .udp else { connectTCPLocked(); return }
+        let s = HunterSignIn(host: w.host, port: UInt16(clamping: w.port)) { [weak self] from, event in
+            self?.queue.async { [weak self] in
+                guard let self, self.signIn === from else { return }    // stopped or restarted meanwhile
+                self.signInLocked(event)
             }
         }
+        signIn = s
+        s.start()
+        scheduleRetry()     // no answer in 3 s: try TCP as well
+    }
+
+    private func signInLocked(_ event: HunterSignIn.Event) {
+        switch event {
+        case .answered:
+            signedIn = true
+            retry?.cancel(); retry = nil
+            hangUpTCPLocked()
+            report(.connected(.udp))
+        case .lost:
+            signedIn = false
+            report(.failed("Receiver not answering"))
+            scheduleRetry()
+        case .data(let d):
+            consume(d)
+        }
+    }
+
+    private func connectTCPLocked() {
+        guard let w = wanted else { return }
+        if w.proto == .tcp { report(.connecting) }
+        // Plain BSD socket, like SEAiq. Network.framework waits for iOS to call the Wi-Fi
+        // "ready", and with a manual address and the Router left blank (to keep cellular
+        // internet) iOS never does: Settings just spins. The kernel still has the 192.168.4.x
+        // route on Wi-Fi, so a plain socket connects straight away.
+        sockGen &+= 1
+        let gen = sockGen, host = w.host, tcpPort = UInt16(clamping: w.port)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.runSocket(host: host, port: tcpPort, gen: gen)
+        }
+    }
+
+    /// The IPv4 address for a host, or nil if a name can't be found.
+    static func address(_ host: String, _ port: UInt16) -> sockaddr_in? {
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        if inet_pton(AF_INET, host, &addr.sin_addr) != 1 {
+            // A name instead of an address: look it up (IPv4).
+            var hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: SOCK_STREAM, ai_protocol: 0,
+                                 ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+            var res: UnsafeMutablePointer<addrinfo>?
+            guard getaddrinfo(host, nil, &hints, &res) == 0, let r = res, let sa = r.pointee.ai_addr else { return nil }
+            sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { addr.sin_addr = $0.pointee.sin_addr }
+            freeaddrinfo(r)
+        }
+        return addr
     }
 
     private func closeSocket() {
@@ -150,21 +184,7 @@ final class ReceiverClient {
             }
         }
 
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = port.bigEndian
-        if inet_pton(AF_INET, host, &addr.sin_addr) != 1 {
-            // A name instead of an address: look it up (IPv4).
-            var hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: SOCK_STREAM, ai_protocol: 0,
-                                 ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
-            var res: UnsafeMutablePointer<addrinfo>?
-            guard getaddrinfo(host, nil, &hints, &res) == 0, let r = res, let sa = r.pointee.ai_addr else {
-                finish("Can't find receiver \(host)"); return
-            }
-            sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { addr.sin_addr = $0.pointee.sin_addr }
-            freeaddrinfo(r)
-        }
+        guard var addr = Self.address(host, port) else { finish("Can't find receiver \(host)"); return }
 
         let fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
         guard fd >= 0 else { finish(errText(errno)); return }
@@ -202,7 +222,7 @@ final class ReceiverClient {
         }
         _ = fcntl(fd, F_SETFL, flags & ~O_NONBLOCK)
 
-        queue.async { if self.sockGen == gen { self.report(.connected) } }
+        queue.async { if self.sockGen == gen { self.report(.connected(.tcp)) } }
 
         var buf = [UInt8](repeating: 0, count: 8192)
         while true {
@@ -216,13 +236,6 @@ final class ReceiverClient {
                 if errno == EINTR { continue }
                 finish(errno == ETIMEDOUT ? "Hunter Wi-Fi lost" : errText(errno)); return
             }
-        }
-    }
-
-    private func receiveUDP(_ c: NWConnection) {
-        c.receiveMessage { [weak self] data, _, _, err in
-            if let data { self?.consume(data + Data([10])) }
-            if err == nil { self?.receiveUDP(c) }
         }
     }
 

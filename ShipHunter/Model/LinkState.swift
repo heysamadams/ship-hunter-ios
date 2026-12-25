@@ -8,16 +8,16 @@ enum LinkState: Equatable {
     case connecting    // the app just opened, neither has answered yet
     case none
 
-    /// How long each source may be quiet before it stops counting as connected.
-    static let udpQuiet: TimeInterval = 60     // UDP has no connection, only messages arriving
+    /// How long the internet stream may be quiet before it stops counting as connected.
+    /// The hunter needs no limit here: over UDP it answers every 2 seconds, also with no ships around.
     static let cellGrace: TimeInterval = 5     // the stream reconnects for a moment when the map moves
     static let startup: TimeInterval = 10
 
     static func current(now: Date, started: Date,
-                        receiverConnected: Bool, udp: Bool, lastReceiverData: Date?,
+                        receiverConnected: Bool,
                         cellOn: Bool, cellLastUp: Date?) -> LinkState {
         func within(_ d: Date?, _ limit: TimeInterval) -> Bool { d.map { now.timeIntervalSince($0) < limit } ?? false }
-        if receiverConnected && (!udp || within(lastReceiverData, udpQuiet)) { return .hunter }
+        if receiverConnected { return .hunter }
         if cellOn && within(cellLastUp, cellGrace) { return .cell }
         return within(started, startup) ? .connecting : .none
     }

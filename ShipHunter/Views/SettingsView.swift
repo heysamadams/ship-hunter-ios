@@ -48,7 +48,7 @@ struct SettingsView: View {
                     }
                     NavigationLink { ConnectionView() } label: {
                         LabeledContent("Ship Hunter Connection",
-                                       value: s.rxProtocol.title + " · " + (s.rxProtocol == .tcp ? "\(s.rxHost) : \(s.rxPort)" : "Port \(s.rxPort)"))
+                                       value: "\(s.rxProtocol.title) · \(s.rxHost) : \(s.rxPort)")
                     }
                     Toggle(isOn: $s.cellOn) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -308,7 +308,7 @@ struct SettingsView: View {
         switch store.receiverState {
         case .off: return "Off"
         case .connecting: return "Connecting…"
-        case .connected: return "Connected"
+        case .connected(let via): return "Connected · \(via.title)"
         case .failed(let why): return "Not Connected · \(why)"
         }
     }
@@ -376,10 +376,8 @@ struct ConnectionView: View {
             Section {
                 Picker("Protocol", selection: $s.rxProtocol) { ForEach(RxProtocol.allCases) { Text($0.title).tag($0) } }
                     .pickerStyle(.segmented)
-                if s.rxProtocol == .tcp {
-                    LabeledContent("IP Address") {
-                        TextField("192.168.4.1", text: $host).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 200)
-                    }
+                LabeledContent("IP Address") {
+                    TextField("192.168.4.1", text: $host).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 200)
                 }
                 LabeledContent("Port") {
                     TextField("10110", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 200)
@@ -387,7 +385,7 @@ struct ConnectionView: View {
             } footer: {
                 Text(s.rxProtocol == .tcp
                      ? "Join the receiver's Wi‑Fi (Ship Hunter). The receiver accepts up to 4 iPads at once."
-                     : "UDP broadcast needs Apple's multicast permission for this app. Use TCP until it's granted.")
+                     : "Join the receiver's Wi‑Fi (Ship Hunter). If the receiver doesn't answer over UDP, the app uses TCP by itself.")
             }
             Section {
                 NavigationLink("Diagnostics") { ReceiverDiagnosticsView() }
@@ -575,12 +573,12 @@ struct ReceiverDiagnosticsView: View {
 
     var body: some View {
         let d = store.rxDiag, now = store.tick
-        let connected = store.receiverState == .connected
+        let connected = store.receiverState.isConnected
         Form {
             Section("Network") {
                 row("Connected", connected ? "Yes" : "No")
                 row("Status", status)
-                row("Receiver", settings.rxProtocol == .tcp ? "TCP · \(settings.rxHost) : \(settings.rxPort)" : "UDP · Port \(settings.rxPort)")
+                row("Receiver", "\(settings.rxHost) : \(settings.rxPort)")
                 row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
                 row("Data Received", d.bytes.formatted(), sub: "Number of bytes transferred so far")
                 row("Connection Time", d.connectedAt.map { diagDuration(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to receiver")
@@ -625,7 +623,7 @@ struct ReceiverDiagnosticsView: View {
         switch store.receiverState {
         case .off: "Off"
         case .connecting: "Connecting"
-        case .connected: "OK"
+        case .connected(let via): "OK · \(via.title)"
         case .failed(let why): why
         }
     }

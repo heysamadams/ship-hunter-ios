@@ -169,7 +169,7 @@ final class AppStore {
             inBackground = false
             // No tick for a while means iOS suspended us anyway: the connection can look alive but be dead.
             let slept = Date().timeIntervalSince(tick) > 5
-            if receiverPaused || slept || receiverState != .connected {
+            if receiverPaused || slept || !receiverState.isConnected {
                 receiverPaused = false
                 if wasAway { startedAt = Date() }   // "Connecting…" instead of a red "Not Connected" flash
                 restartReceiver()
@@ -673,8 +673,7 @@ final class AppStore {
     /// Hunter, internet or nothing. Re-checked every second (tick).
     var link: LinkState {
         LinkState.current(now: tick, started: startedAt,
-                          receiverConnected: receiverState == .connected, udp: settings.rxProtocol == .udp,
-                          lastReceiverData: rxDiag.lastData, cellOn: settings.cellOn, cellLastUp: cellLastUp)
+                          receiverConnected: receiverState.isConnected, cellOn: settings.cellOn, cellLastUp: cellLastUp)
     }
 
     /// Ships the connected source is hearing: the hunter's from the last 3 minutes, or the internet's

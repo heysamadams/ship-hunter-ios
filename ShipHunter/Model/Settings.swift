@@ -56,7 +56,7 @@ final class AppSettings {
 
     // Receiver
     var aisOn: Bool { didSet { d.set(aisOn, forKey: "ais") } }
-    var rxProtocol: RxProtocol { didSet { d.set(rxProtocol.rawValue, forKey: "rxp") } }
+    var rxProtocol: RxProtocol { didSet { d.set(rxProtocol.rawValue, forKey: "rxp2") } }
     var rxHost: String { didSet { d.set(rxHost, forKey: "rxip") } }
     var rxPort: Int { didSet { d.set(rxPort, forKey: "rxport") } }
     /// Keep receiving ships from the hunter (not CELL) and recording the helicopter's trail while another app is open or the screen is locked. Off by default (uses more battery).
@@ -80,7 +80,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
+                       "ais", "rxp2", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -166,7 +166,7 @@ final class AppSettings {
         coordFormat = CoordFormat(rawValue: s("coord", "dms")) ?? .dms
         clock12h = b("clkf12", false)
         aisOn = b("ais", true)
-        rxProtocol = RxProtocol(rawValue: s("rxp", "tcp")) ?? .tcp
+        rxProtocol = RxProtocol(rawValue: s("rxp2", "udp")) ?? .udp     // new key: "rxp" can hold the old default, TCP
         rxHost = s("rxip", "192.168.4.1")
         rxPort = i("rxport", 10110)
         backgroundOn = b("bg", false)
@@ -261,7 +261,7 @@ enum CoordFormat: String, CaseIterable, Identifiable {
     }
 }
 enum RxProtocol: String, CaseIterable, Identifiable {
-    case tcp, udp
+    case udp, tcp
     var id: String { rawValue }
     var title: String { rawValue.uppercased() }
 }

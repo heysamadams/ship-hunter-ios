@@ -1,7 +1,7 @@
 # Ship Hunter for iPad (native, v0.1)
 
 A fully native SwiftUI app for iPad mini. The web prototype (heysamadams.github.io/ship-hunter) is the spec.
-It uses MapLibre for the chart, connects over TCP to the Ship Hunter receiver (192.168.4.1:10110), streams Cellular AIS live from Open Waters,
+It uses MapLibre for the chart, connects over UDP to the Ship Hunter receiver (192.168.4.1:10110, TCP as a backup), streams Cellular AIS live from Open Waters,
 and takes the helicopter position from the iPad's own GPS.
 
 ## What you need
@@ -49,6 +49,10 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
+- Receiver connection: the app says hello to the hunter every 2 seconds (`SHIPHUNTER HELLO` to UDP port 10110), and the hunter answers `SHIPHUNTER OK` and sends
+  every sentence to that iPad alone. This needs the Local Network permission but not Apple's multicast entitlement, which is only for broadcasts (Apple TN3179).
+  7 seconds without anything from the hunter counts as lost. `SHIPHUNTER BYE` signs out. A receiver that doesn't answer (an older hunter program, or the
+  Raspberry Pi) is used over TCP after 3 seconds, and the app keeps saying hello, so it moves to UDP by itself.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
 - gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
@@ -84,7 +88,7 @@ Not needed for internal TestFlight testers (people on the developer team). Apple
 ## Project layout
 - `ShipHunter/App`: app entry
 - `ShipHunter/Model`: settings, ships, navigation maths (distance, bearing, intercept), app state
-- `ShipHunter/Services`: receiver (TCP/UDP), AIS NMEA decoder, Cellular AIS feed, GPS and Demo Flight
+- `ShipHunter/Services`: receiver (UDP sign-in, TCP), AIS NMEA decoder, Cellular AIS feed, GPS and Demo Flight
 - `ShipHunter/Map`: MapLibre chart, ship and helicopter layers, chart style; `Files` holds the map itself
 - `ShipHunter/Views`: map screen, top bar, ship panel, ship list, settings
 - `MapData`: the scripts that make the map files (not part of the app)
