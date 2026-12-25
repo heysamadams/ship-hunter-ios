@@ -19,6 +19,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var heliSrc: MLNShapeSource?
     private var markSrc: MLNShapeSource?
     private var ignoreRegionChange = false
+    private weak var pan: UIPanGestureRecognizer?   // MapLibre's own one-finger drag
+    private var lockedDrag = CGPoint.zero           // how far the map has been pulled while locating
+    private var dragging: Bool { pan?.state == .began || pan?.state == .changed }
     var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
     var markToShow: SavedTime?
 
@@ -47,6 +50,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let hold = TwoFingerHold(target: self, action: #selector(measureHold(_:)))
         hold.delegate = self
         mv.addGestureRecognizer(hold)
+        pan = mv.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first { $0.maximumNumberOfTouches == 1 }
+        pan?.addTarget(self, action: #selector(panChanged(_:)))
         mapView = mv
         return mv
     }
@@ -315,9 +320,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             let top = forward ? max(0, (size.height - bottomInset) * 0.64) : 0
             let inset = UIEdgeInsets(top: top, left: 0, bottom: bottomInset, right: 0)
             if mv.contentInset != inset { mv.contentInset = inset }
-            ignoreRegionChange = true
-            mv.setCenter(me.coord, zoomLevel: mv.zoomLevel, direction: store.trackUp ? (me.track ?? mv.direction) : 0, animated: animated)
-            ignoreRegionChange = false
+            if !dragging {   // a finger is pulling the map: wait for it to let go
+                ignoreRegionChange = true
+                mv.setCenter(me.coord, zoomLevel: mv.zoomLevel, direction: store.trackUp ? (me.track ?? mv.direction) : 0, animated: animated)
+                ignoreRegionChange = false
+            }
         } else if let id = store.followShipID, let r = store.ships[id]?.report {
             if mv.contentInset != UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0) {
                 mv.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
@@ -455,29 +462,43 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if reason.contains(.gesturePan), store?.followMe != true { store?.userPanned() }
     }
 
-    /// How far one finger has to drag the map to leave locate mode, just under 0.2 inch. Half an inch made the map
-    /// feel stuck (Sam). Enough for a bump or the first finger of a pinch; the pinch itself is handled below.
-    private static let leaveLocateDrag: CGFloat = 30
+    /// How far one finger has to drag the map to leave locate mode, about half an inch (Sam).
+    private static let leaveLocateDrag: CGFloat = 80
 
-    /// Locate mode survives zooming and small drags. MapLibre asks here before each step of a gesture;
-    /// a refused pan step keeps adding to the recognizer's translation, so that is the whole drag so far.
+    /// Locate mode survives zooming and small drags. MapLibre asks here before each step of a gesture.
+    /// The map moves with the finger from the start, but stays locked until the drag is longer than `leaveLocateDrag`.
     @objc(mapView:shouldChangeFromCamera:toCamera:reason:)
     func mapView(_ mapView: MLNMapView, shouldChangeFrom oldCamera: MLNMapCamera, to newCamera: MLNMapCamera, reason: MLNCameraChangeReason) -> Bool {
-        guard let store, store.followMe, reason.contains(.gesturePan) else { return true }
-        let gestures = mapView.gestureRecognizers ?? []
-        func busy(_ g: UIGestureRecognizer) -> Bool { [.began, .changed, .ended].contains(g.state) }
-        guard let pan = gestures.compactMap({ $0 as? UIPanGestureRecognizer }).first(where: { $0.maximumNumberOfTouches == 1 }) else { return true }
+        guard let store, store.followMe, reason.contains(.gesturePan), let pan else { return true }
         // A pinch or a twist is never a pan, even if one finger touched first or lifts last.
-        if gestures.contains(where: { ($0 is UIPinchGestureRecognizer || $0 is UIRotationGestureRecognizer) && busy($0) }) {
-            pan.setTranslation(.zero, in: mapView)
-            return true
+        if pinching(mapView) { return true }
+        // Let go while still locked: no glide, panChanged slides the map back.
+        if pan.state == .ended || pan.state == .cancelled { return false }
+        guard dragging else { return true }
+        let step = pan.translation(in: mapView)   // since the last step: MapLibre zeroes it each time
+        lockedDrag.x += step.x; lockedDrag.y += step.y
+        if hypot(lockedDrag.x, lockedDrag.y) > Self.leaveLocateDrag {
+            store.userPanned()
+            mapView.anchorRotateOrZoomGesturesToCenterCoordinate = false
         }
-        let t = pan.translation(in: mapView)
-        guard hypot(t.x, t.y) >= Self.leaveLocateDrag else { return false }
-        pan.setTranslation(.zero, in: mapView)   // go on from here, without a jump
-        store.userPanned()
-        mapView.anchorRotateOrZoomGesturesToCenterCoordinate = false
-        return false
+        return true
+    }
+
+    private func pinching(_ mv: MLNMapView) -> Bool {
+        (mv.gestureRecognizers ?? []).contains {
+            ($0 is UIPinchGestureRecognizer || $0 is UIRotationGestureRecognizer) && [.began, .changed, .ended].contains($0.state)
+        }
+    }
+
+    /// Runs after MapLibre's own handling of the same drag.
+    @objc private func panChanged(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began: lockedDrag = .zero
+        case .ended, .cancelled:
+            // Still locked: slide back to the helicopter. A pinch re-centres with the next GPS update instead.
+            if let mv = mapView, store?.followMe == true, !pinching(mv) { ownShipMoved(animated: true) }
+        default: break
+        }
     }
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
