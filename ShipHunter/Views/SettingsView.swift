@@ -125,7 +125,7 @@ struct SettingsView: View {
                         }
                     }
                     Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
-                        ForEach([2, 6, 12, 24], id: \.self) { Text("\($0) Hours").tag($0) }
+                        ForEach(AppSettings.shipTrailChoices, id: \.self) { Text("\($0) Hours").tag($0) }
                     }
                 }
 

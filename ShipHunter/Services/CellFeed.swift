@@ -94,7 +94,7 @@ struct CellFeed {
         return (vessels, credits, meter.bytes > 0 ? meter.bytes : data.count / 6)
     }
 
-    /// Where a ship has been over the last hours, already simplified by Open Waters (about 2 KB for 2 hours, 10 KB for 24).
+    /// Where a ship has been over the last hours, already simplified by Open Waters (a few KB, about 10 for 24 hours).
     func track(mmsi: Int, hours: Int, token: String = "") async throws -> (points: [TrailPoint], credits: [String: String], bytes: Int) {
         let from = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-Double(hours) * 3600))
         var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels/\(String(format: "%09d", mmsi))/track?from=\(from)")!)

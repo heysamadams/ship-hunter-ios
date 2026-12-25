@@ -95,7 +95,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             let l = MLNLineStyleLayer(identifier: id, source: trails)
             l.lineColor = color
             l.lineWidth = NSExpression(forConstantValue: width)
-            l.lineOpacity = NSExpression(forKeyPath: "op")
             l.lineCap = NSExpression(forConstantValue: "round")
             l.lineJoin = NSExpression(forConstantValue: "round")
             style.addLayer(l)
@@ -337,12 +336,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         guard let store, !store.inBackground, let trailSrc else { return }
         var lines: [MLNPolylineFeature] = []
         let now = Date()
-        for (pts, color, hours, fade) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours, true),
-                                          (store.heliTrailPoints, Self.heliTrailColor, store.settings.heliTrailHours, false)] {
-            for s in Trail.strokes(pts, now: now, hours: hours, fade: fade) {
-                var c = s.coords
+        for (pts, color, hours) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours),
+                                    (store.heliTrailPoints, Self.heliTrailColor, store.settings.heliTrailHours)] {
+            for var c in Trail.strokes(pts, now: now, hours: hours) {
                 let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
-                l.attributes = ["color": color, "op": s.opacity]   // hex, like the ship vectors
+                l.attributes = ["color": color]   // hex, like the ship vectors
                 lines.append(l)
             }
         }

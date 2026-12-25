@@ -32,7 +32,8 @@ final class AppSettings {
     var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
     /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6 (Sam).
     var heliTrailHours: Int { didSet { d.set(heliTrailHours, forKey: "trhclr") } }
-    /// How far back the ship's go: 2, 6, 12 or 24 hours (Sam). Past 2 hours they fade.
+    /// How far back the ship's go: 3, 6, 12, 18 or 24 hours (Sam).
+    static let shipTrailChoices = [3, 6, 12, 18, 24]
     var trailHours: Int { didSet { d.set(trailHours, forKey: "trhrs") } }
 
     // Display
@@ -137,7 +138,7 @@ final class AppSettings {
         courseLineOn = b("cline", true)
         shipTrailOn = b("trship", true)
         heliTrailOn = b("trheli", true)
-        trailHours = i("trhrs", 2)
+        trailHours = Self.shipTrailChoices.contains(i("trhrs", 3)) ? i("trhrs", 3) : 3     // earlier test builds had 2
         heliTrailHours = i("trhclr", 2)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)

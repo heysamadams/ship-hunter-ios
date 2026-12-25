@@ -250,7 +250,7 @@ final class AppStore {
         shipTrails[id, default: .ship].add(r.coord, at: r.time)
     }
 
-    /// One small request when a ship is selected (about 2 KB for 2 hours). After that the trail grows from what the app hears anyway.
+    /// One small request when a ship is selected (a few KB). After that the trail grows from what the app hears anyway.
     private func fetchShipHistory() {
         historyTask?.cancel()
         if shipHistory?.mmsi != selectedID { shipHistory = nil }

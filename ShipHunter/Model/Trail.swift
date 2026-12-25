@@ -80,31 +80,18 @@ struct Trail: Codable {
         return (dx * dx + dy * dy).squareRoot()
     }
 
-    /// The trail as lines to draw: split at gaps, and by age. The last 2 hours are solid; with `fade`, older parts fade in
-    /// steps, so a ferry's day of crossings stays readable.
-    static func strokes(_ pts: [TrailPoint], now: Date, hours: Int, fade: Bool = true) -> [(coords: [CLLocationCoordinate2D], opacity: Double)] {
-        let t1 = now.timeIntervalSince1970, from = t1 - Double(hours) * 3600
-        func band(_ p: TrailPoint) -> Int {
-            let h = (t1 - p.t) / 3600
-            return h <= 2 || !fade ? 0 : 1 + min(6, Int((h - 2) / 22 * 7))
-        }
-        var out: [(coords: [CLLocationCoordinate2D], opacity: Double)] = []
-        var run: [CLLocationCoordinate2D] = [], runBand = 0
-        func flush() {
-            if run.count > 1 { out.append((run, runBand == 0 ? 1 : 0.75 - Double(runBand - 1) * 0.08)) }
-            run = []
-        }
+    /// The last `hours` of the trail as lines to draw, split at gaps.
+    static func strokes(_ pts: [TrailPoint], now: Date, hours: Int) -> [[CLLocationCoordinate2D]] {
+        let from = now.timeIntervalSince1970 - Double(hours) * 3600
+        var out: [[CLLocationCoordinate2D]] = [], run: [CLLocationCoordinate2D] = []
         for p in pts where p.t >= from {
-            let b = band(p)
-            if p.gap { flush() }
-            else if !run.isEmpty, b != runBand {
-                run.append(p.coord)     // the older band runs up to this point, the newer one starts from it
-                flush()
+            if p.gap {
+                if run.count > 1 { out.append(run) }
+                run = []
             }
-            runBand = b
             run.append(p.coord)
         }
-        flush()
+        if run.count > 1 { out.append(run) }
         return out
     }
 
