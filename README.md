@@ -45,7 +45,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship panel: icon, name, source and age, then the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
-- Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Source and Messages Received (decoded or raw).
+- Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
 - gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
   Undo takes back the last stroke, erase or clear, Erase removes the strokes you touch, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.

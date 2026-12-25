@@ -57,7 +57,7 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Source", value: "Open Waters · Live")
+                        LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
                     }
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
@@ -386,7 +386,7 @@ struct CellSourceView: View {
                 NavigationLink("Diagnostics") { CellDiagnosticsView() }
             }
         }
-        .navigationTitle("Cellular AIS Source")
+        .navigationTitle("Cellular AIS Connection")
         .onAppear { tokenAtOpen = settings.cellToken }
         .onDisappear { if settings.cellToken != tokenAtOpen { store.restartCell() } }   // reconnect with the new token
     }
