@@ -284,7 +284,7 @@ struct TopStrip: View {
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
-    /// The icon and its colours are the first version's and the prototype's (28 pt, #E9ECEF at night, #1B2230 by day, blue while following),
+    /// The icon's colours are the first version's and the prototype's (#E9ECEF at night, #1B2230 by day, blue while following),
     /// on a glass button that is square and as tall as the pills.
     private var locateButton: some View {
         let on = store.followMe
@@ -697,28 +697,31 @@ struct Icon24: View {
     }
 }
 
-/// The prototype's locate icon: a ring with four ticks (crosshair), stroke 2.2 in a 24 grid.
-/// The prototype's ticks poked through the ring and left bumps inside it; these don't (Sam).
-/// A Shape, always as wide as it is high and in the middle, so the live glass can't stretch or shift it like a Canvas.
+/// The locate icon, like ForeFlight's button that the prototype's was styled after: a ring with four lines pointing in (Sam, 2026-12-25).
+/// In a 28 pt box the ring is 22 pt across. Every edge lands on a whole pixel, so the four sides are drawn exactly alike.
 struct CrosshairGlyph: View {
     let side: CGFloat
     var body: some View {
-        Crosshair()
-            .stroke(style: StrokeStyle(lineWidth: 2.2 * side / 24, lineCap: .round))
-            .frame(width: side, height: side)
+        let k = side / 28
+        ZStack {
+            Circle().strokeBorder(lineWidth: 2.5 * k)
+            CrosshairLines().fill()
+        }
+        .frame(width: 22 * k, height: 22 * k)
+        .frame(width: side, height: side)
     }
 }
 
-private struct Crosshair: Shape {
+/// Four lines from the ring towards the middle, in a 22 grid: 2 wide, ending 4.5 from the centre.
+private struct CrosshairLines: Shape {
     func path(in rect: CGRect) -> Path {
-        let k = min(rect.width, rect.height) / 24
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        var p = Path(ellipseIn: CGRect(x: c.x - 6.5 * k, y: c.y - 6.5 * k, width: 13 * k, height: 13 * k))
-        let ways: [(CGFloat, CGFloat)] = [(0, -1), (0, 1), (-1, 0), (1, 0)]
-        for (dx, dy) in ways {   // start inside the ring's own stroke (5.4 to 7.6), so its inner edge stays a clean circle
-            p.move(to: CGPoint(x: c.x + dx * 7.2 * k, y: c.y + dy * 7.2 * k))
-            p.addLine(to: CGPoint(x: c.x + dx * 9.5 * k, y: c.y + dy * 9.5 * k))
-        }
+        let k = min(rect.width, rect.height) / 22
+        let w = 2 * k, from = 4.5 * k, long = 5 * k   // the outer end is hidden under the ring
+        var p = Path()
+        p.addRect(CGRect(x: rect.midX - w / 2, y: rect.midY - from - long, width: w, height: long))
+        p.addRect(CGRect(x: rect.midX - w / 2, y: rect.midY + from, width: w, height: long))
+        p.addRect(CGRect(x: rect.midX - from - long, y: rect.midY - w / 2, width: long, height: w))
+        p.addRect(CGRect(x: rect.midX + from, y: rect.midY - w / 2, width: long, height: w))
         return p
     }
 }

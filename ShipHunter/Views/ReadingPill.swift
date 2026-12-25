@@ -163,8 +163,8 @@ struct PillBody<S: InsettableShape>: ViewModifier {
 }
 
 /// A glass button with one icon: the locate button (square, as tall as the pills) and the ship panel's X (round, like Apple's own).
-/// The icon lies on top of the glass, not in it: glass redraws what is inside it with its own effects,
-/// and the locate icon no longer looked the way it did on the drawn button (Sam).
+/// The icon is part of what the glass is applied to, like on the map buttons: live glass moves and stretches under a finger,
+/// and an icon laid over it would stay behind and look off centre.
 struct GlassIconButton<Icon: View>: View {
     let name: LocalizedStringKey
     let size: ReadingSize
@@ -177,11 +177,10 @@ struct GlassIconButton<Icon: View>: View {
         let side = round ? 44 * size.k : size.pillHeight
         let shape = RoundedRectangle(cornerRadius: round ? side / 2 : size.radius, style: round ? .circular : .continuous)
         Button(action: action) {
-            Color.clear
+            icon()
                 .frame(width: side, height: side)
+                .background(tint ?? .clear, in: shape)
                 .modifier(PillBody(shape: shape, isButton: true))
-                .overlay { shape.fill(tint ?? .clear) }
-                .overlay { icon() }
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
