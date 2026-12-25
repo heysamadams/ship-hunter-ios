@@ -66,6 +66,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Receive AIS in Background")
                             Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
+                            Text("Uses More Battery").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 } header: { Text("Receiver") } footer: {
