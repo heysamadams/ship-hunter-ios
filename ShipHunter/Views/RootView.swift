@@ -193,7 +193,7 @@ struct MapScreen: View {
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(22)
-                        .padding(.top, 140)   // below the top menu
+                        .padding(.top, 146)   // below the top menu
                         .transition(.opacity)
                 }
             }
@@ -329,7 +329,7 @@ struct TopStrip: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, size.margin)
-                .padding(.top, 8)
+                .padding(.top, 14)   // the same as below the pills, grab bar included: 5 + 5 + 4 (Sam)
                 .transition(.opacity)
             }
             Capsule().fill(ink.grab)
