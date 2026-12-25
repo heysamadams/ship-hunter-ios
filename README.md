@@ -62,6 +62,11 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Cellular AIS always pauses off screen, so it uses no cellular data there. It uses more battery. Swiping the app away stops it.
   When it's off, the app hangs up from the receiver as it leaves the screen, so it doesn't hold one of the 4 connections.
 
+- Open Waters Seamap (Settings › Testing, off by default, a test): shows the Open Waters Seamap instead of the Esri chart, with its own depths, buoys,
+  lights and lanes. The app loads their live style and tiles, fixes two things that MapLibre on iOS handles differently, and makes the night colours
+  (`ShipHunter/Map/Seamap.swift`). Shipping Lanes and Depth Lines still work. **Their tiles are free for non-commercial use only**
+  (https://openwaters.io/license/), so ask Open Waters before using it for work. Not for navigation.
+
 ## Not in v0.1 yet (from the prototype)
 Offline chart download for the BC coast, depth contours, pilot stations, north-coast routes, control zones,
 the two-finger measure tool, Export and Import Settings, and the World Magnetic Model

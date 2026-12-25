@@ -15,7 +15,7 @@ enum Seamap {
                              "TSS-separation-boundary", "TSS-separation-line"]
 
     private static func file(dark: Bool) -> URL {
-        URL.applicationSupportDirectory.appending(path: "Seamap/\(dark ? "night" : "day").json")
+        URL.cachesDirectory.appending(path: "Seamap/\(dark ? "night" : "day").json")
     }
 
     /// The saved style, or nil before the first download.
@@ -30,34 +30,67 @@ enum Seamap {
         req.timeoutInterval = 20
         req.setValue(CellFeed.userAgent, forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200, let nightData = night(data) else { throw URLError(.badServerResponse) }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200,
+              let day = adapt(data, dark: false), let night = adapt(data, dark: true) else { throw URLError(.badServerResponse) }
         try FileManager.default.createDirectory(at: file(dark: true).deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: file(dark: false), options: .atomic)
-        try nightData.write(to: file(dark: true), options: .atomic)
+        try day.write(to: file(dark: false), options: .atomic)
+        try night.write(to: file(dark: true), options: .atomic)
     }
 
-    // MARK: - Night version
+    // MARK: - Changes to the style
 
-    /// Seamap only comes in day colours. This gives every colour in the style the same treatment that
-    /// `MapController.applyAppearance` gives the Esri tiles at night. Returns nil if the data isn't a map style.
-    static func night(_ data: Data) -> Data? {
+    /// Makes the web style work in MapLibre on the iPad, and gives it night colours, which it doesn't have itself.
+    /// Returns nil if the data isn't a map style.
+    static func adapt(_ data: Data, dark: Bool) -> Data? {
         guard var style = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let layers = style["layers"] as? [[String: Any]] else { return nil }
         style["layers"] = layers.map { layer in
             var layer = layer
-            if var paint = layer["paint"] as? [String: Any] {
-                for (key, value) in paint where key.hasSuffix("-color") { paint[key] = darken(value) }
-                layer["paint"] = paint
-            }
+            if let layout = layer["layout"] as? [String: Any] { layer["layout"] = adaptLayout(layout) }
+            if dark { layer["paint"] = nightPaint(layer) }
             return layer
         }
         return try? JSONSerialization.data(withJSONObject: style)
     }
 
+    private static func adaptLayout(_ layout: [String: Any]) -> [String: Any] {
+        var layout = layout
+        // MapLibre on iOS doesn't know "icon-overlap" and would hide most lights, marks and lane arrows.
+        for kind in ["icon", "text"] {
+            if let overlap = layout.removeValue(forKey: "\(kind)-overlap") as? String {
+                layout["\(kind)-allow-overlap"] = overlap == "always"
+            }
+        }
+        // Symbols name a list of images and use the first one that exists. Until the symbols are downloaded, MapLibre
+        // on iOS takes the first of the list, so buoys, whose list starts with one that is empty for most, didn't show.
+        if var images = layout["icon-image"] as? [Any], images.first as? String == "coalesce", images.count > 2,
+           let first = images[1] as? [Any], let choice = first.last as? [Any],
+           choice.first as? String == "case", choice.last as? String == "" {
+            images.remove(at: 1)
+            layout["icon-image"] = images
+        }
+        return layout
+    }
+
+    /// Every colour gets the treatment that `MapController.applyAppearance` gives the Esri tiles at night.
+    private static func nightPaint(_ layer: [String: Any]) -> [String: Any] {
+        var paint = layer["paint"] as? [String: Any] ?? [:]
+        // Colours that the style leaves out are black.
+        let inks = ["line": "line-color", "circle": "circle-color", "symbol": "text-color"]
+        if let type = layer["type"] as? String, let ink = inks[type], paint[ink] == nil { paint[ink] = "black" }
+        // Strong colours of the chart itself (lanes, ferries, light sectors) stay: they read well on dark water.
+        let keepStrong = layer["source"] as? String == "seamap"
+        for (key, value) in paint where key.hasSuffix("-color") { paint[key] = darken(value, keepStrong: keepStrong) }
+        // The dotted blue of lakes and unsurveyed water is an image, so it can only be faded.
+        if (paint["fill-pattern"] as? String)?.hasSuffix(":unsurveyed") == true { paint["fill-opacity"] = 0.35 }
+        return paint
+    }
+
     /// A colour, or an expression with colours in it. Other words in an expression are left alone.
-    private static func darken(_ value: Any) -> Any {
-        if let list = value as? [Any] { return list.map(darken) }
+    private static func darken(_ value: Any, keepStrong: Bool) -> Any {
+        if let list = value as? [Any] { return list.map { darken($0, keepStrong: keepStrong) } }
         guard let text = value as? String, let c = rgba(text) else { return value }
+        if keepStrong, max(c.r, c.g, c.b) - min(c.r, c.g, c.b) > 0.4 { return value }
         // Hue turned by 180°, 40% less saturation, then lightness inverted between 0.815 and 0.05.
         let sum = c.r + c.g + c.b, grey = sum / 3
         let out = [c.r, c.g, c.b].map { v -> Int in
