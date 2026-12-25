@@ -88,7 +88,11 @@ final class ReceiverClient {
             tcp.keepaliveInterval = 5
             tcp.keepaliveCount = 3                 // hunter switched off: noticed in about 25 s
             let params = NWParameters(tls: nil, tcp: tcp)
-            params.requiredInterfaceType = .wifi   // the receiver is on its own Wi-Fi network
+            // The receiver is on its own Wi-Fi network. Keep it off cellular, but don't *require*
+            // Wi-Fi: with a manual Wi-Fi address and the Router left blank (so cellular internet keeps
+            // working), iOS treats that Wi-Fi as having no route out and a Wi-Fi-only connection can
+            // sit waiting forever. The address's own subnet route still sends it over Wi-Fi.
+            params.prohibitedInterfaceTypes = [.cellular]
             let c = NWConnection(host: NWEndpoint.Host(w.host), port: port, using: params)
             connection = c
             c.stateUpdateHandler = { [weak self] st in
@@ -98,8 +102,17 @@ final class ReceiverClient {
                 case .failed(let e): self.lost(c, e.localizedDescription)
                 case .waiting(let e):
                     // iOS reports a blocked Local Network permission as "Network is down" (error 50).
-                    let denied = c.currentPath?.unsatisfiedReason == .localNetworkDenied
-                    self.lost(c, denied ? "Allow Local Network in iPad Settings" : e.localizedDescription)
+                    if c.currentPath?.unsatisfiedReason == .localNetworkDenied {
+                        self.lost(c, "Allow Local Network in iPad Settings")
+                    } else {
+                        // Other waits can clear on their own (iOS still settling a manual Wi-Fi
+                        // address): show why, and give it 8 s before starting over.
+                        self.report(.failed("Waiting: " + e.localizedDescription))
+                        self.queue.asyncAfter(deadline: .now() + 8) { [weak self] in
+                            guard let self, self.connection === c, c.state != .ready else { return }
+                            self.lost(c, e.localizedDescription)
+                        }
+                    }
                 default: break
                 }
             }
