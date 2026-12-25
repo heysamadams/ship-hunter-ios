@@ -152,10 +152,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.6, under: true))
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
-        // Names (images, beside the icon). Names show from zoom 10 (was 13: Sam asked for 3 taps of the minus button further out, 1 zoom level a tap);
+        // Names (images, beside the icon). Moving ships: names from zoom 10 (3 minus taps further out than before, 1 zoom level a tap; Sam).
+        // Anchored/moored ships: zoom 13 as before, to keep anchorages uncluttered (Sam);
         // the selected ship always. Other names skip any spot where they'd cover another name, so busy
         // anchorages like English Bay don't turn into a pile of labels. The ship icons always show.
-        for (id, src, pred, minZ) in [("names", ships, "sel == NO", 10.0), ("pnames", parked, "sel == NO", 10.0), ("selname", ships, "sel == YES", 0.0)] {
+        for (id, src, pred, minZ) in [("names", ships, "sel == NO", 10.0), ("pnames", parked, "sel == NO", 13.0), ("selname", ships, "sel == YES", 0.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             l.predicate = NSPredicate(format: pred)
             configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
