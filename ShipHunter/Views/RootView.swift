@@ -293,9 +293,7 @@ struct TopStrip: View {
                 .frame(width: 28 * size.k, height: 28 * size.k)
                 .foregroundStyle(store.followMe ? blue : ink.value)
                 .frame(width: size.pillHeight, height: size.pillHeight)
-                .background(store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : .clear, in: shape)
-                .background { PillGlass(shape: shape) }
-                .overlay { PillRim(shape: shape) }
+                .modifier(PillBody(shape: shape, tint: store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : nil, isButton: true))
                 .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(.plain)

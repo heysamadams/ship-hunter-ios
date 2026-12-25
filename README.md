@@ -41,6 +41,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Pull-down row (glass, only with a ship selected): ship's name, DCT (straight bearing to the ship, °M), DST and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over DCT, true COG over DST, GS over ETE.
   Swipe it up to tuck it away, tap or swipe down to bring it back.
   Settings › Display › Matt's Magenta (off by default) shows DCT in the colour of the course line.
+  Settings › Display › Real Glass Pills (trial, iPadOS 26) switches the pills, the X and the locate button between Apple's Liquid Glass and the drawn look.
 - Ships: our receiver (AIS, blue chip) has priority over Cellular AIS (CELL, green chip) for 3 minutes.
   A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
   (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).

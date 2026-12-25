@@ -135,6 +135,14 @@ struct SettingsView: View {
                             Text("DCT in the Same Color as the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    if #available(iOS 26.0, *) {   // trial, until Sam picks one of the two looks
+                        Toggle(isOn: $s.realGlassPills) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Real Glass Pills (Trial)")
+                                Text("Off Shows the Drawn Pills").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     LabeledContent("Clock Time") {
                         Picker("Clock Time", selection: $s.clockZulu) {
                             Text("Local").tag(false)

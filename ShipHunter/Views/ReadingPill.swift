@@ -74,8 +74,7 @@ struct ReadingPill: View {
         }
         .frame(height: size.pillHeight)
         .clipShape(shape)
-        .background { PillGlass(shape: shape) }
-        .overlay { PillRim(shape: shape) }
+        .modifier(PillBody(shape: shape))
         .accessibilityElement(children: .combine)
     }
 
@@ -144,8 +143,27 @@ struct LabeledReading<Pills: View>: View {
     }
 }
 
-/// The glass body of a pill. It is painted, not Apple's glassEffect, because pills sit on top of glass panels
-/// and iOS does not refract glass through glass.
+/// What a pill, the X and the locate button are made of. Trial (Sam, 2026-12-25): Apple's own Liquid Glass on
+/// iPadOS 26, with Settings › Display › Real Glass Pills to go back to the drawn look and compare the two.
+struct PillBody<S: InsettableShape>: ViewModifier {
+    let shape: S
+    var tint: Color? = nil    // the locate button while it follows the helicopter
+    var isButton = false      // only buttons react to a touch
+    @Environment(AppSettings.self) private var settings
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), settings.realGlassPills {
+            content.glassEffect(.regular.tint(tint).interactive(isButton), in: shape)
+        } else {
+            content
+                .background(tint ?? .clear, in: shape)
+                .background { PillGlass(shape: shape) }
+                .overlay { PillRim(shape: shape) }
+        }
+    }
+}
+
+/// The drawn glass body of a pill: older iPadOS, or Real Glass Pills switched off.
 struct PillGlass<S: InsettableShape>: View {
     let shape: S
     @Environment(\.colorScheme) private var scheme

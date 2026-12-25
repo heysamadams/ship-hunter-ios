@@ -74,8 +74,7 @@ struct ShipPanel: View {
                 .font(.system(size: 18 * size.k, weight: .bold))
                 .foregroundStyle(ink.value)
                 .frame(width: size.pillHeight, height: size.pillHeight)
-                .background { PillGlass(shape: shape) }
-                .overlay { PillRim(shape: shape) }
+                .modifier(PillBody(shape: shape, isButton: true))
                 .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(.plain)
