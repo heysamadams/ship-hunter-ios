@@ -140,6 +140,25 @@ def pair(rows, old):
         partner[i] = j; used.add(j)
     return partner
 
+def name_lighthouses(rows, old, gone):
+    """Names the lights in lighthouses.json. Old marks that get or lose a name are taken off and put back; those come back as extra rows."""
+    here = re.sub(r'[^/]*$', '', __file__)
+    left = [o for o in old if o['k'] != 'buoy' and not any(o is g for g in gone)]
+    named = {}
+    for house in json.load(open(here + 'lighthouses.json', encoding='utf8')):
+        lights = [(metres(house, x), i, x) for i, x in enumerate([r for r in rows if r['mark']['k'] != 'buoy'] + left)]
+        far, _, x = min(lights)
+        if far < 250 and 'mark' in x: x['mark']['name'] = house['name']
+        elif far < 250: named[id(x)] = house['name']
+        elif 'light' in house:      # not on the map yet; without a colour it is a tower whose light is out
+            kind = {'k': 'light', 'icon': 'light', 'flare': house['light']} if house['light'] else {'k': 'beacon', 'icon': 'beacon'}
+            rows.append(dict(house, mark=dict(kind, name=house['name'])))
+        else: print('no light on the map for', house['name'])
+    again = [o for o in left if id(o) in named or 'name' in o]
+    gone += again
+    return [dict(lat=o['lat'], lon=o['lon'], mark=dict({k: v for k, v in o.items() if k not in ('lat', 'lon', 'name')},
+                                                       **({'name': named[id(o)]} if id(o) in named else {}))) for o in again]
+
 def add(tile, name, props, px, py):
     layer = next((l for l in tile.layers if l.name == name), None)
     if layer is None: layer = tile.layers.add(name=name, version=2, extent=4096)
@@ -160,15 +179,34 @@ def tiles_for(lon, lat, z, edge=80):
         for ty in {int(y + d / 4096) for d in (-edge, edge)}:
             yield (z, tx, ty), round((x - tx) * 4096), round((y - ty) * 4096)
 
-def main(pdf, marks, out):
-    listed, problems = read(pdf)
-    for row, line in problems: print('no position:', row, line)
-    rows = [dict(r, mark=mark(r)) for r in listed if COAST[0] <= float(r['no']) <= COAST[1] and mark(r)]
-    with open(marks, 'rb') as f:
-        source = MmapSource(f); reader = Reader(source); header = reader.header(); about = reader.metadata()
+def load(path):
+    """All tiles of a map file, opened up, with its header and its description."""
+    with open(path, 'rb') as f:
+        source = MmapSource(f); reader = Reader(source)
         tiles = {}
         for zxy, data in all_tiles(source):
             tiles[zxy] = vector_tile_pb2.tile(); tiles[zxy].ParseFromString(gzip.decompress(data))
+        return tiles, reader.header(), reader.metadata()
+
+def save(path, tiles, header, about, added):
+    """Writes the tiles as a map file. Its bounds grow to hold the added points."""
+    header = {k: v for k, v in header.items() if not k.endswith(('_offset', '_length', '_count'))}
+    for side, edge in (('lon', min), ('lat', min), ('lon', max), ('lat', max)):
+        key = f'{edge.__name__}_{side}_e7'
+        header[key] = edge([header[key]] + [round(r[side] * 1e7) for r in added])
+    about.pop('tilestats', None)
+    with open(path, 'wb') as f:
+        writer = Writer(f)
+        for zxy in sorted(tiles, key=lambda t: zxy_to_tileid(*t)):
+            if any(layer.features for layer in tiles[zxy].layers):
+                writer.write_tile(zxy_to_tileid(*zxy), gzip.compress(tiles[zxy].SerializeToString(), mtime=0))
+        writer.finalize(header, about)
+
+def main(pdf, marks, out):
+    listed, problems = read(pdf)
+    for row, line in problems: print('no position:', row, line)
+    rows = [dict(r, mark=dict(mark(r), cg=1)) for r in listed if COAST[0] <= float(r['no']) <= COAST[1] and mark(r)]
+    tiles, header, about = load(marks)
     top = header['max_zoom']
     old = {}
     for (z, x, y), tile in tiles.items():
@@ -182,6 +220,7 @@ def main(pdf, marks, out):
     gone = [old[j] for j in partner.values()] + [o for o in old if o.get('cg')]
     gone += [o for o in old if o['k'] == 'light' and o not in gone and     # the old map had some lights twice
              any(r['mark']['k'] == 'light' and o.get('flare') in r['lights'] and metres(r, o) < 25 for r in rows)]
+    rows += name_lighthouses(rows, old, gone)
     for (z, x, y), tile in tiles.items():
         pixel = 40075017 * math.cos(math.radians(50)) / 2 ** z / 4096
         for layer in tile.layers:
@@ -191,23 +230,13 @@ def main(pdf, marks, out):
     for r in rows:
         for z in range(FIRST_ZOOM, top + 1):
             for zxy, px, py in tiles_for(r['lon'], r['lat'], z):
-                add(tiles.setdefault(zxy, vector_tile_pb2.tile()), 'marks', dict(r['mark'], cg=1), px, py)
-    header = {k: v for k, v in header.items() if not k.endswith(('_offset', '_length', '_count'))}
-    for side, edge in (('lon', min), ('lat', min), ('lon', max), ('lat', max)):
-        key = f'{edge.__name__}_{side}_e7'
-        header[key] = edge([header[key]] + [round(r[side] * 1e7) for r in rows])
+                add(tiles.setdefault(zxy, vector_tile_pb2.tile()), 'marks', r['mark'], px, py)
     if CREDIT not in about['attribution']: about['attribution'] += ' ' + CREDIT
     about['vector_layers'][0]['fields'].update(cg='Number', name='String', place='String')
-    about.pop('tilestats', None)
-    with open(out, 'wb') as f:
-        writer = Writer(f)
-        for zxy in sorted(tiles, key=lambda t: zxy_to_tileid(*t)):
-            if any(layer.features for layer in tiles[zxy].layers):
-                writer.write_tile(zxy_to_tileid(*zxy), gzip.compress(tiles[zxy].SerializeToString(), mtime=0))
-        writer.finalize(header, about)
+    save(out, tiles, header, about, rows)
     symbols = json.load(open(re.sub(r'[^/]*$', '', __file__) + '../ShipHunter/Map/Files/map-symbols.json'))
     for icon in sorted({r['mark']['icon'] for r in rows} - set(symbols)): print('no such symbol:', icon)
-    kinds = collections.Counter(r['mark']['k'] for r in rows)
+    kinds = collections.Counter(r['mark']['k'] for r in rows if r['mark'].get('cg'))
     print(f"{kinds['light']} lights and {kinds['buoy']} buoys in the list; {len(partner)} of them were on the map already")
 
 if __name__ == '__main__': main(*sys.argv[1:])
