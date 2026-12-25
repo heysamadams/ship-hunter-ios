@@ -85,11 +85,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             if under { l.lineOpacity = NSExpression(forConstantValue: 0.85) }
             return l
         }
-        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
-        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
         // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
         style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
+        // Distance rings draw over the course line (Sam)
+        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
+        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
 
         // Ship course vectors: 6 minutes ahead, type colour (prototype)
         let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
