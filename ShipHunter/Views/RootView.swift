@@ -532,7 +532,7 @@ struct ScratchpadButton: View {
                 .contentShape(Rectangle().inset(by: -14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(open ? "Close Scratchpad" : "Scratchpad")
+        .accessibilityLabel(open ? "Close gPad" : "gPad")
     }
 }
 
