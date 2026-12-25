@@ -35,6 +35,7 @@ struct ReadingPill: View {
     let value: String
     let cap: Cap
     let size: ReadingSize
+    var tint: Color? = nil   // only for Matt's Magenta; every other number is plain
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -42,7 +43,7 @@ struct ReadingPill: View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         HStack(spacing: 0) {
             number
-                .foregroundStyle(ReadingInk(dark: dark).value)
+                .foregroundStyle(tint ?? ReadingInk(dark: dark).value)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.horizontal, 5 * size.k)
                 .frame(minWidth: size.pillWidth - (capText.isEmpty ? 0 : size.cap))

@@ -35,6 +35,8 @@ final class AppSettings {
     var clockOn: Bool { didSet { d.set(clockOn, forKey: "clktop") } }
     var clockZulu: Bool { didSet { d.set(clockZulu, forKey: "clkz") } }
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
+    /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
+    var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
@@ -65,7 +67,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
 
@@ -89,7 +91,7 @@ final class AppSettings {
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn
+        scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         cellOn = fresh.cellOn
@@ -124,6 +126,7 @@ final class AppSettings {
         clockOn = b("clktop", false)
         clockZulu = b("clkz", false)
         scratchpadOn = b("pad", false)
+        mattsMagenta = b("mattmag", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes

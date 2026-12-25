@@ -37,6 +37,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
 - Pull-down row (glass, only with a ship selected): ship's name, DCT (straight bearing to the ship, °M), DIST and ETE.
   Swipe it up to tuck it away, tap or swipe down to bring it back.
+  Settings › Display › Matt's Magenta (off by default) shows DCT in the colour of the course line.
 - Ships: our receiver (AIS, blue chip) has priority over Cellular AIS (CELL, green chip) for 3 minutes.
   Signal age turns amber at 1 minute, and the ship fades with a dashed ring at 3 minutes.
   Anchored and moored ships, and ship names, are hidden below zoom 13. The selected ship always shows.

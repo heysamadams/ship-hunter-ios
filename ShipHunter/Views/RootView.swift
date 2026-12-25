@@ -308,7 +308,7 @@ struct TopStrip: View {
                         .lineLimit(2).minimumScaleFactor(0.7)
                         .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
                     LabeledReading(label: "DCT", size: size, labelWidth: 42) {
-                        ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size)
+                        ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
                     }
                     LabeledReading(label: "DIST", size: size, labelWidth: 49) {
                         ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)

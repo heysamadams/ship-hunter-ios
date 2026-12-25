@@ -101,6 +101,12 @@ struct SettingsView: View {
                 Section("Display") {
                     Toggle("Scratchpad (Button on the Map)", isOn: $s.scratchpadOn)
                     Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
+                    Toggle(isOn: $s.mattsMagenta) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Matt’s Magenta")
+                            Text("DCT in the Same Color as the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     LabeledContent("Clock Time") {
                         Picker("Clock Time", selection: $s.clockZulu) {
                             Text("Local").tag(false)
