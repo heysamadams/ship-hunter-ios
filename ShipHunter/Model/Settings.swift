@@ -14,8 +14,11 @@ final class AppSettings {
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
+    var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }
 
     // Helicopter
+    /// Picked by hand on each iPad. Not in `keys`: a settings file from the other helicopter must not change it.
+    var tailNumber: TailNumber { didSet { d.set(tailNumber.rawValue, forKey: "tail") } }
     var locateMode: LocateMode { didSet { d.set(locateMode.rawValue, forKey: "tu") } }
     var panMode: PanMode { didSet { d.set(panMode.rawValue, forKey: "panup") } }
     var trackVectorOn: Bool { didSet { d.set(trackVectorOn, forKey: "ptron") } }
@@ -28,9 +31,13 @@ final class AppSettings {
     // Display
     var appearance: Appearance { didSet { d.set(appearance.rawValue, forKey: "appear") } }
     var keepScreenOn: Bool { didSet { d.set(keepScreenOn, forKey: "wake") } }
-    var clockOn: Bool { didSet { d.set(clockOn, forKey: "clk") } }
+    /// Shows the clock in place of the tail number. New key, not the prototype's "clk": that one was on by default
+    /// and would hide the tail number on iPads that already have it saved.
+    var clockOn: Bool { didSet { d.set(clockOn, forKey: "clktop") } }
     var clockZulu: Bool { didSet { d.set(clockZulu, forKey: "clkz") } }
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
+    /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
+    var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
@@ -61,7 +68,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
 
@@ -82,10 +89,11 @@ final class AppSettings {
         for (k, v) in s where Self.keys.contains(k) { d.set(v, forKey: k) }
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showShipNames = fresh.showShipNames
+        oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn
+        scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         cellOn = fresh.cellOn
@@ -106,6 +114,8 @@ final class AppSettings {
         showLanes = b("lanes", true)
         showShipNames = b("labels", true)
         showDepth = b("depth", true)
+        oldAfterMin = i("oldmin", 10)
+        tailNumber = TailNumber(rawValue: s("tail", "")) ?? .gtvv
         locateMode = LocateMode(rawValue: s("tu", "forward")) ?? .forward
         panMode = PanMode(rawValue: s("panup", "trackup")) ?? .trackUp
         trackVectorOn = b("ptron", true)
@@ -116,9 +126,10 @@ final class AppSettings {
         courseLineOn = b("cline", true)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)
-        clockOn = b("clk", true)
+        clockOn = b("clktop", false)
         clockZulu = b("clkz", false)
-        scratchpadOn = b("pad", true)
+        scratchpadOn = b("pad", false)
+        mattsMagenta = b("mattmag", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes
@@ -140,9 +151,14 @@ final class AppSettings {
         cellMaxAgeMin = i("cxage", 15)
         cellMaxShips = i("cxmax", 400)
         demoMode = b("demo", false)
+        Ship.oldAfter = Double(oldAfterMin) * 60
     }
 }
 
+enum TailNumber: String, CaseIterable, Identifiable {
+    case gtvv = "C-GTVV", gtvd = "C-GTVD"
+    var id: String { rawValue }
+}
 enum LocateMode: String, CaseIterable, Identifiable {
     case forward, centred
     var id: String { rawValue }

@@ -76,9 +76,10 @@ struct Fmt {
         let v = nm * s.distanceUnit.factor
         return (String(format: "%.1f", v), s.distanceUnit.rawValue)  // always 0.1 (Sam, 2026-12-18)
     }
-    func speed(_ kn: Double) -> (String, String) {
+    /// One decimal below 10 and none above, unless `decimals` says otherwise.
+    func speed(_ kn: Double, decimals: Int? = nil) -> (String, String) {
         let v = kn * s.speedUnit.factor
-        return (v < 10 ? String(format: "%.1f", v) : String(format: "%.0f", v), s.speedUnit.label)
+        return (String(format: "%.\(decimals ?? (v < 10 ? 1 : 0))f", v), s.speedUnit.label)
     }
     /// Time to target, split into number and small unit.
     func time(hours h: Double?) -> (String, String) {

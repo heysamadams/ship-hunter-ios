@@ -90,8 +90,10 @@ struct Ship: Identifiable {
     }
     var report: Report? { source == .ais ? (direct ?? cell) : (cell ?? direct) }
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
-    var isOld: Bool { age >= 180 }
-    var isWarn: Bool { age >= 60 && age < 180 }
+    /// Seconds without a signal before a ship is marked as old. Kept in step with Settings › Map by `AppSettings`.
+    static var oldAfter: TimeInterval = 600
+    var isOld: Bool { age >= Self.oldAfter }
+    var isWarn: Bool { age >= 60 && !isOld }
     var displayName: String { (name?.isEmpty == false) ? name! : "MMSI \(id)" }
     var statusText: String? { navStatus.flatMap { navStatusText[$0] } }
     var isParked: Bool {

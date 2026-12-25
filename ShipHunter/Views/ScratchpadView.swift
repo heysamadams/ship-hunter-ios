@@ -122,7 +122,7 @@ struct ScratchpadPanel: View {
     }
 }
 
-/// "Scratchpad", or the selected ship's time to target and distance, because the pad covers the ship panel.
+/// "gPad" (the scratchpad's name in the app, Sam), or the selected ship's time to target and distance, because the pad covers the ship panel.
 private struct PadTitle: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
@@ -145,7 +145,7 @@ private struct PadTitle: View {
                 }
             }
         } else {
-            Text("Scratchpad").font(.system(size: 24, weight: .heavy))
+            Text("gPad").font(.system(size: 24, weight: .heavy))
         }
     }
 
