@@ -19,6 +19,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var heliSrc: MLNShapeSource?
     private var markSrc: MLNShapeSource?
     private var ignoreRegionChange = false
+    private weak var pan: UIPanGestureRecognizer?   // MapLibre's own one-finger drag
+    private var lockedDrag = CGPoint.zero           // how far the map has been pulled while locating
+    private var dragging: Bool { pan?.state == .began || pan?.state == .changed }
     var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
     var markToShow: SavedTime?
 
@@ -43,14 +46,13 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             tap.require(toFail: g)
         }
         mv.addGestureRecognizer(tap)
-        // Two-finger measure (prototype, ForeFlight style): hold two fingers still for 0.3 s.
-        // Moving them more than 14 pt first is a normal pinch-zoom instead.
-        let hold = UILongPressGestureRecognizer(target: self, action: #selector(measureHold(_:)))
-        hold.numberOfTouchesRequired = 2
-        hold.minimumPressDuration = 0.3
-        hold.allowableMovement = 14
+        // Two-finger measure (ForeFlight style): hold two fingers still for half a second. Moving them is a pinch-zoom.
+        let hold = TwoFingerHold(target: self, action: #selector(measureHold(_:)))
         hold.delegate = self
         mv.addGestureRecognizer(hold)
+        pan = mv.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first { $0.maximumNumberOfTouches == 1 }
+        pan?.addTarget(self, action: #selector(panChanged(_:)))
+        mv.gestureRecognizers?.compactMap { $0 as? UIPinchGestureRecognizer }.first?.addTarget(self, action: #selector(pinchChanged(_:)))
         mapView = mv
         return mv
     }
@@ -83,12 +85,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             if under { l.lineOpacity = NSExpression(forConstantValue: 0.85) }
             return l
         }
-        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
-        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
-        style.addLayer(line("courseO", kind: "course", color: .black, width: 4.6, under: false))
-        style.addLayer(line("course", kind: "course", color: .shMagenta, width: 3, under: false))
-        style.addLayer(line("vecO", kind: "vector", color: .black, width: 5.1, under: true))
-        style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3.5, under: false))
+        // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
+        style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
+        style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
 
         // Ship course vectors: 6 minutes ahead, type colour (prototype)
         let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
@@ -99,11 +98,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(sv)
 
         // Ships
-        let oldRing = MLNSymbolStyleLayer(identifier: "oldring", source: ships)
-        oldRing.predicate = NSPredicate(format: "old == YES")
-        configureIcon(oldRing, image: NSExpression(forConstantValue: "old-ring"), rotate: false)
-        style.addLayer(oldRing)
-
         let sel = MLNSymbolStyleLayer(identifier: "selring", source: ships)
         sel.predicate = NSPredicate(format: "sel == YES")
         configureIcon(sel, image: NSExpression(forConstantValue: "sel-ring"), rotate: false)
@@ -116,6 +110,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             style.addLayer(l)
         }
 
+        // Old signal: above the icon and the selected ship's disc, which used to hide it (Sam)
+        let oldRing = MLNSymbolStyleLayer(identifier: "oldring", source: ships)
+        oldRing.predicate = NSPredicate(format: "old == YES")
+        configureIcon(oldRing, image: NSExpression(forConstantValue: "old-ring"), rotate: false)
+        style.addLayer(oldRing)
+
         // Source dot (prototype .mk .src): 12 pt, white 2 pt edge, blue = AIS (our receiver),
         // green = CELL; upper right of the ship, hidden when zoomed out past 10.
         image("src-ais") { MapImages.dot(hex: "#0A7CFF") }
@@ -127,6 +127,15 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             l.minimumZoomLevel = Float(minZ)
             style.addLayer(l)
         }
+
+        // Distance rings: above the course line and the ship icons (Sam)
+        style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
+        style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
+
+        // Track vector: above the ship icons (Sam) and the rings, below their names so those stay readable.
+        // ForeFlight's 3 pt of blue, with the same 0.8 pt black edge as the course line (Sam)
+        style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.6, under: true))
+        style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
         // Names (images, below the icon). Names show from zoom 13; the selected ship always.
         for (id, src, pred, minZ) in [("names", ships, "sel == NO", 13.0), ("pnames", parked, "sel == NO", 13.0), ("selname", ships, "sel == YES", 0.0)] {
@@ -308,14 +317,18 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     func ownShipMoved(animated: Bool = false) {
         guard let mv = mapView, let store, !store.inBackground else { return }
         let size = mv.bounds.size
+        // While locating, a pinch zooms around the helicopter instead of the fingers, so it stays in place.
+        mv.anchorRotateOrZoomGesturesToCenterCoordinate = store.followMe && store.me != nil
         if store.followMe, let me = store.me {
             let forward = store.trackUp && store.settings.locateMode == .forward
             let top = forward ? max(0, (size.height - bottomInset) * 0.64) : 0
             let inset = UIEdgeInsets(top: top, left: 0, bottom: bottomInset, right: 0)
             if mv.contentInset != inset { mv.contentInset = inset }
-            ignoreRegionChange = true
-            mv.setCenter(me.coord, zoomLevel: mv.zoomLevel, direction: store.trackUp ? (me.track ?? mv.direction) : 0, animated: animated)
-            ignoreRegionChange = false
+            if !dragging {   // a finger is pulling the map: wait for it to let go
+                ignoreRegionChange = true
+                mv.setCenter(me.coord, zoomLevel: mv.zoomLevel, direction: store.trackUp ? (me.track ?? mv.direction) : 0, animated: animated)
+                ignoreRegionChange = false
+            }
         } else if let id = store.followShipID, let r = store.ships[id]?.report {
             if mv.contentInset != UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0) {
                 mv.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
@@ -449,7 +462,57 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
         guard !ignoreRegionChange else { return }
-        if reason.contains(.gesturePan) { store?.userPanned() }
+        // While locating, only a long drag counts as a pan: see shouldChangeFrom below.
+        if reason.contains(.gesturePan), store?.followMe != true { store?.userPanned() }
+    }
+
+    /// How far one finger has to drag the map to leave locate mode, about half an inch (Sam).
+    private static let leaveLocateDrag: CGFloat = 80
+
+    /// Locate mode survives zooming and small drags. MapLibre asks here before each step of a gesture.
+    /// The map moves with the finger from the start, but stays locked until the drag is longer than `leaveLocateDrag`.
+    @objc(mapView:shouldChangeFromCamera:toCamera:reason:)
+    func mapView(_ mapView: MLNMapView, shouldChangeFrom oldCamera: MLNMapCamera, to newCamera: MLNMapCamera, reason: MLNCameraChangeReason) -> Bool {
+        guard let store, store.followMe, reason.contains(.gesturePan), let pan else { return true }
+        // A pinch or a twist is never a pan, even if one finger touched first or lifts last.
+        if pinching(mapView) { return true }
+        // Let go while still locked: no glide, panChanged slides the map back.
+        if pan.state == .ended || pan.state == .cancelled { return false }
+        guard dragging else { return true }
+        let step = pan.translation(in: mapView)   // since the last step: MapLibre zeroes it each time
+        lockedDrag.x += step.x; lockedDrag.y += step.y
+        if hypot(lockedDrag.x, lockedDrag.y) > Self.leaveLocateDrag {
+            store.userPanned()
+            mapView.anchorRotateOrZoomGesturesToCenterCoordinate = false
+        }
+        return true
+    }
+
+    private func pinching(_ mv: MLNMapView) -> Bool {
+        (mv.gestureRecognizers ?? []).contains {
+            ($0 is UIPinchGestureRecognizer || $0 is UIRotationGestureRecognizer) && [.began, .changed, .ended].contains($0.state)
+        }
+    }
+
+    /// Runs after MapLibre's own handling of the same drag.
+    @objc private func panChanged(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began: lockedDrag = .zero
+        case .ended, .cancelled: slideBack()
+        default: break
+        }
+    }
+
+    /// After a pinch, in case one finger had pulled the map first. Waits for the zoom to finish gliding.
+    @objc private func pinchChanged(_ g: UIPinchGestureRecognizer) {
+        guard g.state == .ended || g.state == .cancelled else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.slideBack() }
+    }
+
+    /// Still locked once the fingers are off the map: back to the helicopter.
+    private func slideBack() {
+        guard let mv = mapView, store?.followMe == true, !dragging, !pinching(mv) else { return }
+        ownShipMoved(animated: true)
     }
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {

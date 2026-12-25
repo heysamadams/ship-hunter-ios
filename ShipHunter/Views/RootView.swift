@@ -43,6 +43,7 @@ struct MapScreen: View {
     @Environment(AppSettings.self) private var settings
     @State private var sheetHeight: CGFloat = 0
     @State private var panelOpen = true
+    @State private var showTrue = false   // the ship panel's T pills: swipe up shows them
     @State private var drag: CGFloat = 0
     @State private var padOpen = false
     @State private var padShift: CGFloat = 0
@@ -73,7 +74,7 @@ struct MapScreen: View {
                 }
 
                 VStack(spacing: 0) {
-                    TopStrip()
+                    TopStrip(width: geo.size.width).zIndex(1)
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 8) {
                             LivePill()
@@ -146,8 +147,9 @@ struct MapScreen: View {
                     VStack {
                         Spacer()
                         if panelOpen {
-                            // Swipe down to hide (like the prototype's grab bar); the ship stays selected.
-                            ShipPanel(ship: s)
+                            // Swipe up for the true headings. Swipe down puts them away, and from there
+                            // hides the panel (the ship stays selected; tap the open map to deselect it).
+                            ShipPanel(ship: s, showTrue: showTrue, width: geo.size.width)
                                 .background(GeometryReader { g in
                                     Color.clear.onAppear { sheetHeight = g.size.height }
                                         .onChange(of: g.size.height) { _, h in sheetHeight = h }
@@ -155,10 +157,15 @@ struct MapScreen: View {
                                 .offset(y: max(0, drag))
                                 .simultaneousGesture(
                                     DragGesture(minimumDistance: 12)
-                                        .onChanged { v in if v.translation.height > 0 { drag = v.translation.height } }
+                                        .onChanged { v in if !showTrue && v.translation.height > 0 { drag = v.translation.height } }
                                         .onEnded { v in
                                             let down = v.translation.height > 70 || v.predictedEndTranslation.height > 180
-                                            withAnimation(.snappy(duration: 0.28)) { drag = 0; if down { panelOpen = false } }
+                                            let up = v.translation.height < -40 || v.predictedEndTranslation.height < -120
+                                            withAnimation(.snappy(duration: 0.28)) {
+                                                drag = 0
+                                                if down { if showTrue { showTrue = false } else { panelOpen = false } }
+                                                else if up { showTrue = true }
+                                            }
                                         }
                                 )
                                 .transition(.move(edge: .bottom))
@@ -185,13 +192,13 @@ struct MapScreen: View {
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(22)
-                        .padding(.top, 120)
+                        .padding(.top, 140)   // below the top menu
                         .transition(.opacity)
                 }
             }
             .animation(.snappy(duration: 0.25), value: store.selectedID)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
-            .onChange(of: store.selectedID) { _, _ in panelOpen = true }
+            .onChange(of: store.selectedID) { _, _ in panelOpen = true; showTrue = false }
             .onChange(of: panelOpen) { _, _ in updateMapInset(geo) }
             .onChange(of: padOpen) { _, _ in updateMapInset(geo) }
             .onChange(of: sheetHeight) { _, _ in updateMapInset(geo) }
@@ -204,73 +211,140 @@ struct MapScreen: View {
     }
 }
 
-// MARK: - Top strip (prototype #ownbar): clock | T HDG | M HDG | GS | locate
-// Solid bar (white by day, #1C232C at night), rounded tiles 46 pt tall.
+// MARK: - Top menu
+// Row 1, solid and always there: tail number | COG °M | GS | locate.
+// Row 2, glass, only with a ship selected: ship's name | DCT °M | DIST | ETE.
+// DCT sits right under COG, so the course being flown and the course to the ship can be compared at a glance.
 
 struct TopStrip: View {
+    let width: CGFloat
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
+    @State private var rowOpen = true
 
     private var dark: Bool { scheme == .dark }
-    private var ink: Color { dark ? Color(red: 0.914, green: 0.925, blue: 0.937) : Color(red: 0.106, green: 0.133, blue: 0.188) }
-    private var muted: Color { dark ? Color(white: 0.62) : Color(red: 0.42, green: 0.45, blue: 0.50) }
-    private var tile: Color { dark ? Color.white.opacity(0.07) : SH.tileDay }
-    private var magTile: Color { dark ? Color.white.opacity(0.07) : SH.magTileDay }  // prototype: .ipad.dark #ownbar.strip .hb
-    private var magText: Color { SH.magBadge }  // prototype: #ownbar .hb.m b #C2410C, day and night
+    private var ink: ReadingInk { ReadingInk(dark: dark) }
+    private var size: ReadingSize { ReadingSize(width: width) }
 
     var body: some View {
+        VStack(spacing: 0) {
+            helicopterRow
+                .zIndex(1)   // the pull-down slides out from behind it
+            if let s = store.selected {
+                shipRow(s).transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onChange(of: store.selectedID) { _, _ in rowOpen = true }
+    }
+
+    private var helicopterRow: some View {
         let f = Fmt(s: settings)
         let me = store.me
-        let hdg = me?.heading ?? me?.track
-        HStack(spacing: 8) {
-            if settings.clockOn {
-                box(label: settings.clockZulu ? "UTC" : "LCL", value: f.clock(store.tick), unit: "", badge: nil, mag: false, grow: false)
-                    .onTapGesture { store.saveTime() }
-                    .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
+        let gs = f.speed(me?.groundSpeed ?? 0)
+        return HStack(spacing: size.gap) {
+            // Tap saves the time and position; hold shows the saved times.
+            HStack(spacing: size.gap) {
+                if settings.clockOn {
+                    Text(settings.clockZulu ? "UTC" : "LCL")
+                        .font(.system(size: size.label, weight: .bold))
+                        .foregroundStyle(ink.label)
+                        .fixedSize()
+                }
+                Text(settings.clockOn ? f.clock(store.tick) : settings.tailNumber.rawValue)
+                    .font(.system(size: 29 * size.k, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(ink.value)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
-            box(label: "HDG", value: hdg.map { f.deg($0) } ?? "–", unit: "", badge: "T", mag: false, grow: true)
-            box(label: "HDG", value: hdg.flatMap { h in me.map { f.deg(Nav.toMag(h, at: $0.coord)) } } ?? "–", unit: "", badge: "M", mag: true, grow: true)
-            let gs = f.speed(me?.groundSpeed ?? 0)
-            box(label: "GS", value: me?.groundSpeed == nil ? "–" : gs.0, unit: gs.1, badge: nil, mag: false, grow: true)
-            Button { store.locateTapped() } label: {
-                CrosshairGlyph()
-                    .frame(width: 28, height: 28)
-                    .foregroundStyle(store.followMe ? (dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)) : ink)
-                    .frame(width: 58, height: 46)
-                    .background(store.followMe ? (dark ? SH.blueNight.opacity(0.16) : Color(red: 0.902, green: 0.941, blue: 1)) : tile,
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .contentShape(Rectangle().inset(by: -14))
+            .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { store.saveTime() }
+            .onLongPressGesture(minimumDuration: 0.6) { store.showMarks.toggle() }
+            LabeledReading(label: "COG", size: size, labelWidth: 42) {
+                ReadingPill(value: f.deg(mag(me?.track ?? me?.heading)), cap: .mag, size: size)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Follow Helicopter")
+            LabeledReading(label: "GS", size: size, labelWidth: 49) {
+                ReadingPill(value: me?.groundSpeed == nil ? "–" : gs.0, cap: .unit(gs.1), size: size)
+            }
+            Spacer(minLength: 0)
+            locateButton
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, size.margin)
         .padding(.vertical, 8)
         .background(dark ? Color(red: 0.11, green: 0.137, blue: 0.172) : .white)
         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
     }
 
-    private func box(label: String, value: String, unit: String, badge: String?, mag: Bool, grow: Bool) -> some View {
-        HStack(spacing: 8) {
-            if let badge {
-                Text(badge).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
-                    .frame(width: 22, height: 22)
-                    .background(mag ? Color(red: 0.761, green: 0.255, blue: 0.047) : Color(red: 0.043, green: 0.145, blue: 0.271),
-                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            Text(label).font(.system(size: 14, weight: .semibold)).foregroundStyle(muted)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.system(size: 28, weight: .heavy).monospacedDigit()).foregroundStyle(mag ? magText : ink)
-                if !unit.isEmpty { Text(unit).font(.system(size: 14, weight: .heavy)).foregroundStyle(muted) }
-            }
-            .lineLimit(1).minimumScaleFactor(0.6)
+    private var locateButton: some View {
+        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        let blue = dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)
+        return Button { store.locateTapped() } label: {
+            CrosshairGlyph()
+                .frame(width: 28 * size.k, height: 28 * size.k)
+                .foregroundStyle(store.followMe ? blue : ink.value)
+                .frame(width: 58 * size.k, height: size.pillHeight)
+                .background(store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : .clear, in: shape)
+                .background { PillGlass(shape: shape) }
+                .overlay { PillRim(shape: shape) }
+                .contentShape(Rectangle().inset(by: -8))
         }
-        .padding(.horizontal, grow ? 6 : 14)
-        .frame(maxWidth: grow ? .infinity : nil)
-        .frame(height: 46)
-        .background(mag ? magTile : tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .accessibilityLabel("Follow Helicopter")
+    }
+
+    private func shipRow(_ ship: Ship) -> some View {
+        let f = Fmt(s: settings)
+        let me = store.me
+        let r = ship.report
+        let direct = me.flatMap { m in r.map { Nav.bearing(m.coord, $0.coord) } }
+        let nm = me.flatMap { m in r.map { Nav.distanceNM(m.coord, $0.coord) } }
+        let dist = f.dist(nm ?? 0)
+        let hours = me.flatMap { m in m.groundSpeed.flatMap { gs in r.flatMap { Nav.intercept(me: m.coord, gs: gs, ship: $0) } } }?.hours
+        return VStack(spacing: 0) {
+            if rowOpen {
+                HStack(spacing: size.gap) {
+                    Text(ship.displayName)
+                        .font(.system(size: 19 * size.k, weight: .heavy))
+                        .foregroundStyle(ink.value)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                        .frame(width: 150 * size.k, height: size.pillHeight, alignment: .leading)
+                    LabeledReading(label: "DCT", size: size, labelWidth: 42) {
+                        ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
+                    }
+                    LabeledReading(label: "DIST", size: size, labelWidth: 49) {
+                        ReadingPill(value: nm == nil ? "–" : dist.0, cap: .unit(dist.1), size: size)
+                    }
+                    Spacer(minLength: 0)
+                    LabeledReading(label: "ETE", size: size) {
+                        ReadingPill(value: f.time(hours: hours).0, cap: .unit(settings.timeFormat == .minutes ? "min" : ""), size: size)
+                    }
+                }
+                .padding(.horizontal, size.margin)
+                .padding(.top, 8)
+                .transition(.opacity)
+            }
+            Capsule().fill(ink.grab)
+                .frame(width: 40, height: 5)
+                .padding(.top, 5).padding(.bottom, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .background {
+            PanelGlass(shape: UnevenRoundedRectangle(bottomLeadingRadius: rowOpen ? 22 : 12, bottomTrailingRadius: rowOpen ? 22 : 12, style: .continuous))
+        }
+        // The hidden row is only a thin strip, so its touch area reaches below it.
+        .contentShape(Rectangle().inset(by: rowOpen ? 0 : -14))
+        .onTapGesture { if !rowOpen { withAnimation(.snappy(duration: 0.28)) { rowOpen = true } } }
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { v in
+            let h = v.translation.height
+            guard abs(h) > 20 else { return }
+            withAnimation(.snappy(duration: 0.28)) { rowOpen = h > 0 }
+        })
+    }
+
+    /// Both top rows are magnetic only, using the variation at the helicopter.
+    private func mag(_ deg: Double?) -> Double? {
+        guard let deg, let me = store.me else { return nil }
+        return Nav.toMag(deg, at: me.coord)
     }
 }
 
@@ -293,7 +367,7 @@ struct SavedTimesPopover: View {
             Text("SAVED TIMES").font(.system(size: 12, weight: .heavy)).tracking(0.84).foregroundStyle(muted)
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
             if store.savedTimes.isEmpty {
-                Text("None Yet · Tap the Clock to Save a Time").font(.system(size: 14, weight: .semibold)).foregroundStyle(muted)
+                Text("None Yet · Tap the \(settings.clockOn ? "Clock" : "Tail Number") to Save a Time").font(.system(size: 14, weight: .semibold)).foregroundStyle(muted)
                     .padding(.horizontal, 16).padding(.vertical, 12)
             } else {
                 ForEach(store.savedTimes.prefix(5)) { t in
@@ -459,7 +533,7 @@ struct ScratchpadButton: View {
                 .contentShape(Rectangle().inset(by: -14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(open ? "Close Scratchpad" : "Scratchpad")
+        .accessibilityLabel(open ? "Close gPad" : "gPad")
     }
 }
 

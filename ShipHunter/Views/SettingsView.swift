@@ -80,10 +80,18 @@ struct SettingsView: View {
                     LabeledContent("Usual Ship Routes", value: "Coming Soon")
                     LabeledContent("Pilot Boarding Stations", value: "Coming Soon")
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
+                        ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
+                    }
                     LabeledContent("Save Area on Screen for Offline Use", value: "Coming Soon")
                 } header: { Text("Map") }
 
                 Section("Helicopter") {
+                    LabeledContent("Tail Number") {
+                        Picker("Tail Number", selection: $s.tailNumber) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
+                            .pickerStyle(.segmented)
+                            .frame(width: 240)
+                    }
                     Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
                     Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
                     Toggle("Track Vector", isOn: $s.trackVectorOn)
@@ -101,8 +109,14 @@ struct SettingsView: View {
                 .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
 
                 Section("Display") {
-                    Toggle("Scratchpad (Button on the Map)", isOn: $s.scratchpadOn)
-                    Toggle("Clock (Top Bar)", isOn: $s.clockOn)
+                    Toggle("gPad (Scratchpad Button on the Map)", isOn: $s.scratchpadOn)
+                    Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
+                    Toggle(isOn: $s.mattsMagenta) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Matt’s Magenta")
+                            Text("DCT in the Same Color as the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     LabeledContent("Clock Time") {
                         Picker("Clock Time", selection: $s.clockZulu) {
                             Text("Local").tag(false)
@@ -141,7 +155,7 @@ struct SettingsView: View {
                 Section(store.savedTimes.isEmpty ? "Saved Times" : "Saved Times · \(store.savedTimes.count) of 50") {
                     // Prototype rows: time left | coordinates + round grey X right; tap a row to show it on the map.
                     if store.savedTimes.isEmpty {
-                        LabeledContent("None Yet", value: "Tap the Clock to Save a Time")
+                        LabeledContent("None Yet", value: "Tap the \(settings.clockOn ? "Clock" : "Tail Number") to Save a Time")
                     }
                     ForEach(showAllTimes ? store.savedTimes : Array(store.savedTimes.prefix(5))) { t in
                         HStack(spacing: 10) {

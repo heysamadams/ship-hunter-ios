@@ -1,0 +1,182 @@
+import SwiftUI
+
+/// Sizes shared by the top menu and the ship panel, so the two always match.
+/// Designed for the iPad mini in portrait (744 pt wide); narrower windows shrink everything together.
+struct ReadingSize {
+    let k: CGFloat
+    init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
+
+    var pillWidth: CGFloat { 126 * k }
+    var pillHeight: CGFloat { 42 * k }
+    var cap: CGFloat { 36 * k }
+    var radius: CGFloat { 12 * k }
+    var digits: CGFloat { 31 * k }
+    var label: CGFloat { 18 * k }
+    var margin: CGFloat { 16 * k }
+    var gap: CGFloat { 8 * k }
+}
+
+/// Text colours for the top menu and the ship panel. Numbers are always plain: only the M and T caps have a colour.
+struct ReadingInk {
+    let dark: Bool
+    var value: Color { dark ? .white : Color(hex: "#0B2545") }
+    var label: Color { dark ? Color(hex: "#C9D1DB") : Color(hex: "#4A5462") }
+    var muted: Color { dark ? Color(hex: "#A9AFB7") : Color(hex: "#5E6875") }
+    var grab: Color {
+        dark ? Color(red: 235/255, green: 235/255, blue: 245/255).opacity(0.3)
+             : Color(red: 60/255, green: 60/255, blue: 67/255).opacity(0.3)
+    }
+}
+
+/// One reading: a Liquid Glass pill with a big number and a square-cut end cap (M, T or the unit).
+struct ReadingPill: View {
+    enum Cap { case mag, tru, unit(String) }
+
+    let value: String
+    let cap: Cap
+    let size: ReadingSize
+    var tint: Color? = nil   // only for Matt's Magenta; every other number is plain
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        HStack(spacing: 0) {
+            number
+                .foregroundStyle(tint ?? ReadingInk(dark: dark).value)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 5 * size.k)
+                .frame(minWidth: size.pillWidth - (capText.isEmpty ? 0 : size.cap))
+            if !capText.isEmpty {
+                Text(capText)
+                    .font(.system(size: capSize, weight: isUnit ? .bold : .heavy))
+                    .foregroundStyle(isUnit && !dark ? Color(hex: "#33404F") : (isUnit ? Color(hex: "#E6EBF1") : .white))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 2 * size.k)
+                    .frame(width: size.cap, height: size.pillHeight)
+                    .background(LinearGradient(stops: capStops(dark), startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .frame(height: size.pillHeight)
+        .clipShape(shape)
+        .background { PillGlass(shape: shape) }
+        .overlay { PillRim(shape: shape) }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "1 h 45" is drawn with a small H; everything else is one plain number.
+    private var number: Text {
+        let big = Font.system(size: size.digits, weight: .heavy).monospacedDigit()
+        let parts = value.components(separatedBy: " h ")
+        guard parts.count == 2 else { return Text(value).font(big) }
+        return Text(parts[0]).font(big)
+            + Text(" H ").font(.system(size: 14 * size.k, weight: .bold))
+            + Text(parts[1]).font(big)
+    }
+
+    private var isUnit: Bool { if case .unit = cap { return true } else { return false } }
+    private var capText: String {
+        switch cap {
+        case .mag: "M"
+        case .tru: "T"
+        case .unit(let u): u.uppercased()
+        }
+    }
+    private var capSize: CGFloat { (isUnit ? 14.5 : 18) * size.k }
+
+    private func capStops(_ dark: Bool) -> [Gradient.Stop] {
+        switch cap {
+        case .mag:
+            [.init(color: Color(hex: "#DD5A22"), location: 0), .init(color: SH.magBadge, location: 0.55), .init(color: Color(hex: "#B83C0A"), location: 1)]
+        case .tru:
+            [.init(color: Color(hex: "#2A5F9C"), location: 0), .init(color: Color(hex: "#14427F"), location: 0.55), .init(color: Color(hex: "#113A71"), location: 1)]
+        case .unit:
+            dark ? [.init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.13), location: 1)]
+                 : [.init(color: Color(hex: "#0B2545").opacity(0.10), location: 0), .init(color: Color(hex: "#0B2545").opacity(0.17), location: 1)]
+        }
+    }
+}
+
+/// A label beside its pill, or beside the M pill with the T pill under it.
+struct LabeledReading<Pills: View>: View {
+    let label: String
+    let size: ReadingSize
+    var labelWidth: CGFloat? = nil
+    @ViewBuilder let pills: () -> Pills
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: size.gap) {
+            Text(label)
+                .font(.system(size: size.label, weight: .bold))
+                .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
+                .fixedSize()
+                .frame(minWidth: labelWidth.map { $0 * size.k }, alignment: .trailing)
+            VStack(spacing: size.gap, content: pills)
+        }
+        .layoutPriority(1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The glass body of a pill. It is painted, not Apple's glassEffect, because pills sit on top of glass panels
+/// and iOS does not refract glass through glass.
+struct PillGlass<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let d = scheme == .dark
+        ZStack {
+            // Shadow outside the pill only; the glass is see-through, so a normal shadow would darken it.
+            shape.fill(.black)
+                .shadow(color: d ? .black.opacity(0.38) : Color(hex: "#0B2545").opacity(0.16), radius: 4.5, y: 3)
+                .overlay(shape.fill(.black).blendMode(.destinationOut))
+                .compositingGroup()
+            shape.fill(LinearGradient(stops: d
+                ? [.init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.06), location: 0.48), .init(color: .white.opacity(0.12), location: 1)]
+                : [.init(color: .white.opacity(0.85), location: 0), .init(color: .white.opacity(0.30), location: 0.48), .init(color: .white.opacity(0.55), location: 1)],
+                startPoint: .top, endPoint: .bottom))
+        }
+    }
+}
+
+/// The bright rim and thin dark edge, drawn over the pill and its end cap.
+struct PillRim<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let d = scheme == .dark
+        ZStack {
+            shape.strokeBorder(LinearGradient(stops: [
+                .init(color: .white.opacity(d ? 0.50 : 0.95), location: 0),
+                .init(color: .white.opacity(d ? 0.22 : 0.45), location: 0.25),
+                .init(color: .white.opacity(d ? 0.20 : 0.55), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            shape.stroke(d ? Color.black.opacity(0.5) : Color(hex: "#0B2545").opacity(0.20), lineWidth: 0.5)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The glass behind the ship panel and the pull-down row.
+struct PanelGlass<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            // Apple's Liquid Glass, tinted toward the prototype's card (white by day, dark slate at night)
+            Color.clear
+                .glassEffect(.regular.tint(scheme == .dark ? Color(red: 30/255, green: 33/255, blue: 38/255).opacity(0.55) : Color.white.opacity(0.35)), in: shape)
+        } else if scheme == .dark {
+            // prototype night card: rgba(30,33,38,.74) over an 18 px blur, 1 px white .08 edge
+            shape.fill(.ultraThinMaterial)
+                .overlay(shape.fill(Color(red: 30/255, green: 33/255, blue: 38/255).opacity(0.74)))
+                .overlay(shape.stroke(Color.white.opacity(0.08), lineWidth: 1))
+                .shadow(color: .black.opacity(0.45), radius: 15, y: 10)
+        } else {
+            LiquidGlassFill(shape: shape)
+        }
+    }
+}
