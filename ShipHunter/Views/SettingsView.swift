@@ -66,7 +66,6 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Run in Background")
                             Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
-                            Text("Uses More Battery").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 } header: { Text("Receiver") } footer: {
@@ -77,7 +76,6 @@ struct SettingsView: View {
                     LabeledContent("Offline Map", value: "Coming Soon")
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle("Depth Lines", isOn: $s.showDepth)
-                    LabeledContent("Usual Ship Routes", value: "Coming Soon")
                     LabeledContent("Pilot Boarding Stations", value: "Coming Soon")
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
@@ -282,12 +280,13 @@ struct SettingsView: View {
         exportURL = url
     }
 
+    /// One short line (Sam): the switch shows on or off, so this only says what it costs or what's missing.
     private var backgroundText: String {
-        if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
-        if !settings.aisOn && !settings.heliTrailOn { return "Needs Ship Hunter AIS or Helicopter Breadcrumbs Turned On" }
-        if !store.locationAllowed { return "Allow Location for Ship Hunter in iPad Settings" }
-        let what = [settings.heliTrailOn ? "Helicopter Breadcrumbs" : nil, settings.aisOn ? "Ship Hunter AIS" : nil].compactMap { $0 }
-        return "On · " + what.joined(separator: " and ") + ", Cellular AIS Pauses"
+        if settings.backgroundOn {
+            if !settings.aisOn && !settings.heliTrailOn { return "Turn On Ship Hunter AIS or Helicopter Breadcrumbs" }
+            if !store.locationAllowed { return "Allow Location in iPad Settings" }
+        }
+        return "Uses More Battery"
     }
 
     private var statusText: String {
