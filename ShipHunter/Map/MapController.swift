@@ -156,7 +156,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // big ships at anchor included. Small craft sitting still (`isMarinaClutter`): zoom 13, to keep marinas clean (Sam);
         // the selected ship always. Other names skip any spot where they'd cover another name, so busy
         // anchorages like English Bay don't turn into a pile of labels. The ship icons always show.
-        for (id, src, pred, minZ) in [("names", ships, "sel == NO", 10.0), ("pnames", parked, "sel == NO", 13.0), ("selname", ships, "sel == YES", 0.0)] {
+        // Placement goes top layer first, so the marina names sit BELOW the other names (they used to sit above
+        // and won every clash); inside a layer big ships go first ("rank"), so a big ship's name is the one that shows.
+        for (id, src, pred, minZ) in [("pnames", parked, "sel == NO", 13.0), ("names", ships, "sel == NO", 10.0), ("selname", ships, "sel == YES", 0.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             l.predicate = NSPredicate(format: pred)
             configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
@@ -165,6 +167,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             if id != "selname" {
                 l.iconAllowsOverlap = NSExpression(forConstantValue: false)
                 l.iconIgnoresPlacement = NSExpression(forConstantValue: false)
+                l.symbolSortKey = NSExpression(forKeyPath: "rank")
             }
             l.minimumZoomLevel = Float(minZ)
             style.addLayer(l)
@@ -318,7 +321,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             let sel = s.id == store.selectedID
             let rot = isMoving ? (r.cog ?? r.heading ?? 0) : (mapView?.direction ?? 0)
             f.attributes = ["id": s.id, "icon": iconName, "label": labelName, "rot": rot,
-                            "sel": sel, "old": s.isOld, "src": s.source == .cell ? "src-cell" : "src-ais"]
+                            "sel": sel, "old": s.isOld, "src": s.source == .cell ? "src-cell" : "src-ais",
+                            "rank": s.isSmallCraft ? 1 : 0]   // lower goes first: big ships' names win
             if isMoving, !s.isOld, let cog = r.cog {
                 var c = [r.coord, Nav.destination(r.coord, nm: r.sog * 0.1, bearing: cog)]
                 let l = MLNPolylineFeature(coordinates: &c, count: 2)

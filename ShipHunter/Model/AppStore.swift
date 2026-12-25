@@ -424,8 +424,10 @@ final class AppStore {
             }
             let known = ships[e.mmsi]
             // A ship not on the map yet needs a position, and room under "Most Ships Shown".
+            // Big ships never wait for room: a Class A ship (big ships must carry Class A) always gets in, so a full map of marina boats can't push out a ship at anchor (Sam).
             if known?.cell == nil && known?.direct == nil {
-                guard let lat = e.lat, let lon = e.lon, cellCount < settings.cellMaxShips || e.mmsi == selectedID else { continue }
+                let big = e.msgType == "PositionReport"
+                guard let lat = e.lat, let lon = e.lon, cellCount < settings.cellMaxShips || big || e.mmsi == selectedID else { continue }
                 if e.mmsi != selectedID, let a = lastArea, !a.keeps(CLLocationCoordinate2D(latitude: lat, longitude: lon)) { continue }
             }
             var s = known ?? Ship(id: e.mmsi)
@@ -446,6 +448,7 @@ final class AppStore {
             if let n = e.name { s.name = n }
             if let t = e.shipType { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = e.destination { s.destination = d }
+            if let l = e.length { s.length = l }
             ships[e.mmsi] = s
         }
         cellUpdated = Date()
@@ -454,8 +457,18 @@ final class AppStore {
 
     @MainActor private func merge(cell list: [CellVessel]) {
         let centre = map.centre ?? me?.coord ?? CLLocationCoordinate2D(latitude: 49.19, longitude: -123.18)
-        let nearest = list.sorted { Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord) }
-            .prefix(settings.cellMaxShips)
+        // Big ships first, then nearest: when the area holds more than "Most Ships Shown", it's
+        // the small boats far from the map centre that are left out, never a big ship (Sam).
+        func small(_ v: CellVessel) -> Bool {
+            if ShipType(aisCode: v.typeCode) == .pleasure { return true }
+            if let l = v.length, l > 0 { return l < 30 }
+            return false
+        }
+        let nearest = list.sorted {
+            let a = small($0), b = small($1)
+            if a != b { return !a }
+            return Nav.distanceNM(centre, $0.report.coord) < Nav.distanceNM(centre, $1.report.coord)
+        }.prefix(settings.cellMaxShips)
         for v in nearest {
             if v.mmsi != selectedID, ships[v.mmsi]?.direct == nil, let a = lastArea, !a.keeps(v.report.coord) { continue }
             var s = ships[v.mmsi] ?? Ship(id: v.mmsi)
