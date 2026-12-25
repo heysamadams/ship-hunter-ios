@@ -25,7 +25,13 @@ struct ShipPanel: View {
 
             HStack(spacing: 11 * size.k) {
                 ShipBadge(ship: ship, size: 40 * size.k)
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2.5 * size.k))
+                    .overlay(Circle().strokeBorder(.white.opacity(ship.isOld ? 0.45 : 1), lineWidth: 2.5 * size.k))
+                    .overlay {
+                        if ship.isOld {   // the same dashed ring as on the map and in the ship list
+                            Circle().strokeBorder(Color(hex: "#D9480F"), style: StrokeStyle(lineWidth: 2.5 * size.k, dash: [5 * size.k, 4 * size.k]))
+                                .frame(width: 47 * size.k, height: 47 * size.k)
+                        }
+                    }
                 Text(ship.displayName)
                     .font(.system(size: 34 * size.k, weight: .heavy)).foregroundStyle(ink.value)
                     .lineLimit(1).minimumScaleFactor(0.5)

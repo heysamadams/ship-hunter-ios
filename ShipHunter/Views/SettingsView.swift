@@ -73,6 +73,9 @@ struct SettingsView: View {
                     LabeledContent("Usual Ship Routes", value: "Coming Soon")
                     LabeledContent("Pilot Boarding Stations", value: "Coming Soon")
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
+                        ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
+                    }
                     LabeledContent("Save Area on Screen for Offline Use", value: "Coming Soon")
                 } header: { Text("Map") }
 

@@ -14,6 +14,7 @@ final class AppSettings {
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
+    var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }
 
     // Helicopter
     /// Picked by hand on each iPad. Not in `keys`: a settings file from the other helicopter must not change it.
@@ -67,7 +68,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
 
@@ -88,6 +89,7 @@ final class AppSettings {
         for (k, v) in s where Self.keys.contains(k) { d.set(v, forKey: k) }
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showShipNames = fresh.showShipNames
+        oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
@@ -112,6 +114,7 @@ final class AppSettings {
         showLanes = b("lanes", true)
         showShipNames = b("labels", true)
         showDepth = b("depth", true)
+        oldAfterMin = i("oldmin", 10)
         tailNumber = TailNumber(rawValue: s("tail", "")) ?? .gtvv
         locateMode = LocateMode(rawValue: s("tu", "forward")) ?? .forward
         panMode = PanMode(rawValue: s("panup", "trackup")) ?? .trackUp
@@ -148,6 +151,7 @@ final class AppSettings {
         cellMaxAgeMin = i("cxage", 15)
         cellMaxShips = i("cxmax", 400)
         demoMode = b("demo", false)
+        Ship.oldAfter = Double(oldAfterMin) * 60
     }
 }
 

@@ -98,11 +98,6 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(sv)
 
         // Ships
-        let oldRing = MLNSymbolStyleLayer(identifier: "oldring", source: ships)
-        oldRing.predicate = NSPredicate(format: "old == YES")
-        configureIcon(oldRing, image: NSExpression(forConstantValue: "old-ring"), rotate: false)
-        style.addLayer(oldRing)
-
         let sel = MLNSymbolStyleLayer(identifier: "selring", source: ships)
         sel.predicate = NSPredicate(format: "sel == YES")
         configureIcon(sel, image: NSExpression(forConstantValue: "sel-ring"), rotate: false)
@@ -114,6 +109,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             l.minimumZoomLevel = Float(minZ)
             style.addLayer(l)
         }
+
+        // Old signal: above the icon and the selected ship's disc, which used to hide it (Sam)
+        let oldRing = MLNSymbolStyleLayer(identifier: "oldring", source: ships)
+        oldRing.predicate = NSPredicate(format: "old == YES")
+        configureIcon(oldRing, image: NSExpression(forConstantValue: "old-ring"), rotate: false)
+        style.addLayer(oldRing)
 
         // Source dot (prototype .mk .src): 12 pt, white 2 pt edge, blue = AIS (our receiver),
         // green = CELL; upper right of the ship, hidden when zoomed out past 10.

@@ -39,7 +39,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Swipe it up to tuck it away, tap or swipe down to bring it back.
   Settings › Display › Matt's Magenta (off by default) shows DCT in the colour of the course line.
 - Ships: our receiver (AIS, blue chip) has priority over Cellular AIS (CELL, green chip) for 3 minutes.
-  Signal age turns amber at 1 minute, and the ship fades with a dashed ring at 3 minutes.
+  A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
+  (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
   Anchored and moored ships, and ship names, are hidden below zoom 13. The selected ship always shows.
 - Ship panel: icon, name, source and age, then the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
