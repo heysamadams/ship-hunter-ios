@@ -21,7 +21,7 @@ struct ShipPanel: View {
         VStack(spacing: 0) {
             Capsule().fill(ink.grab)
                 .frame(width: 40, height: 5)
-                .padding(.top, 6).padding(.bottom, 4)
+                .padding(.top, 4).padding(.bottom, 5)   // the pull-down row's grab bar, mirrored
 
             HStack(spacing: 11 * size.k) {
                 ShipBadge(ship: ship, size: 40 * size.k)
@@ -43,7 +43,7 @@ struct ShipPanel: View {
                 closeButton(size, ink)
             }
             .frame(height: 42 * size.k)
-            .padding(.bottom, 7 * size.k)
+            .padding(.bottom, 14)   // the same space above the pills as in the pull-down row
 
             // Same columns as the top menu: HDG under DCT, COG under DST, SOG under ETE.
             HStack(spacing: size.columnGap) {
@@ -59,7 +59,7 @@ struct ShipPanel: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, 16)   // clear of the Home bar
+        .padding(.bottom, 16)   // clear of the Home bar; 128 pt in all, like the top menu
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
