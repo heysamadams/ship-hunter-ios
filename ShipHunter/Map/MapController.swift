@@ -9,6 +9,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private(set) var mapView: MLNMapView?
     private var style: MLNStyle?
     private var styleDark: Bool?
+    private var seamapDark: Bool?   // which Seamap version is on the map (night or day), nil = the usual chart
     private var registeredImages = Set<String>()
 
     private var shipsSrc: MLNShapeSource?
@@ -31,8 +32,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     // MARK: - Setup
 
     func makeMapView() -> MLNMapView {
-        let url = Bundle.main.url(forResource: "chart-style", withExtension: "json")
-        let mv = MLNMapView(frame: .zero, styleURL: url)
+        let mv = MLNMapView(frame: .zero, styleURL: chartURL())
         mv.delegate = self
         mv.maximumZoomLevel = 16
         mv.minimumZoomLevel = 4
@@ -58,6 +58,41 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         return mv
     }
 
+    /// The Seamap when its test switch is on and it has been downloaded once, otherwise the usual chart.
+    private func chartURL() -> URL? {
+        seamapDark = nil
+        if let store, store.settings.seamap, let url = Seamap.styleURL(dark: store.isDark) {
+            seamapDark = store.isDark
+            return url
+        }
+        return Bundle.main.url(forResource: "chart-style", withExtension: "json")
+    }
+
+    /// Swaps the chart. Everything we draw belongs to the old style, so let go of it first; didFinishLoading puts it back.
+    private func reloadChart() {
+        guard let mapView else { return }
+        style = nil
+        shipsSrc = nil; shipVecSrc = nil; parkedSrc = nil; overlaySrc = nil; overlayPtsSrc = nil
+        heliSrc = nil; markSrc = nil; trailSrc = nil
+        mapView.styleURL = chartURL()
+    }
+
+    /// The Seamap switch was changed.
+    func seamapSwitched() {
+        reloadChart()
+        downloadSeamap()
+    }
+
+    private func downloadSeamap() {
+        guard store?.settings.seamap == true else { return }
+        Task {
+            let ok = (try? await Seamap.download()) != nil
+            // Already on the map from an earlier download, or switched off in the meantime: nothing to do.
+            guard seamapDark == nil, let store, store.settings.seamap else { return }
+            if ok { reloadChart() } else { store.showToast("Seamap Couldn't Be Downloaded") }
+        }
+    }
+
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         self.style = style
         registeredImages = []
@@ -75,7 +110,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let trails = MLNShapeSource(identifier: "trails", shape: nil, options: nil)
         style.addSource(trails)
         trailSrc = trails
-        addDepth(style)
+        if seamapDark == nil { addDepth(style) }   // the Seamap has its own depth lines
         shipsSrc = ships; parkedSrc = parked; overlaySrc = ov; overlayPtsSrc = ovp; heliSrc = heli; markSrc = mark
 
         // Lines: rings (white with thin black edge), track vector (blue, black edge), course line (magenta, black edge)
@@ -180,6 +215,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
         applyAppearance()
         refreshShips()
+        refreshTrails()
         ownShipMoved()
     }
 
@@ -206,6 +242,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     func applyAppearance() {
         guard let style, let store else { return }
         let dark = store.isDark
+        if let seamapDark, seamapDark != dark { reloadChart(); return }   // its night version is a style of its own
         if styleDark == dark { return }
         styleDark = dark
         // Prototype night chart: tiles get invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6).
@@ -285,9 +322,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func applyLayerToggles() {
         guard let style, let store else { return }
-        style.layer(withIdentifier: "seamarks")?.isVisible = store.settings.showLanes
+        for id in ["seamarks"] + Seamap.laneLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showLanes }
         for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
-        for id in ["depthLoDeep", "depthLoMid", "depthHi", "depthLbl", "depthLblShallow"] {
+        for id in ["depthLoDeep", "depthLoMid", "depthHi", "depthLbl", "depthLblShallow"] + Seamap.depthLayers {
             style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth
         }
     }

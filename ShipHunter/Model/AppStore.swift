@@ -113,6 +113,7 @@ final class AppStore {
         started = true
         startedAt = Date()
         map.store = self
+        if settings.seamap { map.seamapSwitched() }   // the map view can be there before this, with the usual chart
         receiver.onLine = { [weak self] in self?.handle(line: $0) }
         receiver.onState = { [weak self] st in
             guard let self else { return }

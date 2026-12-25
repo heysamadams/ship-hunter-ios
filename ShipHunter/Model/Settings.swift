@@ -77,6 +77,8 @@ final class AppSettings {
 
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
+    /// Test run: the Open Waters Seamap in place of the usual chart (see Seamap.swift).
+    var seamap: Bool { didSet { d.set(seamap, forKey: "seamap") } }
 
     static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
@@ -168,6 +170,7 @@ final class AppSettings {
         cellMaxAgeMin = i("cxage", 15)
         cellMaxShips = i("cxmax", 400)
         demoMode = b("demo", false)
+        seamap = b("seamap", false)
         Ship.oldAfter = Double(oldAfterMin) * 60
     }
 }

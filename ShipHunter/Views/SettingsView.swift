@@ -246,6 +246,12 @@ struct SettingsView: View {
                             Text("Flies a 90 kn Loop From YVR Instead of Using GPS").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: $s.seamap) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Open Waters Seamap")
+                            Text("Shows a Different Map to Try Out. Not for Navigation.").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 Section("About") {
