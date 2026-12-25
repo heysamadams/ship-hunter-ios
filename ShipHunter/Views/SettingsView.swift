@@ -57,7 +57,7 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Source", value: "Open Waters · Live")
+                        LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
                     }
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
@@ -66,24 +66,21 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Run in Background")
                             Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
-                            Text("Uses More Battery").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 } header: { Text("Receiver") } footer: {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
+                // Not built yet, hidden until they are (Sam): Offline Map, Save Area on Screen for Offline Use,
+                // Usual Ship Routes, Pilot Boarding Stations.
                 Section {
-                    LabeledContent("Offline Map", value: "Coming Soon")
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle("Depth Lines", isOn: $s.showDepth)
-                    LabeledContent("Usual Ship Routes", value: "Coming Soon")
-                    LabeledContent("Pilot Boarding Stations", value: "Coming Soon")
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
                         ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
-                    LabeledContent("Save Area on Screen for Offline Use", value: "Coming Soon")
                 } header: { Text("Map") }
 
                 Section("Helicopter") {
@@ -248,6 +245,15 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    RestoreDefaultsButton {
+                        settings.restoreDefaults()
+                        settingsReplaced()
+                    }
+                } footer: {
+                    Text("This resets all settings to their defaults. Your tail number, API token and saved times are kept.")
+                }
+
                 Section("About") {
                     LabeledContent("Ship Hunter 10,000", value: "Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
                                    " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
@@ -267,7 +273,7 @@ struct SettingsView: View {
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
                 if let data = try? Data(contentsOf: url), settings.importData(data) {
-                    store.restartReceiver(); store.restartCell(); store.map.applyLayerToggles(); store.map.refreshOverlays()
+                    settingsReplaced()
                     store.showToast("Settings Imported")
                 } else {
                     store.showToast("Not a Ship Hunter Settings File")
@@ -276,18 +282,25 @@ struct SettingsView: View {
         }
     }
 
+    /// Many settings changed at once (an import, or the defaults): reconnect and redraw with them.
+    private func settingsReplaced() {
+        store.restartReceiver(); store.restartCell(); store.map.applyLayerToggles(); store.map.refreshOverlays()
+        writeExport()
+    }
+
     private func writeExport() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ship-hunter-settings.json")
         try? settings.exportData().write(to: url)
         exportURL = url
     }
 
+    /// One short line in everyday iOS wording (Sam): the switch shows on or off, so this only says what it costs or needs.
     private var backgroundText: String {
-        if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
-        if !settings.aisOn && !settings.heliTrailOn { return "Needs Ship Hunter AIS or Helicopter Breadcrumbs Turned On" }
-        if !store.locationAllowed { return "Allow Location for Ship Hunter in iPad Settings" }
-        let what = [settings.heliTrailOn ? "Helicopter Breadcrumbs" : nil, settings.aisOn ? "Ship Hunter AIS" : nil].compactMap { $0 }
-        return "On · " + what.joined(separator: " and ") + ", Cellular AIS Pauses"
+        if settings.backgroundOn {
+            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter AIS or Helicopter Breadcrumbs" }
+            if !store.locationAllowed { return "Requires Location Access in iPad Settings" }
+        }
+        return "May Reduce Battery Life"
     }
 
     private var statusText: String {
@@ -297,6 +310,56 @@ struct SettingsView: View {
         case .connected: return "Connected"
         case .failed(let why): return "Not Connected · \(why)"
         }
+    }
+}
+
+/// Two taps, like Clear Saved Times: the first turns it red for 3 seconds. The result shows on the button itself,
+/// because the app's toasts are on the map, behind Settings.
+private struct RestoreDefaultsButton: View {
+    let restore: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    @State private var step = Step.idle
+
+    private enum Step { case idle, confirm, done }
+
+    var body: some View {
+        Button(action: tap) {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity)
+        }
+        .listRowBackground(step == .confirm ? Color(hex: "#E5484D") : nil)
+    }
+
+    private var title: String {
+        switch step {
+        case .idle: "Restore Default Settings"
+        case .confirm: "Tap Again to Restore Defaults"
+        case .done: "Default Settings Restored"
+        }
+    }
+
+    private var color: Color {
+        switch step {
+        case .idle: scheme == .dark ? Color(hex: "#FF6B6E") : Color(hex: "#E5484D")
+        case .confirm: .white
+        case .done: .secondary
+        }
+    }
+
+    private func tap() {
+        switch step {
+        case .idle: show(.confirm)
+        case .confirm: restore(); show(.done)
+        case .done: break
+        }
+    }
+
+    /// Shows a step for 3 seconds, then goes back to the start.
+    private func show(_ next: Step) {
+        step = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if step == next { step = .idle } }
     }
 }
 
@@ -386,7 +449,7 @@ struct CellSourceView: View {
                 NavigationLink("Diagnostics") { CellDiagnosticsView() }
             }
         }
-        .navigationTitle("Cellular AIS Source")
+        .navigationTitle("Cellular AIS Connection")
         .onAppear { tokenAtOpen = settings.cellToken }
         .onDisappear { if settings.cellToken != tokenAtOpen { store.restartCell() } }   // reconnect with the new token
     }

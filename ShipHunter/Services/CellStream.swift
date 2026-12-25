@@ -28,7 +28,7 @@ struct CellEvent {
     var isPosition: Bool { Self.positionTypes.contains(msgType) && !isUTCResponse }
 }
 
-/// Counters for Settings → Cellular AIS Source → Diagnostics (like SEAiq's AIS Sharing Diagnostics).
+/// Counters for Settings → Cellular AIS Connection → Diagnostics (like SEAiq's AIS Sharing Diagnostics).
 struct CellDiag {
     var connected = false
     var status = "Off"
