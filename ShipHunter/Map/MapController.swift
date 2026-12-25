@@ -52,6 +52,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         mv.addGestureRecognizer(hold)
         pan = mv.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first { $0.maximumNumberOfTouches == 1 }
         pan?.addTarget(self, action: #selector(panChanged(_:)))
+        mv.gestureRecognizers?.compactMap { $0 as? UIPinchGestureRecognizer }.first?.addTarget(self, action: #selector(pinchChanged(_:)))
         mapView = mv
         return mv
     }
@@ -494,11 +495,21 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     @objc private func panChanged(_ g: UIPanGestureRecognizer) {
         switch g.state {
         case .began: lockedDrag = .zero
-        case .ended, .cancelled:
-            // Still locked: slide back to the helicopter. A pinch re-centres with the next GPS update instead.
-            if let mv = mapView, store?.followMe == true, !pinching(mv) { ownShipMoved(animated: true) }
+        case .ended, .cancelled: slideBack()
         default: break
         }
+    }
+
+    /// After a pinch, in case one finger had pulled the map first. Waits for the zoom to finish gliding.
+    @objc private func pinchChanged(_ g: UIPinchGestureRecognizer) {
+        guard g.state == .ended || g.state == .cancelled else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.slideBack() }
+    }
+
+    /// Still locked once the fingers are off the map: back to the helicopter.
+    private func slideBack() {
+        guard let mv = mapView, store?.followMe == true, !dragging, !pinching(mv) else { return }
+        ownShipMoved(animated: true)
     }
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
