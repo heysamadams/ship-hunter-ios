@@ -50,9 +50,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Undo takes back the last stroke, erase or clear, Erase removes the strokes you touch, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Keep Screen On.
-- Breadcrumbs (Settings › Breadcrumbs), only drawn while a ship is selected:
+- Breadcrumbs (Settings › Breadcrumbs, both off by default), only drawn while a ship is selected:
   - Helicopter (green): starts 30 ft above where it was standing, also in a hover at 0 kn, and stops after 5 minutes standing still. Each breadcrumb
-    clears after 1, 2, 4 or 6 hours. The iPad's pressure sensor measures the climb (iOS asks for Motion & Fitness once; without it, GPS altitude is used),
+    clears after 1, 2, 4 or 6 hours (4 to start with). The iPad's pressure sensor measures the climb (iOS asks for Motion & Fitness once; without it, GPS altitude is used),
     and 40 kn always counts as flying. Stored only on the iPad; switching them off erases them.
   - Selected ship (light blue): 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
     (a few KB, about 10 for 24 hours), then grow from what the app hears.
@@ -71,6 +71,7 @@ the two-finger measure tool, Export and Import Settings, and the World Magnetic 
 Not needed for internal TestFlight testers (people on the developer team). Apple reviews the app for anyone else.
 - **Why it uses background location.** Apple rejects the location background mode in apps without a feature that needs live location in the
   background (guideline 2.5.4). In the review notes, name the helicopter breadcrumbs: they record the path flown while a pilot is in another app.
+  Both Helicopter Breadcrumbs and Run in Background are off by default, so tell the reviewer to turn them on.
 - **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that the helicopter's breadcrumbs stay on the iPad, and that Open Waters and the map servers are asked
   for the area on screen. Fill in App Privacy in App Store Connect to match.
 - **Review notes:** the receiver is separate hardware, so point the reviewer to Settings › Testing › Demo Flight and attach a video of it connected.

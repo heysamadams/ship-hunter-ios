@@ -136,10 +136,10 @@ final class AppSettings {
         ringSet = RingSet(rawValue: s("rset", "auto")) ?? .auto
         courseLineFeature = b("clf", true)
         courseLineOn = b("cline", true)
-        shipTrailOn = b("trship", true)
-        heliTrailOn = b("trheli", true)
+        shipTrailOn = b("trship", false)     // both breadcrumbs start switched off (Sam)
+        heliTrailOn = b("trheli", false)
         trailHours = Self.shipTrailChoices.contains(i("trhrs", 12)) ? i("trhrs", 12) : 12     // 12 to start with (Sam); earlier test builds had 2
-        heliTrailHours = i("trhclr", 2)
+        heliTrailHours = i("trhclr", 4)     // 4 to start with (Sam)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)
