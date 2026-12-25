@@ -149,7 +149,7 @@ struct MapScreen: View {
                         Spacer()
                         if panelOpen {
                             // Swipe up for the true headings. Swipe down puts them away, and from there
-                            // hides the panel (the ship stays selected; tap the open map to deselect it).
+                            // hides the panel (the ship stays selected; the X or a tap on the open map deselects it).
                             ShipPanel(ship: s, showTrue: showTrue, width: geo.size.width)
                                 .background(GeometryReader { g in
                                     Color.clear.onAppear { sheetHeight = g.size.height }
@@ -193,7 +193,7 @@ struct MapScreen: View {
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .glass(22)
-                        .padding(.top, 148)   // below the top menu
+                        .padding(.top, 140)   // below the top menu
                         .transition(.opacity)
                 }
             }
@@ -278,7 +278,7 @@ struct TopStrip: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.vertical, 12)
+        .padding(.vertical, 8)   // more looks too tall with the status bar above it (Sam)
         .background(dark ? Color(red: 0.11, green: 0.137, blue: 0.172) : .white)
         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
     }

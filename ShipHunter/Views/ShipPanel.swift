@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Bottom ship panel: grab bar, then ship icon, name, AIS/CELL tag and age, then the ship's HDG, COG and SOG.
+/// Bottom ship panel: grab bar, then ship icon, name, age and the X, then the AIS/CELL pill and the ship's HDG, COG and SOG.
 /// Magnetic only, unless `showTrue` is on (swipe up on the panel): then a T pill sits under each M pill.
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
 struct ShipPanel: View {
@@ -36,24 +36,19 @@ struct ShipPanel: View {
                     .font(.system(size: 34 * size.k, weight: .heavy)).foregroundStyle(ink.value)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 10 * size.k) {
-                    Text(ship.source == .ais ? "AIS" : "CELL")
-                        .font(.system(size: 15 * size.k, weight: .heavy)).tracking(0.6)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10 * size.k).padding(.vertical, 4 * size.k)
-                        .background(ship.source == .ais ? Color(hex: "#0A7CFF") : Color(hex: "#2FA84F"), in: Capsule())
-                    Text(f.ago(ship.age) + (ship.isOld ? " · Old" : ""))
-                        .font(.system(size: 22 * size.k, weight: ship.isOld ? .bold : .semibold).monospacedDigit())
-                        .foregroundStyle(ship.isOld ? Color(hex: "#D9480F") : ink.muted)
-                }
-                .fixedSize()
+                Text(f.ago(ship.age) + (ship.isOld ? " · Old" : ""))
+                    .font(.system(size: 22 * size.k, weight: ship.isOld ? .bold : .semibold).monospacedDigit())
+                    .foregroundStyle(ship.isOld ? Color(hex: "#D9480F") : ink.muted)
+                    .fixedSize()
+                closeButton(size, ink)
             }
             .frame(height: 42 * size.k)
             .padding(.bottom, 7 * size.k)
 
             // Same columns as the top menu: HDG under DCT, COG under DST, SOG under ETE.
             HStack(spacing: size.columnGap) {
-                Color.clear.frame(width: size.name, height: 1)
+                SourcePill(source: ship.source, size: size)
+                    .frame(width: size.name, alignment: .leading)
                 direction("HDG", r?.heading, r, size, size.label1)
                 direction("COG", r?.cog, r, size, size.label2)
                 let sp = f.speed(r?.sog ?? 0, decimals: 1)
@@ -72,6 +67,20 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
+    /// Closes the panel and deselects the ship, like a tap on the open map.
+    private func closeButton(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
+        Button { store.select(nil) } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 16 * size.k, weight: .bold))
+                .foregroundStyle(ink.value)
+                .frame(width: 36 * size.k, height: 36 * size.k)
+                .background(scheme == .dark ? Color.white.opacity(0.14) : Color(hex: "#0B2545").opacity(0.09), in: Circle())
+                .contentShape(Rectangle().inset(by: -10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
+    }
+
     private func direction(_ label: String, _ deg: Double?, _ r: Report?, _ size: ReadingSize, _ labelWidth: CGFloat) -> some View {
         let f = Fmt(s: settings)
         let mag = deg.flatMap { d in r.map { Nav.toMag(d, at: $0.coord) } }
@@ -81,5 +90,24 @@ struct ShipPanel: View {
                 ReadingPill(value: f.deg(deg), cap: .tru, size: size).transition(.opacity)
             }
         }
+    }
+}
+
+/// Where the ship's position comes from: AIS (our receiver, blue) or CELL (the internet, green). Same height and rim as the readings.
+private struct SourcePill: View {
+    let source: Source
+    let size: ReadingSize
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        let colors = source == .ais ? ["#3D98FF", "#0A7CFF", "#0867D6"] : ["#49BC68", "#2FA84F", "#268B41"]
+        Text(source == .ais ? "AIS" : "CELL")
+            .font(.system(size: 21 * size.k, weight: .heavy)).tracking(0.4)
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .frame(width: 84 * size.k, height: size.pillHeight)
+            .background(LinearGradient(stops: [.init(color: Color(hex: colors[0]), location: 0), .init(color: Color(hex: colors[1]), location: 0.55),
+                                               .init(color: Color(hex: colors[2]), location: 1)], startPoint: .top, endPoint: .bottom), in: shape)
+            .overlay { PillRim(shape: shape) }
     }
 }
