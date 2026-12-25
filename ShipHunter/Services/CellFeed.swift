@@ -55,7 +55,19 @@ struct CellFeed {
     /// Returns the vessels and Open Waters' credit line(s), which must be shown wherever the data appears.
     func fetch(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
         let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
-        var req = URLRequest(url: URL(string: "https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m")!)
+        return try await get("https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m", maxAgeMin: maxAgeMin, token: token)
+    }
+
+    /// Names, types and lengths for ships the stream has placed but whose static message hasn't come yet
+    /// (it comes only every 6 minutes). About 100 bytes a ship. Open Waters caps how many MMSIs one call
+    /// may name (10 without a token); a call over the cap is a 400 (`tooMany`).
+    func lookup(mmsi: [Int], token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
+        let list = mmsi.map { String(format: "%09d", $0) }.joined(separator: ",")
+        return try await get("https://ais.openwaters.io/v1/vessels?mmsi=\(list)", maxAgeMin: nil, token: token)
+    }
+
+    private func get(_ url: String, maxAgeMin: Int?, token: String) async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
+        var req = URLRequest(url: URL(string: url)!)
         req.timeoutInterval = 15
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -65,6 +77,7 @@ struct CellFeed {
             if !token.isEmpty && (h.statusCode == 401 || h.statusCode == 403) { throw CellFeedError.tokenRefused }
             throw CellFeedError.http(h.statusCode)
         }
+        let maxAge = Double(maxAgeMin ?? Int.max / 120) * 60
 
         let fc = try JSONDecoder().decode(FeatureCollection.self, from: data)
         let iso = ISO8601DateFormatter()
@@ -76,7 +89,7 @@ struct CellFeed {
             let kind = String((q.source ?? "").split(separator: ":").first ?? "")
             guard CellLicence.allowed(kind), q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
                   let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr),
-                  now.timeIntervalSince(seen) < Double(maxAgeMin) * 60 else { return nil }
+                  now.timeIntervalSince(seen) < maxAge else { return nil }
             let cog = (q.cog ?? 360) >= 360 ? nil : q.cog
             let sog = (q.sog ?? 102.3) >= 102 ? 0 : (q.sog ?? 0)
             let hdg = (q.heading ?? 511) < 360 ? q.heading : cog
