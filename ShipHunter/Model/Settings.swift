@@ -51,8 +51,9 @@ final class AppSettings {
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
     // Selected ship (the bottom panel)
-    /// "North Storm": the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).
-    var northStorm: Bool { didSet { d.set(northStorm, forKey: "northstorm") } }
+    /// Settings › Display: the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).
+    /// Called "North Storm" at first. The key keeps that name, so an iPad that has it on keeps it on.
+    var showTrueHeadings: Bool { didSet { d.set(showTrueHeadings, forKey: "northstorm") } }
     var showShipStatus: Bool { didSet { d.set(showShipStatus, forKey: "shipstat") } }
     var showShipDestination: Bool { didSet { d.set(showShipDestination, forKey: "shipdest") } }
 
@@ -124,7 +125,7 @@ final class AppSettings {
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; showDepth = fresh.showDepth
-        northStorm = fresh.northStorm; showShipStatus = fresh.showShipStatus; showShipDestination = fresh.showShipDestination
+        showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipDestination = fresh.showShipDestination
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
@@ -152,7 +153,7 @@ final class AppSettings {
         showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
-        northStorm = b("northstorm", false)
+        showTrueHeadings = b("northstorm", false)
         showShipStatus = b("shipstat", false)
         showShipDestination = b("shipdest", false)
         showDepth = b("depth", true)

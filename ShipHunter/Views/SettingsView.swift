@@ -92,12 +92,6 @@ struct SettingsView: View {
                 } header: { Text("Map") }
 
                 Section("Selected Ship") {
-                    Toggle(isOn: $s.northStorm) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("North Storm")
-                            Text(s.northStorm ? "True Always Shows Under Magnetic" : "Swipe Up on the Ship Panel for True").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
                     Toggle(isOn: $s.showShipStatus) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Ship Status")
@@ -156,7 +150,18 @@ struct SettingsView: View {
                 }
 
                 Section("Display") {
-                    Toggle("gPad (Scratchpad Button on the Map)", isOn: $s.scratchpadOn)
+                    Toggle(isOn: $s.showTrueHeadings) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Show True Headings")
+                            Text("Show True Headings for the Selected Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.scratchpadOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("gPad")
+                            Text("Scratchpad for Gus · Adds a Pencil to the Map").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {

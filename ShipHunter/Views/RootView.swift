@@ -154,9 +154,9 @@ struct MapScreen: View {
                 } else if let s = store.selected {
                     VStack {
                         Spacer()
-                        // Swipe up for the true headings, swipe down to put them away. With North Storm they always show.
+                        // Swipe up for the true headings, swipe down to put them away. With Show True Headings on, they always show.
                         // No swipe closes the panel: only its X does, or picking another ship (Sam).
-                        ShipPanel(ship: s, showTrue: showTrue || settings.northStorm, width: geo.size.width)
+                        ShipPanel(ship: s, showTrue: showTrue || settings.showTrueHeadings, width: geo.size.width)
                             .background(GeometryReader { g in
                                 Color.clear.onAppear { sheetHeight = g.size.height }
                                     .onChange(of: g.size.height) { _, h in sheetHeight = h }

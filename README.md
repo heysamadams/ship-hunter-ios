@@ -58,7 +58,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
-  Settings › Selected Ship (all off by default): North Storm keeps the true ones there always; Ship Status and Ship Destination show both, stacked, between the name and the X.
+  Settings › Display › Show True Headings (off by default) keeps the true ones there always.
+  Settings › Selected Ship (both off by default): Ship Status and Ship Destination show both, stacked, between the name and the X.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.

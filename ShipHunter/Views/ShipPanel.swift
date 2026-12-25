@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Bottom ship panel: grab bar, then ship icon, name and the X, then the age with its source (AIS/CELL) and the ship's HDG, COG and SOG.
-/// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with North Storm): then a T pill sits under each M pill.
+/// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with Settings › Display › Show True Headings): then a T pill sits under each M pill.
 /// The ship's status and destination can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
 struct ShipPanel: View {
@@ -20,7 +20,7 @@ struct ShipPanel: View {
         let _ = store.tick  // redraw every second for the age
 
         VStack(spacing: 0) {
-            Capsule().fill(settings.northStorm ? .clear : ink.grab)   // North Storm: nothing to swipe
+            Capsule().fill(settings.showTrueHeadings ? .clear : ink.grab)   // true always shows: nothing to swipe
                 .frame(width: 40, height: 5)
                 .padding(.top, 4).padding(.bottom, 5)   // the pull-down row's grab bar, mirrored
 
