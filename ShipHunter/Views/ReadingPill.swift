@@ -163,19 +163,23 @@ struct PillBody<S: InsettableShape>: ViewModifier {
 }
 
 /// A square glass button as tall as the pills: the locate button and the ship panel's X.
+/// The icon lies on top of the glass, not in it: glass redraws what is inside it with its own effects,
+/// and the locate icon no longer looked the way it did on the drawn button (Sam).
 struct SquareGlassButton<Icon: View>: View {
     let name: LocalizedStringKey
     let size: ReadingSize
-    var tint: Color? = nil
+    var tint: Color? = nil   // a see-through colour over the glass while the button is on
     let action: () -> Void
     @ViewBuilder let icon: () -> Icon
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         Button(action: action) {
-            icon()
+            Color.clear
                 .frame(width: size.pillHeight, height: size.pillHeight)
-                .modifier(PillBody(shape: shape, tint: tint, isButton: true))
+                .modifier(PillBody(shape: shape, isButton: true))
+                .overlay { shape.fill(tint ?? .clear) }
+                .overlay { icon() }
                 .contentShape(shape)
         }
         .buttonStyle(.plain)

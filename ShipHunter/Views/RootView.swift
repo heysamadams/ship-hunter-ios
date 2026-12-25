@@ -284,13 +284,16 @@ struct TopStrip: View {
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
+    /// The icon and its colours are the first version's and the prototype's (28 pt, #E9ECEF at night, #1B2230 by day, blue while following),
+    /// on a glass button that is square and as tall as the pills.
     private var locateButton: some View {
+        let on = store.followMe
         let blue = dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)
         return SquareGlassButton(name: "Follow Helicopter", size: size,
-                                 tint: store.followMe ? blue.opacity(dark ? 0.22 : 0.14) : nil,
+                                 tint: on ? blue.opacity(dark ? 0.16 : 0.10) : nil,
                                  action: { store.locateTapped() }) {
             CrosshairGlyph(side: 28 * size.k)
-                .foregroundStyle(store.followMe ? blue : ink.value)
+                .foregroundStyle(on ? blue : Color(hex: dark ? "#E9ECEF" : "#1B2230"))
         }
     }
 
@@ -694,7 +697,7 @@ struct Icon24: View {
     }
 }
 
-/// The locate icon: a ring with four ticks (crosshair), stroke 2.2 in a 24 grid.
+/// The prototype's locate icon: a ring with four ticks (crosshair), stroke 2.2 in a 24 grid.
 /// A Shape, always as wide as it is high and in the middle, so the live glass can't stretch or shift it like a Canvas.
 struct CrosshairGlyph: View {
     let side: CGFloat
@@ -711,8 +714,8 @@ private struct Crosshair: Shape {
         let c = CGPoint(x: rect.midX, y: rect.midY)
         var p = Path(ellipseIn: CGRect(x: c.x - 6.5 * k, y: c.y - 6.5 * k, width: 13 * k, height: 13 * k))
         let ways: [(CGFloat, CGFloat)] = [(0, -1), (0, 1), (-1, 0), (1, 0)]
-        for (dx, dy) in ways {   // from the ring outward
-            p.move(to: CGPoint(x: c.x + dx * 6.5 * k, y: c.y + dy * 6.5 * k))
+        for (dx, dy) in ways {
+            p.move(to: CGPoint(x: c.x + dx * 5.5 * k, y: c.y + dy * 5.5 * k))
             p.addLine(to: CGPoint(x: c.x + dx * 9.5 * k, y: c.y + dy * 9.5 * k))
         }
         return p
