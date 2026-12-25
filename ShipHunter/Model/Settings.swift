@@ -27,6 +27,14 @@ final class AppSettings {
     var ringSet: RingSet { didSet { d.set(ringSet.rawValue, forKey: "rset") } }
     var courseLineFeature: Bool { didSet { d.set(courseLineFeature, forKey: "clf") } }
     var courseLineOn: Bool { didSet { d.set(courseLineOn, forKey: "cline") } }
+    // Breadcrumb trails, drawn only while a ship is selected (Sam)
+    var shipTrailOn: Bool { didSet { d.set(shipTrailOn, forKey: "trship") } }
+    var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
+    /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6 (Sam).
+    var heliTrailHours: Int { didSet { d.set(heliTrailHours, forKey: "trhclr") } }
+    /// How far back the ship's go: 3, 6, 12, 18 or 24 hours (Sam).
+    static let shipTrailChoices = [3, 6, 12, 18, 24]
+    var trailHours: Int { didSet { d.set(trailHours, forKey: "trhrs") } }
 
     // Display
     var appearance: Appearance { didSet { d.set(appearance.rawValue, forKey: "appear") } }
@@ -51,6 +59,8 @@ final class AppSettings {
     var rxProtocol: RxProtocol { didSet { d.set(rxProtocol.rawValue, forKey: "rxp") } }
     var rxHost: String { didSet { d.set(rxHost, forKey: "rxip") } }
     var rxPort: Int { didSet { d.set(rxPort, forKey: "rxport") } }
+    /// Keep receiving ships from the hunter (not CELL) and recording the helicopter's trail while another app is open or the screen is locked. Off by default (uses more battery).
+    var backgroundOn: Bool { didSet { d.set(backgroundOn, forKey: "bg") } }
 
     // Cellular AIS
     var cellOn: Bool { didSet { d.set(cellOn, forKey: "cell") } }
@@ -68,9 +78,9 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "labels", "depth", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "cell", "cxage", "cxmax"]
+                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -92,10 +102,12 @@ final class AppSettings {
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
+        shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         scratchpadOn = fresh.scratchpadOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
+        backgroundOn = fresh.backgroundOn
         cellOn = fresh.cellOn
         cellMaxAgeMin = fresh.cellMaxAgeMin; cellMaxShips = fresh.cellMaxShips
         return true
@@ -124,6 +136,10 @@ final class AppSettings {
         ringSet = RingSet(rawValue: s("rset", "auto")) ?? .auto
         courseLineFeature = b("clf", true)
         courseLineOn = b("cline", true)
+        shipTrailOn = b("trship", true)
+        heliTrailOn = b("trheli", true)
+        trailHours = Self.shipTrailChoices.contains(i("trhrs", 3)) ? i("trhrs", 3) : 3     // earlier test builds had 2
+        heliTrailHours = i("trhclr", 2)
         appearance = Appearance(rawValue: s("appear", "night")) ?? .night
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)
@@ -139,6 +155,7 @@ final class AppSettings {
         rxProtocol = RxProtocol(rawValue: s("rxp", "tcp")) ?? .tcp
         rxHost = s("rxip", "192.168.4.1")
         rxPort = i("rxport", 10110)
+        backgroundOn = b("bg", false)
         cellOn = b("cell", true)
         d.removeObject(forKey: "cxp")   // provider choice removed: Open Waters only (Sam, 2026-12-20)
         // Older builds kept the key in UserDefaults; move it into the Keychain once.

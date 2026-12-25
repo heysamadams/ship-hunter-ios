@@ -62,6 +62,13 @@ struct SettingsView: View {
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
+                    Toggle(isOn: $s.backgroundOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Run in Background")
+                            Text(backgroundText).font(.footnote).foregroundStyle(.secondary)
+                            Text("Uses More Battery").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 } header: { Text("Receiver") } footer: {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
@@ -100,6 +107,27 @@ struct SettingsView: View {
                 .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
+
+                Section("Breadcrumbs") {
+                    Toggle(isOn: $s.heliTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Helicopter Breadcrumbs")
+                            Text("Start at 30 ft, Show While a Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
+                        ForEach([1, 2, 4, 6], id: \.self) { Text($0 == 1 ? "1 Hour" : "\($0) Hours").tag($0) }
+                    }
+                    Toggle(isOn: $s.shipTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Breadcrumbs")
+                            Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
+                        ForEach(AppSettings.shipTrailChoices, id: \.self) { Text("\($0) Hours").tag($0) }
+                    }
+                }
 
                 Section("Display") {
                     Toggle("gPad (Scratchpad Button on the Map)", isOn: $s.scratchpadOn)
@@ -252,6 +280,14 @@ struct SettingsView: View {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ship-hunter-settings.json")
         try? settings.exportData().write(to: url)
         exportURL = url
+    }
+
+    private var backgroundText: String {
+        if !settings.backgroundOn { return "Off · Stops When You Leave the App" }
+        if !settings.aisOn && !settings.heliTrailOn { return "Needs Ship Hunter AIS or Helicopter Breadcrumbs Turned On" }
+        if !store.locationAllowed { return "Allow Location for Ship Hunter in iPad Settings" }
+        let what = [settings.heliTrailOn ? "Helicopter Breadcrumbs" : nil, settings.aisOn ? "Ship Hunter AIS" : nil].compactMap { $0 }
+        return "On · " + what.joined(separator: " and ") + ", Cellular AIS Pauses"
     }
 
     private var statusText: String {

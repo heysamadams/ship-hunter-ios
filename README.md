@@ -49,11 +49,31 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - gPad (the scratchpad): pencil button at the bottom right opens one general pad over the lower half of the map (finger or Apple Pencil, Undo, Clear, swipe down to close).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Keep Screen On.
+- Breadcrumbs (Settings › Breadcrumbs), only drawn while a ship is selected:
+  - Helicopter (green): starts 30 ft above where it was standing, also in a hover at 0 kn, and stops after 5 minutes standing still. Each breadcrumb
+    clears after 1, 2, 4 or 6 hours. The iPad's pressure sensor measures the climb (iOS asks for Motion & Fitness once; without it, GPS altitude is used),
+    and 40 kn always counts as flying. Stored only on the iPad; switching them off erases them.
+  - Selected ship (light blue): 3, 6, 12, 18 or 24 hours (3 to start with). They start with one Open Waters request per tap
+    (a few KB, about 10 for 24 hours), then grow from what the app hears.
+    Without internet they only go back to when the app first heard the ship. Kept in memory, not saved.
+- Run in Background (Settings › Receiver, off by default): the helicopter's breadcrumbs keep recording and ships from the receiver keep coming in
+  while another app is open or the screen is locked. It uses iOS's background location mode with "While Using" permission, so iOS shows its location indicator.
+  Cellular AIS always pauses off screen, so it uses no cellular data there. It uses more battery. Swiping the app away stops it.
+  When it's off, the app hangs up from the receiver as it leaves the screen, so it doesn't hold one of the 4 connections.
 
 ## Not in v0.1 yet (from the prototype)
 Offline chart download for the BC coast, depth contours, pilot stations, north-coast routes, control zones,
 the two-finger measure tool, Export and Import Settings, and the World Magnetic Model
 (magnetic variation uses the same simple BC fit as the prototype for now).
+
+## Before inviting outside testers or releasing publicly
+Not needed for internal TestFlight testers (people on the developer team). Apple reviews the app for anyone else.
+- **Why it uses background location.** Apple rejects the location background mode in apps without a feature that needs live location in the
+  background (guideline 2.5.4). In the review notes, name the helicopter breadcrumbs: they record the path flown while a pilot is in another app.
+- **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that the helicopter's breadcrumbs stay on the iPad, and that Open Waters and the map servers are asked
+  for the area on screen. Fill in App Privacy in App Store Connect to match.
+- **Review notes:** the receiver is separate hardware, so point the reviewer to Settings › Testing › Demo Flight and attach a video of it connected.
+- **"Coming Soon" rows** in Settings: finish or remove them (2.1, no placeholder content).
 
 ## Project layout
 - `ShipHunter/App`: app entry

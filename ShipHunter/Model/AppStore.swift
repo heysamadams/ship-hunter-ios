@@ -41,6 +41,7 @@ final class AppStore {
     var cellCreditByKind: [String: String] = [:]
     var cellCredits: [String] {
         let kinds = Set(ships.values.compactMap { $0.source == .cell ? $0.cellSource : nil })
+            .union(settings.shipTrailOn && shipHistory?.mmsi == selectedID ? shipHistory?.kinds ?? [] : [])
         // A source heard on the stream before a snapshot named its licence still gets credited.
         return Array(Set(kinds.map { cellCreditByKind[$0] ?? "Open Waters AIS (https://openwaters.io/ais/)" })).sorted()
     }
@@ -57,7 +58,7 @@ final class AppStore {
 
     // UI state
     var screen: Screen = .map
-    var selectedID: Int? { didSet { if oldValue != selectedID { mapMoved() } } }   // stream follows the target by MMSI
+    var selectedID: Int? { didSet { if oldValue != selectedID { mapMoved(); fetchShipHistory(); map.refreshTrails() } } }   // stream follows the target by MMSI
     var followShipID: Int?
     var followMe = false
     var trackUp = false
@@ -74,6 +75,15 @@ final class AppStore {
 
     let map = MapController()
 
+    // Breadcrumb trails
+    /// The selected ship's path from before we heard it ourselves, from Open Waters.
+    struct ShipHistory { var mmsi: Int; var hours: Int; var points: [TrailPoint]; var kinds: Set<String>; var fetched: Date }
+    var shipHistory: ShipHistory?
+    @ObservationIgnored private var heliTrail = Trail.helicopter
+    @ObservationIgnored private var shipTrails: [Int: Trail] = [:]
+    @ObservationIgnored private var historyTask: Task<Void, Never>?
+    @ObservationIgnored private var trailSaved = Date()
+
     private let receiver = ReceiverClient()
     private let decoder = AISDecoder()
     private let location = LocationProvider()
@@ -85,6 +95,11 @@ final class AppStore {
     @ObservationIgnored private var startedAt = Date()
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
+    /// The app is off screen (another app, or the screen locked).
+    @ObservationIgnored private(set) var inBackground = false
+    @ObservationIgnored private var receiverPaused = false
+    /// Without location access iOS won't let the app run in the background.
+    var locationAllowed = false
     private var timer: Timer?
     private var cellTask: Task<Void, Never>?
     private var started = false
@@ -120,6 +135,10 @@ final class AppStore {
             case .off: self.streamLive = false
             }
         }
+        location.onAuth = { [weak self] in self?.noteLocation($0) }
+        noteLocation(location.status)
+        applyBackground()
+        if settings.heliTrailOn && !settings.demoMode { heliTrail = Trail.loadHelicopter() }
         restartReceiver()
         restartLocation()
         restartCell()
@@ -130,8 +149,60 @@ final class AppStore {
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
-        if phase == .active { applyScreenOn(); restartReceiver() }
+        switch phase {
+        case .background:
+            inBackground = true
+            // Not staying awake: hang up now. iOS suspends the app within seconds, and a suspended iPad would
+            // keep one of the hunter's 4 connections without reading it.
+            if !staysAwake { receiverPaused = true; receiver.stop() }
+            pauseCell()
+            saveHeliTrail()
+        case .active:
+            applyScreenOn()
+            let wasAway = inBackground
+            inBackground = false
+            // No tick for a while means iOS suspended us anyway: the connection can look alive but be dead.
+            let slept = Date().timeIntervalSince(tick) > 5
+            if receiverPaused || slept || receiverState != .connected {
+                receiverPaused = false
+                if wasAway { startedAt = Date() }   // "Connecting…" instead of a red "Not Connected" flash
+                restartReceiver()
+            }
+            if wasAway {
+                map.refreshShips()
+                map.ownShipMoved()
+                resumeCell()
+                if shipHistory.map({ Date().timeIntervalSince($0.fetched) > 300 }) ?? true { fetchShipHistory() }   // fill in what CELL missed
+                map.refreshTrails()
+            }
+        default: break
+        }
     }
+
+    /// Off screen the app records the helicopter's trail and receives from the hunter. With both off there is nothing to stay awake for.
+    private var wantsBackground: Bool { settings.backgroundOn && (settings.aisOn || settings.heliTrailOn) }
+
+    /// Settings → Run in Background is on, and iOS will let it work.
+    private var staysAwake: Bool { wantsBackground && locationAllowed }
+
+    func applyBackground() { location.background = wantsBackground }
+
+    /// CELL never runs off screen, so it uses no cellular data there (Sam, 2026-12-25).
+    private func pauseCell() {
+        cellTask?.cancel()
+        moveTask?.cancel()
+        cellStream.stop()
+    }
+
+    /// Back on screen: reopens the stream. The area is kept, so a short trip to another app doesn't
+    /// download a new snapshot; after 5 minutes away `refreshCellArea` fetches one.
+    private func resumeCell() {
+        guard settings.cellOn else { return }
+        cellStream.start(token: settings.cellToken)
+        watchCellArea()
+    }
+
+    private func noteLocation(_ s: CLAuthorizationStatus) { locationAllowed = s == .authorizedWhenInUse || s == .authorizedAlways }
 
     func restartReceiver() {
         if settings.aisOn {
@@ -142,6 +213,72 @@ final class AppStore {
     }
 
     func restartLocation() { location.start(demo: settings.demoMode) }
+
+    // MARK: - Breadcrumb trails
+
+    /// Demo Flight has its own trail, so a made-up flight never ends up in the real one.
+    func demoChanged() {
+        if settings.demoMode { if settings.heliTrailOn { heliTrail.saveHelicopter() }; heliTrail = .helicopter }
+        else { heliTrail = settings.heliTrailOn ? Trail.loadHelicopter() : .helicopter }
+        restartLocation()
+        map.refreshTrails()
+    }
+
+    /// Switched off, nothing is recorded and the saved trail is erased.
+    func heliTrailChanged() {
+        if !settings.heliTrailOn { heliTrail = .helicopter; Trail.eraseHelicopter() }
+        applyBackground()
+        map.refreshTrails()
+    }
+
+    func shipTrailChanged() {
+        if !settings.shipTrailOn { shipTrails = [:] }
+        fetchShipHistory()
+        map.refreshTrails()
+    }
+
+    /// The helicopter's breadcrumbs clear by themselves, on the iPad too, not just on the map.
+    func clearOldBreadcrumbs() { heliTrail.trim(before: Date().timeIntervalSince1970 - Double(settings.heliTrailHours) * 3600) }
+
+    private func saveHeliTrail() {
+        trailSaved = Date()
+        if settings.heliTrailOn && !settings.demoMode { heliTrail.saveHelicopter() }
+    }
+
+    private func recordTrail(_ id: Int, _ r: Report?) {
+        guard settings.shipTrailOn, let r else { return }
+        shipTrails[id, default: .ship].add(r.coord, at: r.time)
+    }
+
+    /// One small request when a ship is selected (a few KB). After that the trail grows from what the app hears anyway.
+    private func fetchShipHistory() {
+        historyTask?.cancel()
+        if shipHistory?.mmsi != selectedID { shipHistory = nil }
+        guard settings.shipTrailOn, settings.cellOn, !inBackground, let id = selectedID else { shipHistory = nil; return }
+        let hours = settings.trailHours
+        historyTask = Task { [weak self] in
+            guard let self, let res = try? await self.cellFeed.track(mmsi: id, hours: hours, token: self.settings.cellToken) else { return }
+            self.cellStream.addSnapshotBytes(res.bytes)
+            guard !Task.isCancelled, self.selectedID == id else { return }
+            self.cellCreditByKind.merge(res.credits) { _, new in new }
+            self.shipHistory = ShipHistory(mmsi: id, hours: hours, points: res.points, kinds: Set(res.credits.keys), fetched: Date())
+            self.map.refreshTrails()
+        }
+    }
+
+    /// The trails to draw now. Nothing without a selected ship.
+    var heliTrailPoints: [TrailPoint] {
+        guard settings.heliTrailOn, selectedID != nil else { return [] }
+        return heliTrail.all
+    }
+    var shipTrailPoints: [TrailPoint] {
+        guard settings.shipTrailOn, let id = selectedID else { return [] }
+        let own = shipTrails[id]?.all ?? []
+        guard settings.cellOn, let h = shipHistory, h.mmsi == id, let last = h.points.last else { return own }
+        var newer = own.filter { $0.t > last.t }
+        if let f = newer.first { newer[0].gap = f.t - last.t > Trail.ship.gapAfter }
+        return h.points + newer
+    }
 
     func applyScreenOn() { UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn }
 
@@ -157,6 +294,11 @@ final class AppStore {
         guard settings.cellOn else { cellStatus = "Off"; cellCreditByKind = [:]; removeCellOnly(); return }
         cellStatus = "Connecting…"
         cellStream.start(token: settings.cellToken)
+        watchCellArea()
+    }
+
+    private func watchCellArea() {
+        cellTask?.cancel()
         cellTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshCellArea()
@@ -169,7 +311,7 @@ final class AppStore {
     /// (ships show in about a second) and extend the stream to it.
     @ObservationIgnored private var moveTask: Task<Void, Never>?
     func mapMoved() {
-        guard settings.cellOn else { return }
+        guard settings.cellOn, !inBackground else { return }
         moveTask?.cancel()
         moveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -180,7 +322,7 @@ final class AppStore {
 
     /// Re-checks the area every 10 s (and after each map move): re-subscribes when it changed, snapshots what's new.
     private func refreshCellArea() async {
-        guard settings.cellOn else { return }
+        guard settings.cellOn, !inBackground else { return }
         let area = CellArea(around: map.centre, view: map.cellBox(me: nil), selected: selectedID,
                             selectedAt: selectedID.flatMap { ships[$0]?.report?.coord })
         let moved = lastArea.map { !$0.heliBoxCovers(area) } ?? true
@@ -214,7 +356,11 @@ final class AppStore {
             }
             return (s.report?.time ?? .distantPast) > cutoff
         }
+        if shipTrails.count > ships.count { shipTrails = shipTrails.filter { ships[$0.key] != nil } }
+        clearOldBreadcrumbs()
+        if Date().timeIntervalSince(trailSaved) > 60 { saveHeliTrail() }
         map.refreshShips()
+        map.refreshTrails()
     }
 
     // MARK: - Receiver
@@ -229,6 +375,7 @@ final class AppStore {
             s.direct = Report(coord: coord, cog: cog, sog: sog ?? 0, heading: heading ?? cog, time: Date())
             if let nav { s.navStatus = nav }
             ships[mmsi] = s
+            recordTrail(mmsi, s.direct)
             addLog(.ais, s, s.direct, raw: line)
         case let .staticData(mmsi, name, type, dest, len):
             var s = ships[mmsi] ?? Ship(id: mmsi)
@@ -259,6 +406,7 @@ final class AppStore {
                 self.cellCreditByKind.merge(res.credits) { _, new in new }
                 self.merge(cell: res.vessels)
             } catch {
+                if inBackground { lastSnapshot = .distantPast }   // cut off by leaving the app: fetch it on return
                 if !streamLive { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }
             }
         }
@@ -291,6 +439,7 @@ final class AppStore {
                 if s.cell == nil { cellCount += 1 }
                 s.cell = r
                 s.cellSource = e.sourceKind
+                if e.isPosition { recordTrail(e.mmsi, r) }
                 addLog(.cell, s, r, raw: "{\"mmsi\":\(e.mmsi),\"source\":\"\(e.sourceKind)\",\"msg\":\"\(e.msgType)\",\"lat\":\(lat),\"lon\":\(lon),\"sog\":\(r.sog),\"cog\":\(r.cog ?? -1)}")
             }
             if !stale, let n = e.navStatus { s.navStatus = n }
@@ -315,6 +464,7 @@ final class AppStore {
             if let old = s.cell, old.time > v.report.time { ships[v.mmsi] = s; continue }
             s.cell = v.report
             s.cellSource = v.sourceKind
+            recordTrail(v.mmsi, v.report)
             if s.name == nil { s.name = v.name }
             if s.aisTypeCode == nil, let t = v.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = v.destination, !d.isEmpty { s.destination = d }
@@ -339,8 +489,11 @@ final class AppStore {
     // MARK: - Helicopter
 
     private func handle(me new: OwnShip) {
+        let newFix = me?.time != new.time      // between GPS fixes only the heading changes
         me = new
+        if newFix, settings.heliTrailOn, new.flying { heliTrail.add(new.coord, at: new.time) }
         map.ownShipMoved()
+        if newFix { map.refreshTrails() }
     }
 
     // MARK: - Actions

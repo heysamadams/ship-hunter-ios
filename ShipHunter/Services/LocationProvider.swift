@@ -11,18 +11,35 @@ struct OwnShip {
     var heading: Double?   // true direction from HeadingTracker (GPS course, gyro in a hover); nil = unknown
     var groundSpeed: Double?  // kn; nil = unknown (moving but GPS speed unreliable)
     var time: Date
+    var flying = false        // above 30 ft, see FlightDetector
 }
 
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
     var onUpdate: ((OwnShip) -> Void)?
     var onAuth: ((CLAuthorizationStatus) -> Void)?
 
+    /// Keep the app running in the background. iOS only does that while location updates are active and were
+    /// started with the app on screen, so a change restarts them.
+    var background = false {
+        didSet {
+            guard background != oldValue else { return }
+            applyBackground()
+            if running { lm.stopUpdatingLocation(); startUpdates() }
+        }
+    }
+    var status: CLAuthorizationStatus { lm.authorizationStatus }
+
     private let lm = CLLocationManager()
+    private var running = false
+    private var isDemo = false
     private var demoTimer: Timer?
-    private var demo = DemoFlight()
+    private var flight = DemoFlight()
     private var steady = SteadyFix()
     private var dir = HeadingTracker()
     private let motion = CMMotionManager()
+    private let altimeter = CMAltimeter()
+    private var flight30 = FlightDetector()
+    private var pressureWorks = false
     private var lastFix: SteadyFix.Fix?
     private var lastSentDir: Double?
     private var lastSentAt: Date?
@@ -37,20 +54,35 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         lm.distanceFilter = kCLDistanceFilterNone
     }
 
-    func start(demo isDemo: Bool) {
+    private func applyBackground() {
+        lm.allowsBackgroundLocationUpdates = background
+        // Parked on deck, iOS could otherwise pause the updates, and the app would be suspended with them.
+        lm.pausesLocationUpdatesAutomatically = !background
+    }
+
+    /// Demo Flight doesn't need the real GPS, except to keep the app running in the background.
+    private func startUpdates() {
+        guard !isDemo || background else { return }
+        if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
+        lm.startUpdatingLocation()
+    }
+
+    func start(demo: Bool) {
         stop()
+        running = true
+        isDemo = demo
+        startUpdates()
         if isDemo {
-            demo = DemoFlight()
+            flight = DemoFlight()
             demoTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 guard let self else { return }
-                self.onUpdate?(self.demo.step(dt: 1))
+                self.onUpdate?(self.flight.step(dt: 1))
             }
-            onUpdate?(demo.step(dt: 0))
+            onUpdate?(flight.step(dt: 0))
         } else {
             steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
-            if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
-            lm.startUpdatingLocation()
             startGyro()
+            startAltimeter()
         }
     }
 
@@ -80,22 +112,39 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// Climb since lift-off, for the breadcrumbs. iOS asks for Motion & Fitness once; if refused, GPS altitude is used instead.
+    private func startAltimeter() {
+        flight30 = FlightDetector()
+        pressureWorks = false
+        guard CMAltimeter.isRelativeAltitudeAvailable() else { return }
+        altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in
+            guard let self, let d else { return }
+            if !self.pressureWorks { self.pressureWorks = true; self.flight30.newSensor() }   // its zero isn't the GPS's
+            self.flight30.height(d.relativeAltitude.doubleValue, at: Date())
+        }
+    }
+
     private func send(_ f: SteadyFix.Fix) {
         lastSentDir = dir.value; lastSentAt = Date()
-        onUpdate?(OwnShip(coord: f.coord, track: dir.value, heading: dir.value, groundSpeed: f.kn, time: f.time))
+        onUpdate?(OwnShip(coord: f.coord, track: dir.value, heading: dir.value, groundSpeed: f.kn, time: f.time, flying: flight30.flying))
     }
 
     func stop() {
+        running = false
         demoTimer?.invalidate(); demoTimer = nil
         lm.stopUpdatingLocation()
         lm.stopUpdatingHeading()
         motion.stopDeviceMotionUpdates()
+        altimeter.stopRelativeAltitudeUpdates()
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
+        guard !isDemo else { return }
         for l in locs {
             guard let fix = steady.take(l) else { continue }
             if fix.gpsTrack, let t = fix.track { dir.gps(t) }
+            if !pressureWorks, l.verticalAccuracy > 0, l.verticalAccuracy <= 8 { flight30.height(l.altitude, at: Date()) }
+            flight30.speed(fix.kn)
             lastFix = fix
             send(fix)
         }
@@ -104,7 +153,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         onAuth?(m.authorizationStatus)
         if m.authorizationStatus == .authorizedWhenInUse || m.authorizationStatus == .authorizedAlways {
-            m.startUpdatingLocation()
+            if running { startUpdates() }
         }
     }
 }
@@ -255,6 +304,6 @@ struct DemoFlight {
         let p = CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * t,
                                        longitude: a.longitude + (b.longitude - a.longitude) * t)
         let trk = Nav.bearing(a, b)
-        return OwnShip(coord: p, track: trk, heading: trk, groundSpeed: knots, time: Date())
+        return OwnShip(coord: p, track: trk, heading: trk, groundSpeed: knots, time: Date(), flying: true)
     }
 }
