@@ -7,7 +7,7 @@ struct ReadingSize {
     init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
 
     var pillWidth: CGFloat { 126 * k }
-    /// GS and ETE, never more than "180" or "60+" (Sam, 2026-12-25), and the ship's SOG below them.
+    /// GS and ETE: never more than "180" or "60+" (Sam, 2026-12-25).
     var shortPillWidth: CGFloat { 108 * k }
     var pillHeight: CGFloat { 42 * k }
     var cap: CGFloat { 36 * k }
@@ -17,8 +17,8 @@ struct ReadingSize {
     var margin: CGFloat { 16 * k }
     var gap: CGFloat { 8 * k }
 
-    // The columns shared by both rows of the top menu and the ship panel, so the pills line up top and bottom (Sam, 2026-12-25):
-    // COG | DCT | HDG, then true COG | DST | COG, then GS | ETE | SOG.
+    // The columns shared by both rows of the top menu, so their pills line up (Sam, 2026-12-25):
+    // COG over DCT, true COG over DST, GS over ETE. The ship panel has its own even spacing.
     // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
     var name: CGFloat { 122 * k }       // just the tail number, so the columns start close to it
     var columnGap: CGFloat { 10 * k }   // from one pill to the next label
@@ -28,7 +28,7 @@ struct ReadingSize {
     var label3: CGFloat { 40 * k }
 }
 
-/// Text colours for the top menu and the ship panel. Numbers are always plain: only the M and T caps have a colour.
+/// Text colours for the top menu and the ship panel. Numbers are always plain: only the M, T, AIS and CELL caps have a colour.
 struct ReadingInk {
     let dark: Bool
     var value: Color { dark ? .white : Color(hex: "#0B2545") }
@@ -40,15 +40,16 @@ struct ReadingInk {
     }
 }
 
-/// One reading: a Liquid Glass pill with a big number and a square-cut end cap (M, T or the unit).
+/// One reading: a Liquid Glass pill with a big number and a square-cut end cap (M, T, the unit, or AIS/CELL).
 struct ReadingPill: View {
-    enum Cap { case mag, tru, unit(String) }
+    enum Cap { case mag, tru, unit(String), source(Source) }
 
     let value: String
     let cap: Cap
     let size: ReadingSize
-    var short = false        // GS, ETE and SOG; the lettering stays the same size
-    var tint: Color? = nil   // only for Matt's Magenta; every other number is plain
+    var suffix = ""          // a small unit beside the number, for the age: "3 MIN"
+    var short = false        // GS and ETE; the lettering stays the same size
+    var tint: Color? = nil   // only for Matt's Magenta and an old ship's age; every other number is plain
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -60,14 +61,14 @@ struct ReadingPill: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.horizontal, (short ? 1 : 3) * size.k)
                 // Exact, so a long number can't push the columns of the two top rows apart.
-                .frame(width: (short ? size.shortPillWidth : size.pillWidth) - (capText.isEmpty ? 0 : size.cap))
+                .frame(width: (short ? size.shortPillWidth : size.pillWidth) - (capText.isEmpty ? 0 : capWidth))
             if !capText.isEmpty {
                 Text(capText)
                     .font(.system(size: capSize, weight: isUnit ? .bold : .heavy))
                     .foregroundStyle(isUnit && !dark ? Color(hex: "#33404F") : (isUnit ? Color(hex: "#E6EBF1") : .white))
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.horizontal, 2 * size.k)
-                    .frame(width: size.cap, height: size.pillHeight)
+                    .frame(width: capWidth, height: size.pillHeight)
                     .background(LinearGradient(stops: capStops(dark), startPoint: .top, endPoint: .bottom))
             }
         }
@@ -81,6 +82,9 @@ struct ReadingPill: View {
     /// "1 h 45" is drawn with a small H; everything else is one plain number.
     private var number: Text {
         let big = Font.system(size: size.digits, weight: .heavy).monospacedDigit()
+        if !suffix.isEmpty {
+            return Text(value).font(big) + Text(" " + suffix.uppercased()).font(.system(size: 14 * size.k, weight: .bold))
+        }
         let parts = value.components(separatedBy: " h ")
         guard parts.count == 2 else { return Text(value).font(big) }
         return Text(parts[0]).font(big)
@@ -94,9 +98,12 @@ struct ReadingPill: View {
         case .mag: "M"
         case .tru: "T"
         case .unit(let u): u.uppercased()
+        case .source(let s): s == .ais ? "AIS" : "CELL"
         }
     }
-    private var capSize: CGFloat { (isUnit ? 14.5 : 18) * size.k }
+    private var isSource: Bool { if case .source = cap { return true } else { return false } }
+    private var capSize: CGFloat { (isUnit || isSource ? 14.5 : 18) * size.k }
+    private var capWidth: CGFloat { isSource ? 44 * size.k : size.cap }   // room for "CELL"
 
     private func capStops(_ dark: Bool) -> [Gradient.Stop] {
         switch cap {
@@ -104,6 +111,10 @@ struct ReadingPill: View {
             [.init(color: Color(hex: "#DD5A22"), location: 0), .init(color: SH.magBadge, location: 0.55), .init(color: Color(hex: "#B83C0A"), location: 1)]
         case .tru:
             [.init(color: Color(hex: "#2A5F9C"), location: 0), .init(color: Color(hex: "#14427F"), location: 0.55), .init(color: Color(hex: "#113A71"), location: 1)]
+        case .source(.ais):
+            [.init(color: Color(hex: "#3D98FF"), location: 0), .init(color: Color(hex: "#0A7CFF"), location: 0.55), .init(color: Color(hex: "#0867D6"), location: 1)]
+        case .source(.cell):
+            [.init(color: Color(hex: "#49BC68"), location: 0), .init(color: Color(hex: "#2FA84F"), location: 0.55), .init(color: Color(hex: "#268B41"), location: 1)]
         case .unit:
             dark ? [.init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.13), location: 1)]
                  : [.init(color: Color(hex: "#0B2545").opacity(0.10), location: 0), .init(color: Color(hex: "#0B2545").opacity(0.17), location: 1)]

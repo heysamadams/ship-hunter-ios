@@ -45,7 +45,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
   (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
   Anchored and moored ships, and ship names, are hidden below zoom 13. The selected ship always shows.
-- Ship panel: icon, name, age and an X to close it, then an AIS or CELL pill and the ship's HDG and COG (°M) and SOG, in line with the top bar's columns. Swipe up on it to add true HDG and COG under the magnetic ones;
+- Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away, and again to hide the panel. Tap an open spot on the map to deselect the ship.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
