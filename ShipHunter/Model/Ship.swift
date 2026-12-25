@@ -128,7 +128,7 @@ struct Ship: Identifiable {
         if let l = length, l > 0 { return l < 30 }
         return false
     }
-    /// Held back on the map until zoomed in (zoom 13): small craft sitting still, as in a marina.
+    /// Held back on the map until zoomed in (zoom 12): small craft sitting still, as in a marina.
     /// Big ships at anchor (English Bay) are treated like moving ships, so they're easy to find (Sam).
     var isMarinaClutter: Bool { isParked && isSmallCraft }
 }

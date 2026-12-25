@@ -14,7 +14,7 @@ from pmtiles.reader import MmapSource, all_tiles
 
 PRINCE_RUPERT = {'lat': 54.315, 'lon': -130.32}
 REACH = 50 * 1852
-KNOWN, SMALL = 10, 11       # the zoom a name starts at: an island on maps of 1:250,000 or wider, or only on closer ones
+FIRST_ZOOM = 10     # where the names start
 CREDIT = '<a href="https://open.canada.ca/en/open-government-licence-canada">Island names: Open Government Licence – Canada</a>'
 
 def near(place, reach=REACH):
@@ -28,14 +28,14 @@ def canada(path):
     for r in csv.DictReader(open(path, encoding='utf-8-sig')):
         if r['Concise Code'] == 'ISL':
             yield {'name': r['Geographical Name'], 'lat': float(r['Latitude']), 'lon': float(r['Longitude']),
-                   'from': KNOWN if int(r['Relevance at Scale']) >= 250000 else SMALL}
+                   'small': int(r['Relevance at Scale']) < 250000}      # not on maps of 1:250,000: gives way to the others
 
 def alaska(path):
     """The U.S. list doesn't say how well known an island is, so those called a rock count as small."""
     for r in csv.DictReader(open(path, encoding='utf-8-sig'), delimiter='|', quoting=csv.QUOTE_NONE):
         if r['feature_class'] == 'Island':
             yield {'name': r['feature_name'], 'lat': float(r['prim_lat_dec']), 'lon': float(r['prim_long_dec']),
-                   'from': SMALL if re.search(r'\bRocks?$', r['feature_name']) else KNOWN}
+                   'small': bool(re.search(r'\bRocks?$', r['feature_name']))}
 
 def on_base(path):
     """The island names in map-base.pmtiles around Prince Rupert, each with the first zoom it shows at."""
@@ -57,14 +57,15 @@ def on_base(path):
 def main(cgn, gnis, base, marks, out):
     islands = [i for i in [*canada(cgn), *alaska(gnis)] if near(i)]
     shown = on_base(base)
+    for i in islands: i['from'] = FIRST_ZOOM
     for i in islands:
         zooms = [b['zoom'] for b in shown if b['name'] == i['name'] and metres(b, i) < 20000]
         i['on map'] = bool(zooms)
         if zooms: i['until'] = min(zooms)
-        # Some groups are listed at the spot of one of their islands: first the group's name shows, then the island's.
+        # Some groups are listed at the spot of one of their islands: first the group's name shows, then, one zoom in, the island's.
         for group in islands:
             if group is not i and group['name'].endswith(i['name'].split()[-2] + ' Islands') and metres(group, i) < 100:
-                group['until'] = i['from'] = SMALL
+                group['until'] = i['from'] = FIRST_ZOOM + 1
     added = [i for i in islands if i['from'] < i.get('until', 99)]
     tiles, header, about = load(marks)
     for tile in tiles.values():
@@ -73,12 +74,13 @@ def main(cgn, gnis, base, marks, out):
             for feature in [f for f in layer.features if layer.values[dict(zip(f.tags[::2], f.tags[1::2]))[kind]].string_value == 'island']:
                 layer.features.remove(feature)
     for i in added:
-        mark = {'k': 'island', **{key: i[key] for key in ('name', 'from', 'until') if key in i}}
+        mark = {'k': 'island', 'name': i['name'], **({'small': 1} if i['small'] else {}), **({'until': i['until']} if 'until' in i else {})}
         for z in range(i['from'], min(header['max_zoom'], i.get('until', 99) - 1) + 1):
             for zxy, px, py in tiles_for(i['lon'], i['lat'], z):
                 add(tiles.setdefault(zxy, vector_tile_pb2.tile()), 'marks', mark, px, py)
     if CREDIT not in about['attribution']: about['attribution'] += ' ' + CREDIT
-    about['vector_layers'][0]['fields'].update({'name': 'String', 'from': 'Number', 'until': 'Number'})
+    about['vector_layers'][0]['fields'].update({'name': 'String', 'small': 'Number', 'until': 'Number'})
+    about['vector_layers'][0]['fields'].pop('from', None)
     save(out, tiles, header, about, added)
     print(f"{len(islands)} islands within 50 nm: {sum(not i['on map'] for i in islands)} weren't on the map, "
           f"{sum(i['on map'] for i in added)} of the others now show sooner")
