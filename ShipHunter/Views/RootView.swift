@@ -193,7 +193,7 @@ struct MapScreen: View {
                         .font(.system(size: 17, weight: .semibold))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .liquidGlass(22)
-                        .padding(.top, 147)   // below the top menu
+                        .padding(.top, 145)   // below the top menu
                         .transition(.opacity)
                 }
             }
@@ -278,9 +278,9 @@ struct TopStrip: View {
             }
         }
         .padding(.horizontal, size.margin)
-        // Small on top, because the status bar's own space sits above it: that leaves 14 under the clock's digits.
+        // Small on top, because the status bar's own space sits above it: that leaves 12 under the clock's digits (Sam).
         // Below the pills, 14 like above and below the ship row's pills (Sam: these should all match).
-        .padding(.top, 3).padding(.bottom, 14)
+        .padding(.top, 1).padding(.bottom, 14)
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
