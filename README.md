@@ -59,6 +59,15 @@ Offline chart download for the BC coast, depth contours, pilot stations, north-c
 the two-finger measure tool, Export and Import Settings, and the World Magnetic Model
 (magnetic variation uses the same simple BC fit as the prototype for now).
 
+## Before inviting outside testers or releasing publicly
+Not needed for internal TestFlight testers (people on the developer team). Apple reviews the app for anyone else.
+- **A background feature that uses the position.** Apple rejects the location background mode in apps without a feature that needs
+  live location in the background (guideline 2.5.4). Keeping the receiver connected isn't one. The helicopter breadcrumb trail would be.
+- **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that Open Waters and the map servers are asked
+  for the area on screen. Fill in App Privacy in App Store Connect to match.
+- **Review notes:** the receiver is separate hardware, so point the reviewer to Settings › Testing › Demo Flight and attach a video of it connected.
+- **"Coming Soon" rows** in Settings: finish or remove them (2.1, no placeholder content).
+
 ## Project layout
 - `ShipHunter/App`: app entry
 - `ShipHunter/Model`: settings, ships, navigation maths (distance, bearing, intercept), app state
