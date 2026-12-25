@@ -43,12 +43,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             tap.require(toFail: g)
         }
         mv.addGestureRecognizer(tap)
-        // Two-finger measure (prototype, ForeFlight style): hold two fingers still for 0.3 s.
-        // Moving them more than 14 pt first is a normal pinch-zoom instead.
-        let hold = UILongPressGestureRecognizer(target: self, action: #selector(measureHold(_:)))
-        hold.numberOfTouchesRequired = 2
-        hold.minimumPressDuration = 0.3
-        hold.allowableMovement = 14
+        // Two-finger measure (ForeFlight style): hold two fingers still for half a second. Moving them is a pinch-zoom.
+        let hold = TwoFingerHold(target: self, action: #selector(measureHold(_:)))
         hold.delegate = self
         mv.addGestureRecognizer(hold)
         mapView = mv
