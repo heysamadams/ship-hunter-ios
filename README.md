@@ -28,8 +28,11 @@ and takes the helicopter position from the iPad's own GPS.
 The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = NO`), so App Store Connect won't ask about export compliance.
 
 ## What's in v0.1
-- Chart: Esri Ocean base and reference, plus OpenSeaMap seamarks and lanes (switch in Settings). Day and Night.
-  Tiles are cached while you use the app. A full offline download for the BC coast is next.
+- Chart: our own map of the BC coast, all of it inside the app (about 120 MB), so it needs no internet. Day and Night. Zooms in to 18.
+  Depth lines at 5, 10, 20, 30, 50 and 100 m and deeper, from the 10 m seabed grid of Natural Resources Canada (NOAA's in U.S. waters); more of them show as you zoom in.
+  Shipping lanes, buoys, lights, marinas and anchorages come from OpenStreetMap. Shipping Lanes and Depth Lines have switches in Settings.
+  The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows.
+  Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
   The compass button switches between Track Up and North Up.
@@ -64,7 +67,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   When it's off, the app hangs up from the receiver as it leaves the screen, so it doesn't hold one of the 4 connections.
 
 ## Not in v0.1 yet (from the prototype)
-Offline chart download for the BC coast, depth contours, pilot stations, north-coast routes, control zones,
+The other pilot stations, north-coast routes, control zones,
 the two-finger measure tool, Export and Import Settings, and the World Magnetic Model
 (magnetic variation uses the same simple BC fit as the prototype for now).
 
@@ -73,16 +76,17 @@ Not needed for internal TestFlight testers (people on the developer team). Apple
 - **Why it uses background location.** Apple rejects the location background mode in apps without a feature that needs live location in the
   background (guideline 2.5.4). In the review notes, name the helicopter breadcrumbs: they record the path flown while a pilot is in another app.
   Both Helicopter Breadcrumbs and Run in Background are off by default, so tell the reviewer to turn them on.
-- **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that the helicopter's breadcrumbs stay on the iPad, and that Open Waters and the map servers are asked
-  for the area on screen. Fill in App Privacy in App Store Connect to match.
+- **Privacy policy**, linked in App Store Connect and inside the app (5.1.1). Cover that the helicopter's breadcrumbs stay on the iPad, and that Open Waters is asked
+  for the area on screen (the map itself is in the app). Fill in App Privacy in App Store Connect to match.
 - **Review notes:** the receiver is separate hardware, so point the reviewer to Settings › Testing › Demo Flight and attach a video of it connected.
 
 ## Project layout
 - `ShipHunter/App`: app entry
 - `ShipHunter/Model`: settings, ships, navigation maths (distance, bearing, intercept), app state
 - `ShipHunter/Services`: receiver (TCP/UDP), AIS NMEA decoder, Cellular AIS feed, GPS and Demo Flight
-- `ShipHunter/Map`: MapLibre chart, ship and helicopter layers, chart style
+- `ShipHunter/Map`: MapLibre chart, ship and helicopter layers, chart style; `Files` holds the map itself
 - `ShipHunter/Views`: map screen, top bar, ship panel, ship list, settings
+- `MapData`: the scripts that make the map files (not part of the app)
 
 Files dropped into the `ShipHunter` folder are added to the app automatically (Xcode synchronized folder).
 
