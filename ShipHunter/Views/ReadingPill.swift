@@ -20,10 +20,11 @@ struct ReadingSize {
     // The columns shared by both rows of the top menu and the ship panel, so the pills line up top and bottom (Sam, 2026-12-25):
     // COG | DCT | HDG, then true COG | DST | COG, then GS | ETE | SOG.
     // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
-    var name: CGFloat { 140 * k }
+    var name: CGFloat { 122 * k }       // just the tail number, so the columns start close to it
+    var columnGap: CGFloat { 10 * k }   // from one pill to the next label
     var label1: CGFloat { 42 * k }
-    var label2: CGFloat { 38 * k }
-    var label3: CGFloat { 34 * k }
+    var label2: CGFloat { 42 * k }
+    var label3: CGFloat { 40 * k }
 }
 
 /// Text colours for the top menu and the ship panel. Numbers are always plain: only the M and T caps have a colour.
@@ -114,7 +115,6 @@ struct LabeledReading<Pills: View>: View {
     let label: String
     let size: ReadingSize
     var labelWidth: CGFloat? = nil
-    var centred = false   // in the middle of the space between two pills, for a label a little wider than its column
     @ViewBuilder let pills: () -> Pills
     @Environment(\.colorScheme) private var scheme
 
@@ -124,7 +124,7 @@ struct LabeledReading<Pills: View>: View {
                 .font(.system(size: size.label, weight: .bold))
                 .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
                 .fixedSize()
-                .frame(width: labelWidth, alignment: centred ? .center : .trailing)
+                .frame(width: labelWidth, alignment: .trailing)
             VStack(spacing: size.gap, content: pills)
         }
         .layoutPriority(1)

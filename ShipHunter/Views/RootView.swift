@@ -244,7 +244,7 @@ struct TopStrip: View {
         let me = store.me
         let gs = f.speed(me?.groundSpeed ?? 0)
         let track = me?.track ?? me?.heading
-        return HStack(spacing: size.gap) {
+        return HStack(spacing: size.columnGap) {
             // Tap saves the time and position; hold shows the saved times.
             HStack(spacing: size.gap) {
                 if settings.clockOn {
@@ -265,8 +265,8 @@ struct TopStrip: View {
             LabeledReading(label: "COG", size: size, labelWidth: size.label1) {
                 ReadingPill(value: f.deg(mag(track)), cap: .mag, size: size)
             }
-            // The same course in true. The label isn't repeated, like in the ship panel.
-            LabeledReading(label: "", size: size, labelWidth: size.label2) {
+            // The same course in true.
+            LabeledReading(label: "COG", size: size, labelWidth: size.label2) {
                 ReadingPill(value: f.deg(track), cap: .tru, size: size)
             }
             LabeledReading(label: "GS", size: size, labelWidth: size.label3) {
@@ -311,7 +311,7 @@ struct TopStrip: View {
         let ete = f.ete(hours: hours)
         return VStack(spacing: 0) {
             if rowOpen {
-                HStack(spacing: size.gap) {
+                HStack(spacing: size.columnGap) {
                     Text(ship.displayName)
                         .font(.system(size: 19 * size.k, weight: .heavy))
                         .foregroundStyle(ink.value)
