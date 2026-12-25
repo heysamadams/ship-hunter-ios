@@ -47,7 +47,7 @@ struct ReadingPill: View {
     let value: String
     let cap: Cap
     let size: ReadingSize
-    var suffix = ""          // a small unit beside the number, for the age: "3 MIN"
+    var suffix = ""          // a small unit beside the number, for the age: "3 m" (small letter, so it isn't read as M for magnetic)
     var short = false        // GS and ETE; the lettering stays the same size
     var tint: Color? = nil   // only for Matt's Magenta and an old ship's age; every other number is plain
     @Environment(\.colorScheme) private var scheme
@@ -83,7 +83,7 @@ struct ReadingPill: View {
     private var number: Text {
         let big = Font.system(size: size.digits, weight: .heavy).monospacedDigit()
         if !suffix.isEmpty {
-            return Text(value).font(big) + Text(" " + suffix.uppercased()).font(.system(size: 14 * size.k, weight: .bold))
+            return Text(value).font(big) + Text(" ").font(.system(size: 12 * size.k)) + Text(suffix).font(.system(size: 21 * size.k, weight: .bold))
         }
         let parts = value.components(separatedBy: " h ")
         guard parts.count == 2 else { return Text(value).font(big) }
@@ -103,7 +103,7 @@ struct ReadingPill: View {
     }
     private var isSource: Bool { if case .source = cap { return true } else { return false } }
     private var capSize: CGFloat { (isUnit || isSource ? 14.5 : 18) * size.k }
-    private var capWidth: CGFloat { isSource ? 44 * size.k : size.cap }   // room for "CELL"
+    private var capWidth: CGFloat { isSource ? 48 * size.k : size.cap }   // room for "CELL"
 
     private func capStops(_ dark: Bool) -> [Gradient.Stop] {
         switch cap {

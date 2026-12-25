@@ -24,21 +24,21 @@ struct ShipPanel: View {
                 .padding(.top, 4).padding(.bottom, 5)   // the pull-down row's grab bar, mirrored
 
             HStack(spacing: 11 * size.k) {
-                ShipBadge(ship: ship, size: 40 * size.k)
+                ShipBadge(ship: ship, size: size.pillHeight)
                     .overlay(Circle().strokeBorder(.white.opacity(ship.isOld ? 0.45 : 1), lineWidth: 2.5 * size.k))
                     .overlay {
                         if ship.isOld {   // the same dashed ring as on the map and in the ship list
                             Circle().strokeBorder(Color(hex: "#D9480F"), style: StrokeStyle(lineWidth: 2.5 * size.k, dash: [5 * size.k, 4 * size.k]))
-                                .frame(width: 47 * size.k, height: 47 * size.k)
+                                .frame(width: 48 * size.k, height: 48 * size.k)
                         }
                     }
                 Text(ship.displayName)
-                    .font(.system(size: 34 * size.k, weight: .heavy)).foregroundStyle(ink.value)
+                    .font(.system(size: 29 * size.k, weight: .heavy)).foregroundStyle(ink.value)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 closeButton(size, ink)
             }
-            .frame(height: 42 * size.k)
+            .frame(height: size.pillHeight)
             .padding(.bottom, 14)   // the same space above the pills as in the pull-down row
 
             // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
@@ -58,7 +58,7 @@ struct ShipPanel: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, 16)   // clear of the Home bar; 128 pt in all, like the top menu
+        .padding(.bottom, 16)   // like the side margins; 128 pt in all
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
@@ -66,15 +66,17 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
-    /// Closes the panel and deselects the ship, like a tap on the open map.
+    /// Closes the panel and deselects the ship, like a tap on the open map. Same shape and size as the locate button in the top bar.
     private func closeButton(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
-        Button { store.select(nil) } label: {
+        let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+        return Button { store.select(nil) } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 16 * size.k, weight: .bold))
+                .font(.system(size: 18 * size.k, weight: .bold))
                 .foregroundStyle(ink.value)
-                .frame(width: 36 * size.k, height: 36 * size.k)
-                .background(scheme == .dark ? Color.white.opacity(0.14) : Color(hex: "#0B2545").opacity(0.09), in: Circle())
-                .contentShape(Rectangle().inset(by: -10))
+                .frame(width: size.pillHeight, height: size.pillHeight)
+                .background { PillGlass(shape: shape) }
+                .overlay { PillRim(shape: shape) }
+                .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Close")

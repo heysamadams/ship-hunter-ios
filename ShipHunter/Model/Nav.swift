@@ -107,12 +107,12 @@ struct Fmt {
         }
         return (min(h, 24) * 60).rounded() > 60 ? ("60+", "min") : (s.timeFormat == .minutes ? "\(Int((h * 60).rounded()))" : time(hours: h).0, unit)
     }
-    /// The age in the ship panel's AIS/CELL pill: number and small unit, no "Ago" (Sam).
+    /// The age in the ship panel's AIS/CELL pill: number and small unit, "5 s", "3 m" or "2 h", no "Ago" (Sam).
     func age(_ a: TimeInterval) -> (String, String) {
         guard a.isFinite else { return ("–", "") }
         let s = max(0, Int(a))
-        if s < 60 { return ("\(s)", "sec") }
-        return s < 3600 ? ("\(s / 60)", "min") : ("\(s / 3600)", "h")
+        if s < 60 { return ("\(s)", "s") }
+        return s < 3600 ? ("\(s / 60)", "m") : ("\(s / 3600)", "h")
     }
     func ago(_ a: TimeInterval) -> String {
         guard a.isFinite else { return "–" }
