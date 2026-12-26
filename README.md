@@ -31,13 +31,19 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Chart: our own map of the BC coast, all of it inside the app (about 120 MB), so it needs no internet. Day and Night. Zooms in to 18.
   Depth lines at 5, 10, 20, 30, 50 and 100 m and deeper, from the 10 m seabed grid of Natural Resources Canada (NOAA's in U.S. waters); more of them show as you zoom in.
   Lights and lit buoys, with the buoys' names, come from the Canadian Coast Guard's List of Lights (2026 Edition). Shipping lanes, unlit
-  buoys, marinas and anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
-  (with marinas, anchorages, rocks and wrecks) and Depth Lines have switches in Settings.
-  Zooming in: at 9 the major lights and all but the small buoys show, without names; at 10 the yellow buoys, which are drawn bigger, get their name and
-  place; at 11 the other buoys get their name, and the small buoys and other lights show. At 13 the other buoys' places follow.
-  The 80 lighthouses of coastal B.C., Washington, and Alaska within 100 nm of Prince Rupert show their name from zoom 11.
-  Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name: the better known ones from zoom 10, small ones from 11.
-  The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its name comes on at zoom 10.
+  buoys, marinas and small boats' anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
+  (with marinas, anchorages, rocks and wrecks), Pilot Stations and Depth Lines have switches in Settings, all on by default.
+  Zooming in: at 9 the major lights and all but the small buoys show, without names; at 10 come all the other marks and names: the small buoys,
+  the smaller lights, beacons, marinas and anchorages, and the names of buoys and lighthouses. The yellow buoys, which are drawn bigger, also show their
+  place; at 13 the other buoys' places follow, and rocks and wrecks.
+  The 80 lighthouses of coastal B.C., Washington, and Alaska within 100 nm of Prince Rupert show their name from zoom 10.
+  The 115 official ship anchorages of the Port of Vancouver, Nanaimo, the Southern Gulf Islands, Constance Bank, Royal Roads, Kitimat and Prince Rupert show the
+  pilots' full code (E04, VHA, NA1, CPA, RRA, KAN, P08) from zoom 10 where there is room, and all of them a little further in.
+  Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name from zoom 10; where there's no room for all, the better known ones win.
+  The north helicopter boarding station (NTS, 54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its code and name come on at zoom 10.
+  The five stations where a pilot boat meets the ships (Brotchie Ledge BRO, Sand Heads SHD, Cape Beale CBL, Pine Island PIN, Triple Island TPL) are the same with a radius of 0.5 nm,
+  from zoom 8. The pilots' code comes on at 10, "Pilot Boarding" at 11, and Pine Island's season (May 1 to October 1) at 12.
+  Settings › Map › Pilot Stations hides these five; NTS stays.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
@@ -54,7 +60,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Big ships at anchor or stopped stay for at least an hour after they were last heard.
   A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
   (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
-  Small boats sitting still are hidden below zoom 13; big ships never are. The selected ship always shows, also when its type is switched off.
+  Small boats sitting still are hidden below zoom 12; big ships never are. The selected ship always shows, also when its type is switched off.
   Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.

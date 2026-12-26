@@ -119,7 +119,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         configureIcon(sel, image: NSExpression(forConstantValue: "sel-ring"), rotate: false)
         style.addLayer(sel)
 
-        for (id, src, minZ) in [("parkedLayer", parked, 13.0), ("shipLayer", ships, 0.0)] {
+        for (id, src, minZ) in [("parkedLayer", parked, 12.0), ("shipLayer", ships, 0.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             configureIcon(l, image: NSExpression(forKeyPath: "icon"), rotate: true)
             l.minimumZoomLevel = Float(minZ)
@@ -136,7 +136,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // green = CELL; upper right of the ship, hidden when zoomed out past 10.
         image("src-ais") { MapImages.dot(hex: Source.ais.hex) }
         image("src-cell") { MapImages.dot(hex: Source.cell.hex) }
-        for (id, src, minZ) in [("psrc", parked, 13.0), ("ssrc", ships, 10.0)] {
+        for (id, src, minZ) in [("psrc", parked, 12.0), ("ssrc", ships, 10.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             configureIcon(l, image: NSExpression(forKeyPath: "src"), rotate: false)
             l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 18, dy: -16)))
@@ -154,12 +154,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
         // Names (images, beside the icon). Ships: names from zoom 10 (3 minus taps further out than before, 1 zoom level a tap; Sam),
-        // big ships at anchor included. Small craft sitting still (`isMarinaClutter`): zoom 13, to keep marinas clean (Sam);
+        // big ships at anchor included. Small craft sitting still (`isMarinaClutter`): zoom 12, to keep marinas clean (Sam);
         // the selected ship always. Other names skip any spot where they'd cover another name, so busy
         // anchorages like English Bay don't turn into a pile of labels. The ship icons always show.
         // Placement goes top layer first, so the marina names sit BELOW the other names (they used to sit above
         // and won every clash); inside a layer big ships go first ("rank"), so a big ship's name is the one that shows.
-        for (id, src, pred, minZ) in [("pnames", parked, "sel == NO", 13.0), ("names", ships, "sel == NO", 10.0), ("selname", ships, "sel == YES", 0.0)] {
+        for (id, src, pred, minZ) in [("pnames", parked, "sel == NO", 12.0), ("names", ships, "sel == NO", 10.0), ("selname", ships, "sel == YES", 0.0)] {
             let l = MLNSymbolStyleLayer(identifier: id, source: src)
             l.predicate = NSPredicate(format: pred)
             configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
@@ -261,6 +261,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             style.layer(withIdentifier: dark)?.isVisible = store.settings.showSeamarks && !store.isDark
             style.layer(withIdentifier: light)?.isVisible = store.settings.showSeamarks && store.isDark
         }
+        for id in Chart.pilotStationLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showPilotStations }
         for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
         for id in Chart.depthLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth }
     }

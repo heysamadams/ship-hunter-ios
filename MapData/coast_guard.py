@@ -107,15 +107,15 @@ def mark(row):
     if flare: out['flare'] = flare
     return out
 
-def points(layer, z, x, y):
-    """Each point of a tile's layer with its place on earth."""
+def points(layer, z, x, y, kinds=KINDS):
+    """Each point of these kinds in a tile's layer, with its place on earth."""
     for feature in layer.features:
         if feature.type != 1: continue
         if feature.geometry[0] != 9: raise ValueError('more than one point in a mark')
         px, py = ((v >> 1) ^ -(v & 1) for v in feature.geometry[1:3])
         p = {layer.keys[k]: layer.values[v] for k, v in zip(feature.tags[::2], feature.tags[1::2])}
         p = {k: v.string_value or v.uint_value or v.sint_value or v.int_value or v.double_value for k, v in p.items()}
-        if p['k'] not in KINDS: continue
+        if p['k'] not in kinds: continue
         p['lon'] = (x + px / layer.extent) / 2 ** z * 360 - 180
         p['lat'] = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + py / layer.extent) / 2 ** z))))
         yield feature, p

@@ -13,7 +13,10 @@ enum Chart {
         published by the Canadian Coast Guard and Department of Fisheries and Oceans, licensed under the Canadian Coast Guard \
         Open Information Licence: List of Lights, Buoys and Fog Signals, Pacific Coast, 2026 Edition, corrected to December \
         2026. The original is free to download from the Canadian \
-        Coast Guard and NOTMAR websites. The map and its depths are not for navigation.
+        Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
+        Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
+        Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The map and its \
+        depths are not for navigation.
         """
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
@@ -29,9 +32,10 @@ enum Chart {
         return ready
     }()
 
-    /// What each switch in Settings › Map shows and hides. The helicopter boarding station has none, so it always shows.
+    /// What each switch in Settings › Map shows and hides. The helicopter boarding station NTS has none, so it always shows (Sam).
     static let laneLayers = ["laneZones", "laneEdges", "laneArrows"]
-    static let seamarkLayers = ["marinas", "anchorages", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
+    static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
+    static let pilotStationLayers = ["pilotStations", "pilotStationNames"]
     /// Layers of dark symbols, and their light twins that take over on the night map.
     static let nightSymbols = ["lights": "lightsNight", "hazards": "hazardsNight"]
     static let depthLayers = ["depthLines", "depthNames"]
@@ -55,7 +59,10 @@ enum Chart {
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
         Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "boarding", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "pilotStations", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "pilotStationNames", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "boardingName", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
+        Paint(layer: "anchorageNames", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "lighthouseNames", day: "#4A4F57", night: "#C9CED6", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "buoyNames", day: "#4A4F57", night: "#C9CED6", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "seaNames", day: "#5C86AE", night: "#7F9BB5", haloDay: "#CFE2F4", haloNight: "#1B232C"),

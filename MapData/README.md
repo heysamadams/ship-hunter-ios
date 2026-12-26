@@ -10,7 +10,7 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-land.pmtiles` | Mountain shading, zoom 3–10 | the same two |
 | `map-depth.pmtiles` | Depth lines: 5, 10, 20, 30, 50, 100, 150, 200, 300, 400 m, then every 500 m to 3,000 m | `depth_lines.py`, `deep_lines.py`, `line_zooms.py` |
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
-| `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the helicopter boarding station, lighthouse names, and more island names around Prince Rupert | `marks.py`, `coast_guard.py`, `islands.py` |
+| `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the pilot boarding stations, lighthouse names, more island names around Prince Rupert, and the names of the official ship anchorages | `marks.py`, `coast_guard.py`, `islands.py`, `anchorages.py`, `boarding.py` |
 | `map-symbols*` | Buoy, light, marina and anchor symbols (our drawings). Light, rock and wreck symbols also come in a light colour for the night map (`-night`), and yellow buoys at double the detail, because they're drawn bigger | `icons.js` |
 | `noto_sans_regular-*.pbf` | Letters for the names | tiles.versatiles.org |
 
@@ -30,7 +30,15 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | Lighthouse names (`lighthouses.json`) | Picked from the lists of lighthouses in the Lighthouse Directory (ibiblio.org/lighthouse) and Wikipedia. Positions: the Coast Guard's list in B.C., OpenStreetMap or Wikipedia in the U.S. | Facts only; no text taken |
 | Island names within 50 nm of Prince Rupert, B.C. | Natural Resources Canada, Canadian Geographical Names: `https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_bc_csv_eng.zip` | Open Government Licence – Canada, same credit as the depths |
 | The same in Alaska | U.S. Geological Survey, Geographic Names Information System: `https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_AK_Text.zip` | Public domain |
-| Helicopter boarding station | Pacific Pilotage Authority, Notices to Industry 08/2015, 01/2025 and 03/2025: 54°19.0'N 131°02.5'W. No size is published; the 1 nm radius is Sam's pick | |
+| Helicopter boarding station NTS (`boarding.json`) | Pacific Pilotage Authority, Notices to Industry 08/2015, 01/2025 and 03/2025: 54°19.0'N 131°02.5'W, 4.5 nm west of buoy D60. The authority's assignments call it the Northern LNG Tanker Station. No size is published; the 1 nm radius is Sam's pick | |
+| Pilot boat stations (`boarding.json`) | Canadian Hydrographic Service, Sailing Directions [PAC 200](https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/chs-shc-PAC200-eng-202605-41329892.pdf), May 2026, paragraph 173; the editions of January and March 2025 have the same positions. Codes: the pilotage authority's assignments, as for the anchorages. No size is published; the 0.5 nm radius is Sam's pick. The authority's agents' booklet of 2018 has other, older positions | © His Majesty the King in Right of Canada. The book may not be reproduced for commercial purposes without permission. Facts only: five positions and a season, no text or drawings taken |
+| Ship anchorages (`anchorages.json`): Southern Gulf Islands and Constance Bank | Pacific Pilotage Authority, Notices to Industry [03/2023](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_03-2023_SGI%20Anchorage%20Information.pdf) and [12/2016](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_2016-12_Constance%20Bank%20Anchorages_%20Updated%2020170203_0.pdf), updated 3 February 2017. The authority's list of notices (ppa.gc.ca/node/178) had nothing newer for them in December 2026 | None given, © Pacific Pilotage Authority. Facts only: names and positions, no text or drawings taken |
+| Port of Vancouver: English Bay, Inner Harbour, Indian Arm, Roberts Bank, Sand Heads | Vancouver Fraser Port Authority, [Port Information Guide](https://www.portvancouver.com/sites/default/files/2024-08/2024-01-15-PORT-INFORMATION-GUIDE.pdf), August 2026 (newer than its address says), section 14.6 | © Vancouver Fraser Port Authority, all rights reserved. Facts only, as above |
+| Royal Roads | Royal Canadian Navy, [Chart of the Royal Roads Anchorages](https://www.canada.ca/en/navy/corporate/esquimalt-harbour/commercial-vessels/chart-royal-roads-anchorage.html), 26 November 2021 | Crown copyright. Facts only, as above |
+| Nanaimo | Nanaimo Port Authority, [Deep-Sea Ship Anchorages](https://npa.ca/harbour-operations/deep-sea-ship-anchorages/). Its other page (deepsea.npa.ca) puts NA3 about 350 m further west; the rest agree | © Nanaimo Port Authority. Facts only, as above |
+| Kitimat | Pacific Pilotage Authority, Notice to Industry [02/2021](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_02-2021%20Kitimat%20Anchorages%20%28rev%20Aug%2020%202024%29.pdf), revised 20 August 2024. It says the two aren't designated anchorages: ships wait there for a berth | © Pacific Pilotage Authority. Facts only, as above |
+| Prince Rupert | Prince Rupert Port Authority, [Port Information Guide](https://www.rupertport.com/wp-content/uploads/2026/01/PIG_Port_Information_Guide_2026.pdf), 15 January 2026, section 7.14. The guide of February 2020 has the same positions. There is no number 1 | © Prince Rupert Port Authority. Facts only, as above |
+| The anchorages' codes (E04, VHA, RRA, P08) | Pacific Pilotage Authority: "PPA Short Code" in [BC Locations' Controlling Depths](https://www.ppa.gc.ca/standard/pilotage/2019-07/Web%20Page%20Controlling%20Depths%20and%20Safe%20Operating%20Parameters%20for%20all%20berths%20July%2024%202019.pdf), 24 July 2019, checked against the [assignments](https://www.ppa.gc.ca/vessel-movement-data) of 2023 to 2025. Constance Bank keeps the names of its notice (CB1); that list has COB1. Sand Heads is only S there | © Pacific Pilotage Authority. Facts only, as above |
 | Letters | Noto Sans | SIL Open Font License |
 
 The credits are inside the map files, so the (i) button on the map lists them, and Settings › About repeats them.
@@ -81,8 +89,18 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    ```
    python3 -I islands.py cgn_bc_csv_eng.csv DomesticNames_AK.txt map-base.pmtiles map-marks.pmtiles new-map-marks.pmtiles
    ```
-   This also takes the app's own files, and steps 7 and 8 can be run again in any order.
+   This also takes the app's own files.
+9. **Ship anchorages.** Change `anchorages.json` if a list has changed, then
+   ```
+   python3 -I anchorages.py map-marks.pmtiles new-map-marks.pmtiles
+   ```
+   OpenStreetMap's anchorages near an official one go. The U.S. and small boats' bays have only those, without names.
+10. **Pilot boarding stations.** Change `boarding.json` if the Sailing Directions have changed, then
+   ```
+   python3 -I boarding.py map-marks.pmtiles new-map-marks.pmtiles
+   ```
+   Steps 7 to 10 can be run again in any order.
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
-their place as the name. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
+their place as the name. An official anchorage has the pilots' code as its `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
 filters and zooms together.

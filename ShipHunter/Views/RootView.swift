@@ -858,6 +858,7 @@ private struct MapSettings: ViewModifier {
         content
             .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showSeamarks) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showPilotStations) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.bigShipNames) { _, _ in store.map.shipNameSizeChanged() }
             .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
