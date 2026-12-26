@@ -124,7 +124,7 @@ struct ReadingPill: View {
     }
 }
 
-/// A label beside its pill, or beside the M pill with the T pill under it.
+/// A label beside its pill, or beside the M pill with the T pill under that.
 struct LabeledReading<Pills: View>: View {
     let label: String
     let size: ReadingSize
@@ -134,14 +134,14 @@ struct LabeledReading<Pills: View>: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: size.labelGap) {
+        HStack(alignment: .top, spacing: size.labelGap) {
             Group {
                 if directTo { DirectToIcon(label: size.label).accessibilityLabel(label) } else { Text(label) }
             }
                 .font(.system(size: size.label, weight: .bold))
                 .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
                 .fixedSize()
-                .frame(width: labelWidth, alignment: .trailing)
+                .frame(width: labelWidth, height: size.pillHeight, alignment: .trailing)
             VStack(spacing: size.gap, content: pills)
         }
         .layoutPriority(1)

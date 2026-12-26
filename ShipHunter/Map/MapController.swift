@@ -611,6 +611,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         guard let mv = mapView, let store else { return }
         if store.showMarks { store.showMarks = false; return }
         if store.showStyleMenu { store.showStyleMenu = false; return }
+        if store.showStations { store.showStations = false; return }
         if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)

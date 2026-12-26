@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Bottom ship panel: grab bar, then ship icon, name and the X, then the age with its source (AIS/CELL) and the ship's HDG, COG and SOG.
 /// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with Settings › Display › Show True Headings): then a T pill sits under each M pill.
+/// Under SOG, in the corner the T pills leave open, the Station button: pick a pilot station, and how long until the ship is there takes its place (Sam).
 /// The ship's status, over a smaller line with where it comes from and goes to or the anchorage it's in, can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
 struct ShipPanel: View {
@@ -44,7 +45,7 @@ struct ShipPanel: View {
             .padding(.bottom, 14)
 
             // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
-            HStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
                 let age = f.age(ship.age)
                 // Where the position comes from, AIS (our receiver) or CELL (the internet), and how old it is; orange once it counts as old.
                 ReadingPill(value: age.0, cap: .source(ship.source), size: size, suffix: age.1, tint: ship.isOld ? Color(hex: "#D9480F") : nil)
@@ -54,18 +55,65 @@ struct ShipPanel: View {
                 direction("COG", r?.cog, r, size)
                 Spacer(minLength: size.gap)
                 let sp = f.speed(r?.sog ?? 0, decimals: 1)
-                LabeledReading(label: "SOG", size: size) {
-                    ReadingPill(value: r == nil ? "–" : sp.0, cap: .unit(sp.1), size: size)
+                VStack(alignment: .trailing, spacing: size.gap) {
+                    LabeledReading(label: "SOG", size: size) {
+                        ReadingPill(value: r == nil ? "–" : sp.0, cap: .unit(sp.1), size: size)
+                    }
+                    if stationShows { station(f, size, ink).transition(.opacity) }
                 }
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, 16)   // like the side margins; 132 pt in all, 186 with true
+        .padding(.bottom, 16)   // like the side margins; 132 pt in all, 186 with true or a station
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
         }
         .contentShape(Rectangle())
+        .onTapGesture { store.showStations = false }
+        .overlay(alignment: .bottomTrailing) {
+            if store.showStations && stationShows {   // right above the button
+                StationList(ahead: stations, picked: picked?.code) { code in
+                    store.pickStation(code, for: ship.id)
+                    store.showStations = false
+                }
+                .fixedSize()
+                .padding(.trailing, size.margin)
+                .padding(.bottom, 16 + size.pillHeight + size.gap)
+                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomTrailing)))
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: store.showStations)
+        .animation(.snappy(duration: 0.28), value: picked?.code)
+        .onDisappear { store.showStations = false }
+    }
+
+    private var stations: [StationAhead] { StationAhead.around(ship) }
+    private var picked: PilotStation? { store.pickedStation(for: ship.id) }
+    /// Beside the T pills, where it takes no extra room. A station that is picked always shows. No button where there are no stations.
+    private var stationShows: Bool { picked != nil || (showTrue && !stations.isEmpty) }
+
+    /// The Station button, or once a station is picked, its code and how long until the ship is there. A tap on that opens the list again.
+    @ViewBuilder private func station(_ f: Fmt, _ size: ReadingSize, _ ink: ReadingInk) -> some View {
+        if let picked {
+            let time = f.toStation(hours: ship.report.flatMap { StationAhead.to(picked, from: $0.coord) }?.hours(for: ship))
+            Button { store.showStations.toggle() } label: {
+                LabeledReading(label: picked.code, size: size) {
+                    ReadingPill(value: time.0, cap: .unit(time.1), size: size)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Changes the Pilot Station")
+        } else {
+            GlassIconButton(name: "Station", size: size, extraWidth: 83, action: { store.showStations.toggle() }) {
+                HStack(spacing: 6 * size.k) {
+                    Text("Station").font(.system(size: 20 * size.k, weight: .bold))
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 14 * size.k, weight: .bold))
+                }
+                .foregroundStyle(ink.value)
+            }
+        }
     }
 
     /// Status over a smaller from – to line, against the X. At anchor, the anchorage takes the place of from – to, if it's clear which one it is (Sam).

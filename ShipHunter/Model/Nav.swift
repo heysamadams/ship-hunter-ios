@@ -28,6 +28,14 @@ enum Nav {
         return CLLocationCoordinate2D(latitude: la2 / r, longitude: lo2 / r)
     }
 
+    /// A position as charts and notices print it: north, then west, each in degrees and minutes, or degrees, minutes and seconds ("48 21 54 123 23 00").
+    static func coordinate(printed: String) -> CLLocationCoordinate2D? {
+        let n = printed.split(separator: " ").compactMap { Double($0) }
+        guard n.count == 4 || n.count == 6 else { return nil }
+        func degrees(_ part: ArraySlice<Double>) -> Double { part.reversed().reduce(0) { $0 / 60 + $1 } }
+        return CLLocationCoordinate2D(latitude: degrees(n.prefix(n.count / 2)), longitude: -degrees(n.suffix(n.count / 2)))
+    }
+
     static func norm(_ d: Double) -> Double { let x = d.truncatingRemainder(dividingBy: 360); return x < 0 ? x + 360 : x }
 
     /// Magnetic variation in degrees, east positive.
@@ -103,6 +111,13 @@ struct Fmt {
             return t > 3600 ? ("60+", "min") : (String(format: "%d:%02d", t / 60, t % 60), unit)
         }
         return (min(h, 24) * 60).rounded() > 60 ? ("60+", "min") : (s.timeFormat == .minutes ? "\(Int((h * 60).rounded()))" : time(hours: h).0, unit)
+    }
+    /// How long until a ship is at a pilot station: "42 min", then "1 h 25", as one never has to count minutes past the hour.
+    func toStation(hours h: Double?) -> (String, String) {
+        guard let h, h.isFinite else { return ("–", "min") }
+        let m = Int((h * 60).rounded())
+        if m <= 60 { return ("\(m)", "min") }
+        return m < 24 * 60 ? (String(format: "%d h %02d", m / 60, m % 60), "") : ("24+", "h")
     }
     /// The age in the ship panel's AIS/CELL pill: number and small unit, "5 s", "3 m" or "2 h", no "Ago" (Sam).
     func age(_ a: TimeInterval) -> (String, String) {

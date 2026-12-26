@@ -28,16 +28,12 @@ struct Anchorage {
         return read(data)
     }()
 
-    /// The file has them by area, each position as its source prints it: north, then west, in degrees and minutes, or degrees, minutes and seconds.
+    /// The file has them by area, each position as its source prints it.
     static func read(_ data: Data) -> [Anchorage] {
         let areas = (try? JSONDecoder().decode([String: [String: String]].self, from: data)) ?? [:]
         return areas.flatMap { area, places in
             places.compactMap { code, position in
-                let n = position.split(separator: " ").compactMap { Double($0) }
-                guard n.count == 4 || n.count == 6 else { return nil }
-                func degrees(_ part: ArraySlice<Double>) -> Double { part.reversed().reduce(0) { $0 / 60 + $1 } }
-                return Anchorage(area: area, code: code,
-                                 coord: CLLocationCoordinate2D(latitude: degrees(n.prefix(n.count / 2)), longitude: -degrees(n.suffix(n.count / 2))))
+                Nav.coordinate(printed: position).map { Anchorage(area: area, code: code, coord: $0) }
             }
         }
     }

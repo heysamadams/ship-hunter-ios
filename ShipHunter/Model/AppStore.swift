@@ -15,6 +15,9 @@ struct LogEntry: Identifiable {
     let raw: String
 }
 
+/// The pilot station picked for a ship, whose time shows in the ship panel.
+struct StationPick: Codable { var ship: Int; var station: String }
+
 struct SavedTime: Identifiable, Codable {
     var id = UUID()
     var time: Date
@@ -59,7 +62,7 @@ final class AppStore {
 
     // UI state
     var screen: Screen = .map
-    var selectedID: Int? { didSet { if oldValue != selectedID { mapMoved(); fetchShipHistory(); map.refreshTrails() } } }   // stream follows the target by MMSI
+    var selectedID: Int? { didSet { if oldValue != selectedID { showStations = false; mapMoved(); fetchShipHistory(); map.refreshTrails() } } }   // stream follows the target by MMSI
     var followShipID: Int?
     var followMe = false
     var trackUp = false
@@ -67,11 +70,16 @@ final class AppStore {
     var toast: String?
     var showMarks = false
     var showStyleMenu = false     // the Day/Night menu on the map
+    var showStations = false      // the list of pilot stations in the ship panel
     var systemDark = true         // what the iPad itself shows now, for Appearance › Automatic
     var recent: [Int] = UserDefaults.standard.array(forKey: "recent") as? [Int] ?? []
     var savedTimes: [SavedTime] = {
         guard let d = UserDefaults.standard.data(forKey: "marks") else { return [] }
         return (try? JSONDecoder().decode([SavedTime].self, from: d)) ?? []
+    }()
+    private var stationPicks: [StationPick] = {
+        guard let d = UserDefaults.standard.data(forKey: "stationpicks") else { return [] }
+        return (try? JSONDecoder().decode([StationPick].self, from: d)) ?? []
     }()
     var log: [LogEntry] = []
     var logCounts: [Source: Int] = [.ais: 0, .cell: 0]
@@ -657,6 +665,20 @@ final class AppStore {
     func clearSavedTimes() { savedTimes = []; persistMarks() }
 
     func clearRecent() { recent = []; UserDefaults.standard.set(recent, forKey: "recent") }
+
+    /// The pilot station picked for a ship, if any.
+    func pickedStation(for ship: Int) -> PilotStation? {
+        guard let code = stationPicks.first(where: { $0.ship == ship })?.station else { return nil }
+        return PilotStation.all.first { $0.code == code }
+    }
+
+    /// Remembered for the last 100 ships, so it's still there when you come back to one.
+    func pickStation(_ code: String?, for ship: Int) {
+        stationPicks.removeAll { $0.ship == ship }
+        if let code { stationPicks.insert(StationPick(ship: ship, station: code), at: 0) }
+        if stationPicks.count > 100 { stationPicks.removeLast(stationPicks.count - 100) }
+        if let d = try? JSONEncoder().encode(stationPicks) { UserDefaults.standard.set(d, forKey: "stationpicks") }
+    }
 
     private func persistMarks() {
         if let d = try? JSONEncoder().encode(savedTimes) { UserDefaults.standard.set(d, forKey: "marks") }

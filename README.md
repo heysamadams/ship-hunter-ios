@@ -70,6 +70,10 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Settings › Selected Ship (both off by default): Ship Status, and under it the smaller From and To line, show between the name and the X.
   From and To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
+  Under SOG, beside the true pills: the Station button. It lists the pilot stations within 100 nm of the ship, nearest first (up to 200 nm where there is none that near, as in Kitimat).
+  Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"); tap it to pick another or None. The app remembers the pick for the last 100 ships.
+  The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
+  New stations only need a line in `boarding.json`.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
