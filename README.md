@@ -37,8 +37,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   the smaller lights, beacons, marinas and anchorages, and the names of buoys and lighthouses. The yellow buoys, which are drawn bigger, also show their
   place; at 13 the other buoys' places follow, and rocks and wrecks.
   The 80 lighthouses of coastal B.C., Washington, and Alaska within 100 nm of Prince Rupert show their name from zoom 10.
-  The 113 official ship anchorages of the Port of Vancouver, Nanaimo, the Southern Gulf Islands, Constance Bank, Royal Roads and Prince Rupert show the
-  pilots' full code (E04, VHA, NA1, CPA, RRA, P08) from zoom 10 where there is room, and all of them a little further in.
+  The 115 official ship anchorages of the Port of Vancouver, Nanaimo, the Southern Gulf Islands, Constance Bank, Royal Roads, Kitimat and Prince Rupert show the
+  pilots' full code (E04, VHA, NA1, CPA, RRA, KAN, P08) from zoom 10 where there is room, and all of them a little further in.
   Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name from zoom 10; where there's no room for all, the better known ones win.
   The north helicopter boarding station (NTS, 54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its code and name come on at zoom 10.
   The five stations where a pilot boat meets the ships (Brotchie Ledge BRO, Sand Heads SHD, Cape Beale CBL, Pine Island PIN, Triple Island TPL) are the same with a radius of 0.5 nm,
