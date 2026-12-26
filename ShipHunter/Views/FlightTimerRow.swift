@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The flight timer above gPad's writing: Up | Down | Air Time | Cooldown (Settings › Display › Flight Timer).
+/// The flight timer at the bottom of gPad, under the writing: Up | Down | Air Time | Cooldown (Settings › Display › Flight Timer).
 /// The next button to tap is blue. A saved time asks for a second tap before it changes, like Clear.
 struct FlightTimerRow: View {
     let timer: FlightTimer
+    /// True while a hand that writes may be resting on the row: taps don't count then.
+    let handResting: () -> Bool
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
     @State private var armed: Mark?
@@ -20,7 +22,7 @@ struct FlightTimerRow: View {
             airTime
             cooldown
         }
-        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
         .task(id: armed) {
             guard armed != nil else { return }
             try? await Task.sleep(for: .seconds(3))
@@ -59,6 +61,7 @@ struct FlightTimerRow: View {
     }
 
     private func tap(_ mark: Mark, _ saved: Bool) {
+        guard !handResting() else { return }
         if saved && armed != mark { armed = mark; return }
         armed = nil
         if mark == .up { timer.tapUp() } else { timer.tapDown() }
@@ -81,7 +84,7 @@ struct FlightTimerRow: View {
     }
 
     private var cooldown: some View {
-        Button { timer.tapCooldown() } label: {
+        Button { if !handResting() { timer.tapCooldown() } } label: {
             if let start = timer.cooldownStart {
                 TimelineView(.periodic(from: start, by: 1)) { t in
                     let left = timer.cooldownLeft(at: t.date)
