@@ -2,9 +2,10 @@
 python3 -I boarding.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
-boarding.json holds them under the pilots' codes, with the position as the source prints it: north, then west, in degrees,
-minutes and seconds. A helicopter's station has a bigger circle than a pilot boat's. "approximate" is for one without a published
-position: ours comes from where the tankers were when their pilots left, and the map says so.
+../ShipHunter/Map/boarding.json, which the app reads too (the Station button), holds them under the pilots' codes, with the
+position as the source prints it: north, then west, in degrees, minutes and seconds. A helicopter's station has a bigger circle
+than a pilot boat's. "approximate" is for one without a published position: ours comes from where the tankers were when their
+pilots left, and the map says so.
 Running it again replaces the ones on the map.
 """
 import json, math, os, sys
@@ -20,7 +21,7 @@ HELICOPTER = SWITCHED, 'Helicopter Boarding', 1.0, 7
 HELICOPTER_ALWAYS = ALWAYS, 'Helicopter Boarding', 1.0, 4
 
 def stations():
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'boarding.json'), encoding='utf8') as f:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ShipHunter', 'Map', 'boarding.json'), encoding='utf8') as f:
         for code, station in json.load(f).items():
             n = [float(v) for v in station['position'].split()]
             assert len(n) == 6, code
