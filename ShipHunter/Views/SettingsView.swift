@@ -107,13 +107,13 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showShipStatus) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Ship Status")
-                            Text("Underway, Moored or At Anchor, With the Anchorage’s Code").font(.footnote).foregroundStyle(.secondary)
+                            Text("At Anchor, Underway or Moored, Next to the Name").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showShipRoute) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("From and To")
-                            Text("As Entered by the Ship’s Crew").font(.footnote).foregroundStyle(.secondary)
+                            Text("As Entered by the Ship’s Crew · At Anchor, Shows the Anchorage").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 }

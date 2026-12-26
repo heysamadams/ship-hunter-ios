@@ -2,7 +2,7 @@
 python3 -I anchorages.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
-../ShipHunter/Map/anchorages.json, which the app reads too ("At E04" in the ship panel), holds them by area, under the short codes the pilots use, with each position as its source prints it:
+../ShipHunter/Map/anchorages.json, which the app reads too ("English Bay E04" in the ship panel), holds them by area, under the short codes the pilots use, with each position as its source prints it:
 north, then west, in degrees and minutes, or in degrees, minutes and seconds.
 The map's older anchorages have no names, and some are out of date. Those near an official one go, so nothing shows twice.
 Running it again replaces the ones it added before.

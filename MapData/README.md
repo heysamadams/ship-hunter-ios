@@ -90,7 +90,7 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    python3 -I islands.py cgn_bc_csv_eng.csv DomesticNames_AK.txt map-base.pmtiles map-marks.pmtiles new-map-marks.pmtiles
    ```
    This also takes the app's own files.
-9. **Ship anchorages.** Change `ShipHunter/Map/anchorages.json` if a list has changed (the ship panel's "At E04" follows by itself), then
+9. **Ship anchorages.** Change `ShipHunter/Map/anchorages.json` if a list has changed (the ship panel's "English Bay E04" follows by itself), then
    ```
    python3 -I anchorages.py map-marks.pmtiles new-map-marks.pmtiles
    ```
