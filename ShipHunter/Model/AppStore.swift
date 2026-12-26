@@ -30,6 +30,7 @@ enum Screen { case map, ships, settings }
 final class AppStore {
     let settings = AppSettings()
     let scratchpad = Scratchpad()
+    let flightTimer = FlightTimer()
 
     // Live data
     var ships: [Int: Ship] = [:]

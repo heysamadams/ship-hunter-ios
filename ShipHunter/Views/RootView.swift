@@ -147,7 +147,7 @@ struct MapScreen: View {
                 if padOpen {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        ScratchpadPanel(pad: store.scratchpad) { setPad(false, geo) }
+                        ScratchpadPanel(pad: store.scratchpad, timer: settings.flightTimerOn ? store.flightTimer : nil) { setPad(false, geo) }
                             .frame(height: geo.size.height / 2)
                     }
                     .transition(.move(edge: .bottom))

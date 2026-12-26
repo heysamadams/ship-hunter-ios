@@ -162,6 +162,13 @@ struct SettingsView: View {
                             Text("Scratchpad for Gus · Adds a Pencil to the Map").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: $s.flightTimerOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Flight Timer")
+                            Text(s.scratchpadOn ? "Up, Down, Air Time and Cooldown in gPad" : "Requires gPad").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!s.scratchpadOn)
                     Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {

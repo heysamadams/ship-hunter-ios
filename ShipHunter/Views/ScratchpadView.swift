@@ -103,6 +103,7 @@ final class Scratchpad {
 /// the writing area only ever writes.
 struct ScratchpadPanel: View {
     let pad: Scratchpad
+    var timer: FlightTimer?      // nil while it is switched off in Settings
     let close: () -> Void
     @Environment(\.colorScheme) private var scheme
     @State private var drag: CGFloat = 0
@@ -114,6 +115,7 @@ struct ScratchpadPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let timer { FlightTimerRow(timer: timer) }
             Rectangle().fill(dark ? Color.white.opacity(0.12) : Color.black.opacity(0.12)).frame(height: 1)
             ZStack {
                 PadCanvas(page: pad.page, erasing: erasing) { pad.wrote($0) }
