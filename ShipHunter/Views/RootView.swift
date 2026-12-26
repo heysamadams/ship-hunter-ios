@@ -774,7 +774,7 @@ struct DataSourcesView: View {
 /// Two-finger measure, drawn like the prototype's `.meas`: white-cased navy line with a crosshair
 /// and circle at each end, and one label along the line, never upside down:
 /// "← 321°T 305°M | 5.9 nm | 0:36 @10 kn | 140°T 125°M →". Each arrow points at the end its
-/// bearing goes to. Time uses the selected ship's speed, else a standard 10 kn.
+/// bearing goes to. Settings › Bigger Map Text puts the distance and time on a line above the bearings. Time uses the selected ship's speed, else a standard 10 kn.
 struct MeasureOverlay: View {
     struct Layout { var lineAng, ang, v, bl, br, d: Double; var mid: CGPoint; var spText, hm: String }
 
@@ -784,7 +784,7 @@ struct MeasureOverlay: View {
         var La = m.a, Ra = m.b
         if ang > 90 || ang < -90 { ang += 180; La = m.b; Ra = m.a }   // never upside down
         let nr = (ang - 90) * .pi / 180                               // label sits beside the line
-        let gap: CGFloat = big ? 24 : 20
+        let gap: CGFloat = big ? 40 : 20                              // two lines when it's big: clear of the crosshairs
         let mid = CGPoint(x: (A.x + B.x) / 2 + cos(nr) * gap, y: (A.y + B.y) / 2 + sin(nr) * gap)
         let d = Nav.distanceNM(m.a, m.b)
         let sp = (sog ?? 0) > 0.5 ? sog! : 10
@@ -814,6 +814,10 @@ struct MeasureOverlay: View {
             let mag = dark ? Color(hex: "#FF9A5C") : Color(hex: "#C2410C")
             let muted = dark ? Color(hex: "#9AA4AF") : Color(hex: "#6E737A")
             let sep = Rectangle().fill(dark ? Color.white.opacity(0.2) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.18)).frame(width: 1, height: big ? 16 : 11)
+            let left = Text("←\u{200A}" + f.deg(bl) + "T ") + Text(f.deg(bl - v) + "M").foregroundColor(mag)
+            let far = Text(dist.0) + Text(dist.1).font(small).foregroundColor(muted)
+            let time = Text(hm) + Text("@" + spText + settings.speedUnit.label).font(small).foregroundColor(muted)
+            let right = Text(f.deg(br) + "T ") + Text(f.deg(br - v) + "M").foregroundColor(mag) + Text("\u{200A}→")
 
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
@@ -831,20 +835,21 @@ struct MeasureOverlay: View {
                     ctx.stroke(p, with: .color(dark ? Color(hex: "#0B1015") : .white), style: style(7))
                     ctx.stroke(p, with: .color(dark ? Color(hex: "#E9ECEF") : Color(hex: "#0B2545")), style: style(3))
                 }
-                HStack(spacing: big ? 6 : 4) {
-                    (Text("←\u{200A}" + f.deg(bl) + "T ") + Text(f.deg(bl - v) + "M").foregroundColor(mag))
-                    sep
-                    (Text(dist.0) + Text(dist.1).font(small).foregroundColor(muted))
-                    sep
-                    (Text(hm) + Text("@" + spText + settings.speedUnit.label).font(small).foregroundColor(muted))
-                    sep
-                    (Text(f.deg(br) + "T ") + Text(f.deg(br - v) + "M").foregroundColor(mag) + Text("\u{200A}→"))
+                Group {
+                    if big {   // on one line it would run off the screen
+                        VStack(spacing: 0) {
+                            HStack(spacing: 7) { far; sep; time }
+                            HStack(spacing: 7) { left; sep; right }
+                        }
+                    } else {
+                        HStack(spacing: 4) { left; sep; far; sep; time; sep; right }
+                    }
                 }
                 .font(.system(size: size, weight: .heavy).monospacedDigit())
                 .foregroundStyle(ink)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 1)
+                .padding(.horizontal, big ? 9 : 6).padding(.vertical, big ? 2 : 1)
                 .background(dark ? Color(hex: "#1C232C") : .white, in: RoundedRectangle(cornerRadius: 7))
                 .shadow(color: .black.opacity(dark ? 0.6 : 0.25), radius: dark ? 5 : 4, y: 2)
                 .rotationEffect(.degrees(ang))
