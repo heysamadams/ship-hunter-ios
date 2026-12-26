@@ -31,12 +31,14 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Chart: our own map of the BC coast, all of it inside the app (about 120 MB), so it needs no internet. Day and Night. Zooms in to 18.
   Depth lines at 5, 10, 20, 30, 50 and 100 m and deeper, from the 10 m seabed grid of Natural Resources Canada (NOAA's in U.S. waters); more of them show as you zoom in.
   Lights and lit buoys, with the buoys' names, come from the Canadian Coast Guard's List of Lights (2026 Edition). Shipping lanes, unlit
-  buoys, marinas and anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
+  buoys, marinas and small boats' anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
   (with marinas, anchorages, rocks and wrecks) and Depth Lines have switches in Settings.
   Zooming in: at 9 the major lights and all but the small buoys show, without names; at 10 come all the other marks and names: the small buoys,
   the smaller lights, beacons, marinas and anchorages, and the names of buoys and lighthouses. The yellow buoys, which are drawn bigger, also show their
   place; at 13 the other buoys' places follow, and rocks and wrecks.
   The 80 lighthouses of coastal B.C., Washington, and Alaska within 100 nm of Prince Rupert show their name from zoom 10.
+  The 107 official ship anchorages of the Port of Vancouver, the Southern Gulf Islands, Constance Bank, Royal Roads and Prince Rupert show their number
+  or letters from zoom 10 where there is room, and all of them a little further in. Nanaimo's seven have no names yet.
   Around Prince Rupert, out to 50 nm and into Alaska, all islands on the official Canadian and U.S. lists have their name from zoom 10; where there's no room for all, the better known ones win.
   The north helicopter boarding station (54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its name comes on at zoom 10.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
