@@ -14,8 +14,9 @@ enum Chart {
         Open Information Licence: List of Lights, Buoys and Fog Signals, Pacific Coast, 2026 Edition, corrected to December \
         2026. The original is free to download from the Canadian \
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
-        Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, who don't endorse this app. The map \
-        and its depths are not for navigation.
+        Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
+        Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The map and its \
+        depths are not for navigation.
         """
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
@@ -31,7 +32,7 @@ enum Chart {
         return ready
     }()
 
-    /// What each switch in Settings › Map shows and hides. The helicopter boarding station has none, so it always shows.
+    /// What each switch in Settings › Map shows and hides. The pilot boarding stations have none, so they always show.
     static let laneLayers = ["laneZones", "laneEdges", "laneArrows"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
     /// Layers of dark symbols, and their light twins that take over on the night map.

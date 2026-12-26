@@ -1,0 +1,68 @@
+"""Puts the stations where a pilot boat meets the ships on the map's marks: a circle and a name each.
+python3 -I boarding.py <map-marks.pmtiles> <new map-marks.pmtiles>
+needs: pip install pmtiles mapbox-vector-tile
+
+boarding.json holds them under the pilots' codes, with the position as the source prints it: north, then west, in degrees,
+minutes and seconds. The helicopter's station, with its bigger circle, comes from marks.py.
+Running it again replaces the ones it added before.
+"""
+import json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from coast_guard import add, load, save, tiles_for
+from mapbox_vector_tile.Mapbox import vector_tile_pb2
+
+RADIUS = 0.5        # nautical miles, Sam's pick; no size is published
+FIRST_ZOOM = 8      # further out the circle is only a crumb
+
+def stations():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'boarding.json'), encoding='utf8') as f:
+        for code, station in json.load(f).items():
+            n = [float(v) for v in station['position'].split()]
+            assert len(n) == 6, code
+            lat, lon = n[0] + n[1] / 60 + n[2] / 3600, -(n[3] + n[4] / 60 + n[5] / 3600)
+            assert 46.5 < lat < 57 and -136 < lon < -122, code
+            yield dict(station, code=code, lat=lat, lon=lon)
+
+def circle(lat, lon, radius):
+    """Its points, a degree and a half apart on the ring, starting and ending in the north."""
+    turns = [math.radians(a * 1.5) for a in range(241)]
+    return [(lon + radius / 60 * math.sin(t) / math.cos(math.radians(lat)), lat + radius / 60 * math.cos(t)) for t in turns]
+
+def place(lon, lat, z):
+    """Where a point is at this zoom, counted in tiles."""
+    return (lon + 180) / 360 * 2 ** z, (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2 ** z
+
+def add_line(tile, props, line):
+    """A line in the layer `marks`. It goes in as a point first, so the names and values are stored the same way."""
+    add(tile, 'marks', props, *line[0])
+    feature = next(l for l in tile.layers if l.name == 'marks').features[-1]
+    feature.type = 2
+    feature.geometry.append((len(line) - 1) << 3 | 2)
+    for (ax, ay), (bx, by) in zip(line, line[1:]):
+        feature.geometry.extend((v << 1) ^ (v >> 31) for v in (bx - ax, by - ay))
+
+def main(marks, out):
+    boats = list(stations())
+    tiles, header, about = load(marks)
+    for tile in tiles.values():
+        for layer in tile.layers:
+            if 'code' not in layer.keys: continue
+            code = list(layer.keys).index('code')
+            for feature in [f for f in layer.features if code in f.tags[::2]]: layer.features.remove(feature)
+    for s in boats:
+        ring = circle(s['lat'], s['lon'], RADIUS)
+        for z in range(FIRST_ZOOM, header['max_zoom'] + 1):
+            spots = [place(*p, z) for p in ring]
+            # The whole ring goes into each tile it touches, so its dashes meet at the tiles' edges.
+            for tx, ty in sorted({(int(x), int(y)) for x, y in spots}):
+                line = [(round((x - tx) * 4096), round((y - ty) * 4096)) for x, y in spots]
+                line = [p for i, p in enumerate(line) if i == 0 or p != line[i - 1]]
+                add_line(tiles.setdefault((z, tx, ty), vector_tile_pb2.tile()), {'k': 'boarding', 'code': s['code']}, line)
+            name = {'k': 'boardingName', 'name': 'Pilot Boarding', 'code': s['code'], **({'season': s['season']} if 'season' in s else {})}
+            for zxy, px, py in tiles_for(s['lon'], s['lat'], z):
+                add(tiles.setdefault(zxy, vector_tile_pb2.tile()), 'marks', name, px, py)
+    about['vector_layers'][0]['fields'].update({'name': 'String', 'code': 'String', 'season': 'String'})
+    save(out, tiles, header, about, boats)
+    print(f'{len(boats)} pilot boat stations')
+
+if __name__ == '__main__': main(*sys.argv[1:])
