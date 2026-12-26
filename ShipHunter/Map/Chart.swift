@@ -14,8 +14,8 @@ enum Chart {
         Open Information Licence: List of Lights, Buoys and Fog Signals, Pacific Coast, 2026 Edition, corrected to December \
         2026. The original is free to download from the Canadian \
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
-        Fraser and Prince Rupert port authorities and the Royal Canadian Navy, who don't endorse this app. The map and its \
-        depths are not for navigation.
+        Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, who don't endorse this app. The map \
+        and its depths are not for navigation.
         """
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.

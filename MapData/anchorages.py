@@ -1,9 +1,9 @@
-"""Puts the official ship anchorages on the map's marks, with their names.
+"""Puts the official ship anchorages on the map's marks, with their codes.
 python3 -I anchorages.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
-anchorages.json holds them by area, with each position as its source prints it: north, then west, in degrees
-and minutes, or in degrees, minutes and seconds.
+anchorages.json holds them by area, under the short codes the pilots use, with each position as its source prints it:
+north, then west, in degrees and minutes, or in degrees, minutes and seconds.
 The map's older anchorages have no names, and some are out of date. Those near an official one go, so nothing shows twice.
 Running it again replaces the ones it added before.
 """

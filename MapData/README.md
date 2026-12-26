@@ -34,7 +34,9 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | Ship anchorages (`anchorages.json`): Southern Gulf Islands and Constance Bank | Pacific Pilotage Authority, Notices to Industry [03/2023](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_03-2023_SGI%20Anchorage%20Information.pdf) and [12/2016](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_2016-12_Constance%20Bank%20Anchorages_%20Updated%2020170203_0.pdf), updated 3 February 2017. The authority's list of notices (ppa.gc.ca/node/178) had nothing newer for them in December 2026 | None given, © Pacific Pilotage Authority. Facts only: names and positions, no text or drawings taken |
 | Port of Vancouver: English Bay, Inner Harbour, Indian Arm, Roberts Bank, Sand Heads | Vancouver Fraser Port Authority, [Port Information Guide](https://www.portvancouver.com/sites/default/files/2024-08/2024-01-15-PORT-INFORMATION-GUIDE.pdf), August 2026 (newer than its address says), section 14.6 | © Vancouver Fraser Port Authority, all rights reserved. Facts only, as above |
 | Royal Roads | Royal Canadian Navy, [Chart of the Royal Roads Anchorages](https://www.canada.ca/en/navy/corporate/esquimalt-harbour/commercial-vessels/chart-royal-roads-anchorage.html), 26 November 2021 | Crown copyright. Facts only, as above |
+| Nanaimo | Nanaimo Port Authority, [Deep-Sea Ship Anchorages](https://npa.ca/harbour-operations/deep-sea-ship-anchorages/). Its other page (deepsea.npa.ca) puts NA3 about 350 m further west; the rest agree | © Nanaimo Port Authority. Facts only, as above |
 | Prince Rupert | Prince Rupert Port Authority, [Port Information Guide](https://www.rupertport.com/wp-content/uploads/2026/01/PIG_Port_Information_Guide_2026.pdf), 15 January 2026, section 7.14. The guide of February 2020 has the same positions. There is no number 1 | © Prince Rupert Port Authority. Facts only, as above |
+| The anchorages' codes (E04, VHA, RRA, P08) | Pacific Pilotage Authority: "PPA Short Code" in [BC Locations' Controlling Depths](https://www.ppa.gc.ca/standard/pilotage/2019-07/Web%20Page%20Controlling%20Depths%20and%20Safe%20Operating%20Parameters%20for%20all%20berths%20July%2024%202019.pdf), 24 July 2019, checked against the [assignments](https://www.ppa.gc.ca/vessel-movement-data) of 2023 to 2025. Constance Bank keeps the names of its notice (CB1); that list has COB1. Sand Heads is only S there | © Pacific Pilotage Authority. Facts only, as above |
 | Letters | Noto Sans | SIL Open Font License |
 
 The credits are inside the map files, so the (i) button on the map lists them, and Settings › About repeats them.
@@ -90,9 +92,9 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    ```
    python3 -I anchorages.py map-marks.pmtiles new-map-marks.pmtiles
    ```
-   OpenStreetMap's anchorages near an official one go. Nanaimo, the U.S. and small boats' bays have only those, without names.
+   OpenStreetMap's anchorages near an official one go. The U.S. and small boats' bays have only those, without names.
    Steps 7 to 9 can be run again in any order.
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
-their place as the name. An official anchorage has a `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
+their place as the name. An official anchorage has the pilots' code as its `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
 filters and zooms together.
