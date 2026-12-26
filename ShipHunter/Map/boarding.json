@@ -1,7 +1,8 @@
 {
   "NTS": {"place": "Triple Island, helicopter", "position": "54 19 00 131 02 30", "helicopter": true, "always": true},
-  "RSZ": {"place": "Race Rocks South, helicopter", "position": "48 15 36 123 34 36", "helicopter": true, "approximate": true},
-  "REZ": {"place": "Race Rocks East, helicopter", "position": "48 17 30 123 28 00", "helicopter": true, "approximate": true},
+  "RSZ": {"place": "Race Rocks South, helicopter", "position": "48 15 25 123 34 38", "helicopter": true, "approximate": true},
+  "REZ": {"place": "Race Rocks East, helicopter", "position": "48 17 38 123 28 22", "helicopter": true, "approximate": true},
+  "TAZ": {"place": "Tango Alpha, helicopter", "position": "49 01 52 123 21 29", "helicopter": true},
   "BRO": {"place": "Brotchie Ledge", "position": "48 21 54 123 23 00"},
   "SHD": {"place": "Sand Heads", "position": "49 04 49 123 20 32"},
   "CBL": {"place": "Cape Beale", "position": "48 47 06 125 16 03"},
