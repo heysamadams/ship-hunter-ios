@@ -53,7 +53,7 @@ final class ShipWays {   // for the main thread only: it keeps what it has worke
     /// across an island to a way on the other side. Against the tracks of 34 real ships this came out within a few percent on average.
     func way(from here: CLLocationCoordinate2D, to place: CLLocationCoordinate2D) -> (nm: Double, next: CLLocationCoordinate2D) {
         let straight = Nav.distanceNM(here, place)
-        guard straight > 1.5 else { return (straight, place) }
+        guard straight > 3 else { return (straight, place) }
         let rest = self.rest(to: place)
         if last?.here.latitude != here.latitude || last?.here.longitude != here.longitude { last = (here, near(here)) }
         guard let best = last?.near.min(by: { $0.nm + rest[$0.point] < $1.nm + rest[$1.point] }) else { return (straight, place) }
