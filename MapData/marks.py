@@ -1,5 +1,5 @@
-"""Shipping lanes, buoys, lights, marinas and anchorages out of OpenStreetMap, plus the helicopter boarding station."""
-import json,math,re,sys
+"""Shipping lanes, buoys, lights, marinas and anchorages out of OpenStreetMap."""
+import json,re,sys
 from shapely.geometry import shape
 SHAPE={'barrel':'can','super-buoy':'super','disc':'spherical','pillar':'pillar','can':'can','conical':'conical','spherical':'spherical','spar':'spar'}
 COL={'red','green','yellow','white','black','orange'}
@@ -48,13 +48,6 @@ for l in open(sys.argv[1]):
     elif t in ('anchorage','anchor_berth'):
         if once('anchor'): add('anchor',pt or centre(),berth=1 if t=='anchor_berth' else None)
     elif t in ('rock','wreck') and once('rock'): add('hazard',pt or centre(),icon=t)
-# North helicopter boarding station: 54°19.0'N 131°02.5'W, Pacific Pilotage Authority Notices to Industry 08/2015, 01/2025 and 03/2025.
-# No size is published; the 1 nm radius is Sam's pick.
-lat,lon,r=54+19/60,-(131+2.5/60),1.0
-ring=[]
-for a in range(0,361,3):
-    b=math.radians(a); ring.append([round(lon+r/60*math.sin(b)/math.cos(math.radians(lat)),6),round(lat+r/60*math.cos(b),6)])
-add('boarding',{'type':'LineString','coordinates':ring}); add('boardingName',{'type':'Point','coordinates':[round(lon,6),round(lat,6)]},name='Helicopter Boarding')
 with open(sys.argv[2],'w') as f:
     for o in out: f.write(json.dumps(o,separators=(',',':'))+'\n')
 json.dump(sorted(combos),open(sys.argv[3],'w'))

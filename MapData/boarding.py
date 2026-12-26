@@ -1,18 +1,19 @@
-"""Puts the stations where a pilot boat meets the ships on the map's marks: a circle and a name each.
+"""Puts the pilot boarding stations on the map's marks: a circle and a name each.
 python3 -I boarding.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
 boarding.json holds them under the pilots' codes, with the position as the source prints it: north, then west, in degrees,
-minutes and seconds. The helicopter's station, with its bigger circle, comes from marks.py.
-Running it again replaces the ones it added before.
+minutes and seconds. A helicopter's station has a bigger circle than a pilot boat's.
+Running it again replaces the ones on the map.
 """
 import json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from coast_guard import add, load, save, tiles_for
 from mapbox_vector_tile.Mapbox import vector_tile_pb2
 
-RADIUS = 0.5        # nautical miles, Sam's pick; no size is published
-FIRST_ZOOM = 8      # further out the circle is only a crumb
+# The name, the circle's radius in nautical miles (Sam's picks; no size is published) and the zoom it starts at.
+BOAT = 'Pilot Boarding', 0.5, 8     # further out the circle is only a crumb
+HELICOPTER = 'Helicopter Boarding', 1.0, 4
 
 def stations():
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'boarding.json'), encoding='utf8') as f:
@@ -32,6 +33,9 @@ def place(lon, lat, z):
     """Where a point is at this zoom, counted in tiles."""
     return (lon + 180) / 360 * 2 ** z, (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2 ** z
 
+def kind(layer, feature):
+    return next(layer.values[v].string_value for k, v in zip(feature.tags[::2], feature.tags[1::2]) if layer.keys[k] == 'k')
+
 def add_line(tile, props, line):
     """A line in the layer `marks`. It goes in as a point first, so the names and values are stored the same way."""
     add(tile, 'marks', props, *line[0])
@@ -42,27 +46,26 @@ def add_line(tile, props, line):
         feature.geometry.extend((v << 1) ^ (v >> 31) for v in (bx - ax, by - ay))
 
 def main(marks, out):
-    boats = list(stations())
+    added = list(stations())
     tiles, header, about = load(marks)
     for tile in tiles.values():
         for layer in tile.layers:
-            if 'code' not in layer.keys: continue
-            code = list(layer.keys).index('code')
-            for feature in [f for f in layer.features if code in f.tags[::2]]: layer.features.remove(feature)
-    for s in boats:
-        ring = circle(s['lat'], s['lon'], RADIUS)
-        for z in range(FIRST_ZOOM, header['max_zoom'] + 1):
+            for feature in [f for f in layer.features if kind(layer, f) in ('boarding', 'boardingName')]: layer.features.remove(feature)
+    for s in added:
+        title, radius, first_zoom = HELICOPTER if s.get('helicopter') else BOAT
+        ring = circle(s['lat'], s['lon'], radius)
+        for z in range(first_zoom, header['max_zoom'] + 1):
             spots = [place(*p, z) for p in ring]
             # The whole ring goes into each tile it touches, so its dashes meet at the tiles' edges.
             for tx, ty in sorted({(int(x), int(y)) for x, y in spots}):
                 line = [(round((x - tx) * 4096), round((y - ty) * 4096)) for x, y in spots]
                 line = [p for i, p in enumerate(line) if i == 0 or p != line[i - 1]]
                 add_line(tiles.setdefault((z, tx, ty), vector_tile_pb2.tile()), {'k': 'boarding', 'code': s['code']}, line)
-            name = {'k': 'boardingName', 'name': 'Pilot Boarding', 'code': s['code'], **({'season': s['season']} if 'season' in s else {})}
+            name = {'k': 'boardingName', 'name': title, 'code': s['code'], **({'season': s['season']} if 'season' in s else {})}
             for zxy, px, py in tiles_for(s['lon'], s['lat'], z):
                 add(tiles.setdefault(zxy, vector_tile_pb2.tile()), 'marks', name, px, py)
     about['vector_layers'][0]['fields'].update({'name': 'String', 'code': 'String', 'season': 'String'})
-    save(out, tiles, header, about, boats)
-    print(f'{len(boats)} pilot boat stations')
+    save(out, tiles, header, about, added)
+    print(f'{len(added)} pilot boarding stations')
 
 if __name__ == '__main__': main(*sys.argv[1:])
