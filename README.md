@@ -43,7 +43,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The north helicopter boarding station (NTS, 54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its code and name come on at zoom 10.
   The five stations where a pilot boat meets the ships (Brotchie Ledge BRO, Sand Heads SHD, Cape Beale CBL, Pine Island PIN, Triple Island TPL) are the same with a radius of 0.5 nm,
   from zoom 8. The pilots' code comes on at 10, "Pilot Boarding" at 11, and Pine Island's season (May 1 to October 1) at 12.
-  Settings › Map › Pilot Stations hides these five; NTS stays.
+  Race Rocks South (RSZ), where helicopters take the pilots off outbound tankers, has no published position. Its 1 nm circle says "Approx.": it sits where the tankers were in 2026.
+  Settings › Map › Pilot Stations hides all of these; NTS stays.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.

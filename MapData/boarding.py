@@ -3,7 +3,8 @@ python3 -I boarding.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
 boarding.json holds them under the pilots' codes, with the position as the source prints it: north, then west, in degrees,
-minutes and seconds. A helicopter's station has a bigger circle than a pilot boat's.
+minutes and seconds. A helicopter's station has a bigger circle than a pilot boat's. "approximate" is for one without a published
+position: ours comes from where the tankers were when their pilots left, and the map says so.
 Running it again replaces the ones on the map.
 """
 import json, math, os, sys
@@ -12,9 +13,11 @@ from coast_guard import add, load, save, tiles_for
 from mapbox_vector_tile.Mapbox import vector_tile_pb2
 
 # The kind of mark, the name, the circle's radius in nautical miles (Sam's picks; no size is published) and the zoom it starts at.
-# Two kinds, because the Pilot Stations switch in Settings hides the boats' ones only.
-BOAT = 'pilotStation', 'Pilot Boarding', 0.5, 8     # further out the circle is only a crumb
-HELICOPTER = 'boarding', 'Helicopter Boarding', 1.0, 4
+# Two kinds, because the Pilot Stations switch in Settings hides all of them but the ones that are "always" there.
+SWITCHED, ALWAYS = 'pilotStation', 'boarding'
+BOAT = SWITCHED, 'Pilot Boarding', 0.5, 8     # further out the circle is only a crumb
+HELICOPTER = SWITCHED, 'Helicopter Boarding', 1.0, 7
+HELICOPTER_ALWAYS = ALWAYS, 'Helicopter Boarding', 1.0, 4
 
 def stations():
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'boarding.json'), encoding='utf8') as f:
@@ -49,12 +52,13 @@ def add_line(tile, props, line):
 def main(marks, out):
     added = list(stations())
     tiles, header, about = load(marks)
-    ours = [k + end for k in (BOAT[0], HELICOPTER[0]) for end in ('', 'Name')]
+    ours = [k + end for k in (SWITCHED, ALWAYS) for end in ('', 'Name')]
     for tile in tiles.values():
         for layer in tile.layers:
             for feature in [f for f in layer.features if kind(layer, f) in ours]: layer.features.remove(feature)
     for s in added:
-        mark, title, radius, first_zoom = HELICOPTER if s.get('helicopter') else BOAT
+        mark, title, radius, first_zoom = (HELICOPTER_ALWAYS if s.get('always') else HELICOPTER) if s.get('helicopter') else BOAT
+        if s.get('approximate'): title += ' (Approx.)'
         ring = circle(s['lat'], s['lon'], radius)
         for z in range(first_zoom, header['max_zoom'] + 1):
             spots = [place(*p, z) for p in ring]
