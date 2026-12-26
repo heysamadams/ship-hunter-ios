@@ -6,13 +6,16 @@ struct ReadingSize {
     let k: CGFloat
     init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
 
-    var pillWidth: CGFloat { 126 * k }
+    var pillWidth: CGFloat { 129 * k }
     /// GS and ETE: never more than "180" or "60+" (Sam, 2026-12-25).
-    var shortPillWidth: CGFloat { 108 * k }
-    var pillHeight: CGFloat { 42 * k }
+    var shortPillWidth: CGFloat { 111 * k }
+    var pillHeight: CGFloat { 46 * k }
     var cap: CGFloat { 36 * k }
-    var radius: CGFloat { 12 * k }
-    var digits: CGFloat { 31 * k }
+    var radius: CGFloat { 13 * k }
+    var digits: CGFloat { 34 * k }
+    /// The pills were 42 high until Sam asked for bigger ones in top bars of the same size. The bars take this back from the space around them.
+    var pillGrowth: CGFloat { 4 * k }
+    var shipIcon: CGFloat { 42 * k }    // the ship panel's first line
     var label: CGFloat { 18 * k }
     var margin: CGFloat { 16 * k }
     var gap: CGFloat { 8 * k }
@@ -21,11 +24,11 @@ struct ReadingSize {
     // COG over DCT, true COG over DST, GS over ETE. The ship panel has its own even spacing.
     // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
     var name: CGFloat { 122 * k }       // just the tail number, so the columns start close to it
-    var columnGap: CGFloat { 10 * k }   // from one pill to the next label
-    var labelGap: CGFloat { 6 * k }     // from a label to its own pill
+    var columnGap: CGFloat { 8 * k }    // from one pill to the next label
+    var labelGap: CGFloat { 5 * k }     // from a label to its own pill
     var label1: CGFloat { 42 * k }
     var label2: CGFloat { 42 * k }
-    var label3: CGFloat { 40 * k }
+    var label3: CGFloat { 36 * k }
 }
 
 /// Text colours for the top menu and the ship panel. Numbers are always plain: only the M, T, AIS and CELL caps have a colour.
@@ -82,12 +85,12 @@ struct ReadingPill: View {
     private var number: Text {
         let big = Font.system(size: size.digits, weight: .heavy).monospacedDigit()
         if !suffix.isEmpty {
-            return Text(value).font(big) + Text(" ").font(.system(size: 12 * size.k)) + Text(suffix).font(.system(size: 21 * size.k, weight: .bold))
+            return Text(value).font(big) + Text(" ").font(.system(size: 12 * size.k)) + Text(suffix).font(.system(size: 23 * size.k, weight: .bold))
         }
         let parts = value.components(separatedBy: " h ")
         guard parts.count == 2 else { return Text(value).font(big) }
         return Text(parts[0]).font(big)
-            + Text(" H ").font(.system(size: 14 * size.k, weight: .bold))
+            + Text(" H ").font(.system(size: 15 * size.k, weight: .bold))
             + Text(parts[1]).font(big)
     }
 
@@ -101,7 +104,7 @@ struct ReadingPill: View {
         }
     }
     private var isSource: Bool { if case .source = cap { return true } else { return false } }
-    private var capSize: CGFloat { (isUnit || isSource ? 14.5 : 18) * size.k }
+    private var capSize: CGFloat { (isUnit || isSource ? 15 : 19.5) * size.k }
     private var capWidth: CGFloat { isSource ? 48 * size.k : size.cap }   // room for "CELL"
 
     private func capStops(_ dark: Bool) -> [Gradient.Stop] {

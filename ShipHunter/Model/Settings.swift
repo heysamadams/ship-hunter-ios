@@ -59,7 +59,7 @@ final class AppSettings {
     /// Called "North Storm" at first. The key keeps that name, so an iPad that has it on keeps it on.
     var showTrueHeadings: Bool { didSet { d.set(showTrueHeadings, forKey: "northstorm") } }
     var showShipStatus: Bool { didSet { d.set(showShipStatus, forKey: "shipstat") } }
-    var showShipDestination: Bool { didSet { d.set(showShipDestination, forKey: "shipdest") } }
+    var showShipRoute: Bool { didSet { d.set(showShipRoute, forKey: "shipdest") } }
 
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
@@ -130,7 +130,7 @@ final class AppSettings {
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
-        showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipDestination = fresh.showShipDestination
+        showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
@@ -160,9 +160,9 @@ final class AppSettings {
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         bigMapText = b("bigtext", false)
-        showTrueHeadings = b("northstorm", false)
+        showTrueHeadings = b("northstorm", true)     // on to start with (Sam)
         showShipStatus = b("shipstat", false)
-        showShipDestination = b("shipdest", false)
+        showShipRoute = b("shipdest", false)
         showDepth = b("depth", true)
         oldAfterMin = i("oldmin", 10)
         tailNumber = TailNumber(rawValue: s("tail", "")) ?? .gtvv
