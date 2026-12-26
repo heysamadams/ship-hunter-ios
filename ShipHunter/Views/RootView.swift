@@ -260,9 +260,9 @@ struct TopStrip: View {
             }
         }
         .padding(.horizontal, size.margin)
-        // Small on top, because the status bar's own space sits above it: that leaves 12 under the clock's digits (Sam).
-        // Below the pills, 14 like above and below the ship row's pills (Sam: these should all match).
-        .padding(.top, 1).padding(.bottom, 14)
+        // Nothing on top, because the status bar's own space sits above it. Below the pills 11, within a point of the 12 above and
+        // below the ship row's pills (Sam: these should all match). Both bars are as high as they were with the smaller pills.
+        .padding(.bottom, 15 - size.pillGrowth)
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
@@ -275,7 +275,7 @@ struct TopStrip: View {
         return GlassIconButton(name: "Follow Helicopter", size: size, extraWidth: 2,
                                tint: on ? blue.opacity(dark ? 0.16 : 0.10) : nil,
                                action: { store.locateTapped() }) {
-            CrosshairGlyph(side: 28 * size.k)
+            CrosshairGlyph(side: 30 * size.k)
                 .foregroundStyle(on ? blue : Color(hex: dark ? "#E9ECEF" : "#1B2230"))
         }
         .frame(width: size.pillHeight)   // the extra width is split over both sides, so the space beside it stays even
@@ -308,7 +308,7 @@ struct TopStrip: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, size.margin)
-        .padding(.vertical, 14)   // the same above and below the pills (Sam)
+        .padding(.vertical, 14 - size.pillGrowth / 2)   // the same above and below the pills (Sam)
         .frame(maxWidth: .infinity)
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22, style: .continuous))

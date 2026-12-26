@@ -25,7 +25,7 @@ struct ShipPanel: View {
                 .padding(.top, 4).padding(.bottom, 5)   // the pull-down row's grab bar, mirrored
 
             HStack(spacing: 11 * size.k) {
-                ShipBadge(ship: ship, size: size.pillHeight)
+                ShipBadge(ship: ship, size: size.shipIcon)
                     .overlay(Circle().strokeBorder(.white.opacity(ship.isOld ? 0.45 : 1), lineWidth: 2.5 * size.k))
                     .overlay {
                         if ship.isOld {   // the same dashed ring as on the map and in the ship list
@@ -40,8 +40,8 @@ struct ShipPanel: View {
                 voyage(size, ink)
                 closeButton(size, ink)
             }
-            .frame(height: size.pillHeight)
-            .padding(.bottom, 14)   // the same space above the pills as in the pull-down row
+            .frame(height: size.shipIcon)
+            .padding(.bottom, 14)
 
             // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
             HStack(spacing: 0) {
@@ -60,7 +60,7 @@ struct ShipPanel: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, 16)   // like the side margins; 128 pt in all
+        .padding(.bottom, 16)   // like the side margins; 132 pt in all, 186 with true
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
