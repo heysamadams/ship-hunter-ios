@@ -261,6 +261,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             style.layer(withIdentifier: dark)?.isVisible = store.settings.showSeamarks && !store.isDark
             style.layer(withIdentifier: light)?.isVisible = store.settings.showSeamarks && store.isDark
         }
+        for id in Chart.pilotStationLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showPilotStations }
         for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
         for id in Chart.depthLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth }
     }

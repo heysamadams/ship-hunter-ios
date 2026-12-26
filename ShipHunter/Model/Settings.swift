@@ -14,6 +14,8 @@ final class AppSettings {
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
     /// Buoys, lights, marinas, anchorages, rocks and wrecks. (Not "marks": that key holds the saved times.)
     var showSeamarks: Bool { didSet { d.set(showSeamarks, forKey: "seamarks") } }
+    /// Where the pilot boats meet the ships. The helicopter's station NTS always shows (Sam).
+    var showPilotStations: Bool { didSet { d.set(showPilotStations, forKey: "pilots") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
@@ -88,7 +90,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "labels", "bignames", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "labels", "bignames", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2"]
 
@@ -124,6 +126,7 @@ final class AppSettings {
     private func reload() {
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
+        showPilotStations = fresh.showPilotStations
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; showDepth = fresh.showDepth
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipDestination = fresh.showShipDestination
         oldAfterMin = fresh.oldAfterMin
@@ -151,6 +154,7 @@ final class AppSettings {
         hiddenTypes = Set(hidden.compactMap(ShipType.init(rawValue:)))
         showLanes = b("lanes", true)
         showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
+        showPilotStations = b("pilots", true)
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         showTrueHeadings = b("northstorm", false)

@@ -73,7 +73,7 @@ struct SettingsView: View {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
-                // Not built yet, hidden until it is (Sam): Usual Ship Routes. The pilot boarding stations always show.
+                // Not built yet, hidden until it is (Sam): Usual Ship Routes.
                 // Offline Map and Save Area on Screen for Offline Use aren't needed: the whole map is in the app.
                 Section {
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
@@ -81,6 +81,12 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Buoys and Lights")
                             Text("Also Marinas, Anchorages, Rocks and Wrecks").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showPilotStations) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pilot Stations")
+                            Text("NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle("Depth Lines", isOn: $s.showDepth)

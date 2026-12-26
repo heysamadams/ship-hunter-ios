@@ -11,9 +11,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from coast_guard import add, load, save, tiles_for
 from mapbox_vector_tile.Mapbox import vector_tile_pb2
 
-# The name, the circle's radius in nautical miles (Sam's picks; no size is published) and the zoom it starts at.
-BOAT = 'Pilot Boarding', 0.5, 8     # further out the circle is only a crumb
-HELICOPTER = 'Helicopter Boarding', 1.0, 4
+# The kind of mark, the name, the circle's radius in nautical miles (Sam's picks; no size is published) and the zoom it starts at.
+# Two kinds, because the Pilot Stations switch in Settings hides the boats' ones only.
+BOAT = 'pilotStation', 'Pilot Boarding', 0.5, 8     # further out the circle is only a crumb
+HELICOPTER = 'boarding', 'Helicopter Boarding', 1.0, 4
 
 def stations():
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'boarding.json'), encoding='utf8') as f:
@@ -48,11 +49,12 @@ def add_line(tile, props, line):
 def main(marks, out):
     added = list(stations())
     tiles, header, about = load(marks)
+    ours = [k + end for k in (BOAT[0], HELICOPTER[0]) for end in ('', 'Name')]
     for tile in tiles.values():
         for layer in tile.layers:
-            for feature in [f for f in layer.features if kind(layer, f) in ('boarding', 'boardingName')]: layer.features.remove(feature)
+            for feature in [f for f in layer.features if kind(layer, f) in ours]: layer.features.remove(feature)
     for s in added:
-        title, radius, first_zoom = HELICOPTER if s.get('helicopter') else BOAT
+        mark, title, radius, first_zoom = HELICOPTER if s.get('helicopter') else BOAT
         ring = circle(s['lat'], s['lon'], radius)
         for z in range(first_zoom, header['max_zoom'] + 1):
             spots = [place(*p, z) for p in ring]
@@ -60,8 +62,8 @@ def main(marks, out):
             for tx, ty in sorted({(int(x), int(y)) for x, y in spots}):
                 line = [(round((x - tx) * 4096), round((y - ty) * 4096)) for x, y in spots]
                 line = [p for i, p in enumerate(line) if i == 0 or p != line[i - 1]]
-                add_line(tiles.setdefault((z, tx, ty), vector_tile_pb2.tile()), {'k': 'boarding', 'code': s['code']}, line)
-            name = {'k': 'boardingName', 'name': title, 'code': s['code'], **({'season': s['season']} if 'season' in s else {})}
+                add_line(tiles.setdefault((z, tx, ty), vector_tile_pb2.tile()), {'k': mark, 'code': s['code']}, line)
+            name = {'k': mark + 'Name', 'name': title, 'code': s['code'], **({'season': s['season']} if 'season' in s else {})}
             for zxy, px, py in tiles_for(s['lon'], s['lat'], z):
                 add(tiles.setdefault(zxy, vector_tile_pb2.tile()), 'marks', name, px, py)
     about['vector_layers'][0]['fields'].update({'name': 'String', 'code': 'String', 'season': 'String'})

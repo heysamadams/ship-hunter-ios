@@ -32,9 +32,10 @@ enum Chart {
         return ready
     }()
 
-    /// What each switch in Settings › Map shows and hides. The pilot boarding stations have none, so they always show.
+    /// What each switch in Settings › Map shows and hides. The helicopter boarding station NTS has none, so it always shows (Sam).
     static let laneLayers = ["laneZones", "laneEdges", "laneArrows"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
+    static let pilotStationLayers = ["pilotStations", "pilotStationNames"]
     /// Layers of dark symbols, and their light twins that take over on the night map.
     static let nightSymbols = ["lights": "lightsNight", "hazards": "hazardsNight"]
     static let depthLayers = ["depthLines", "depthNames"]
@@ -58,6 +59,8 @@ enum Chart {
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
         Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "boarding", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "pilotStations", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "pilotStationNames", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "boardingName", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "anchorageNames", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "lighthouseNames", day: "#4A4F57", night: "#C9CED6", haloDay: "#D3E5F5", haloNight: "#1B2836"),

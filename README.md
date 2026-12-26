@@ -32,7 +32,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Depth lines at 5, 10, 20, 30, 50 and 100 m and deeper, from the 10 m seabed grid of Natural Resources Canada (NOAA's in U.S. waters); more of them show as you zoom in.
   Lights and lit buoys, with the buoys' names, come from the Canadian Coast Guard's List of Lights (2026 Edition). Shipping lanes, unlit
   buoys, marinas and small boats' anchorages, and the U.S. side, come from OpenStreetMap, which has few of them north of Vancouver Island. Shipping Lanes, Buoys and Lights
-  (with marinas, anchorages, rocks and wrecks) and Depth Lines have switches in Settings.
+  (with marinas, anchorages, rocks and wrecks), Pilot Stations and Depth Lines have switches in Settings, all on by default.
   Zooming in: at 9 the major lights and all but the small buoys show, without names; at 10 come all the other marks and names: the small buoys,
   the smaller lights, beacons, marinas and anchorages, and the names of buoys and lighthouses. The yellow buoys, which are drawn bigger, also show their
   place; at 13 the other buoys' places follow, and rocks and wrecks.
@@ -43,6 +43,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The north helicopter boarding station (NTS, 54°19.0'N 131°02.5'W) is a dashed circle of 1 nm radius in the colour of the shipping lanes, and always shows; its code and name come on at zoom 10.
   The five stations where a pilot boat meets the ships (Brotchie Ledge BRO, Sand Heads SHD, Cape Beale CBL, Pine Island PIN, Triple Island TPL) are the same with a radius of 0.5 nm,
   from zoom 8. The pilots' code comes on at 10, "Pilot Boarding" at 11, and Pine Island's season (May 1 to October 1) at 12.
+  Settings › Map › Pilot Stations hides these five; NTS stays.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
