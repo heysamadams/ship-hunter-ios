@@ -32,6 +32,7 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | The same in Alaska | U.S. Geological Survey, Geographic Names Information System: `https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_AK_Text.zip` | Public domain |
 | Helicopter boarding station | Pacific Pilotage Authority, Notices to Industry 08/2015, 01/2025 and 03/2025: 54°19.0'N 131°02.5'W. No size is published; the 1 nm radius is Sam's pick | |
 | Ship anchorages (`anchorages.json`): Southern Gulf Islands and Constance Bank | Pacific Pilotage Authority, Notices to Industry [03/2023](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_03-2023_SGI%20Anchorage%20Information.pdf) and [12/2016](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_2016-12_Constance%20Bank%20Anchorages_%20Updated%2020170203_0.pdf), updated 3 February 2017. The authority's list of notices (ppa.gc.ca/node/178) had nothing newer for them in December 2026 | None given, © Pacific Pilotage Authority. Facts only: names and positions, no text or drawings taken |
+| Port of Vancouver: English Bay, Inner Harbour, Indian Arm, Roberts Bank, Sand Heads | Vancouver Fraser Port Authority, [Port Information Guide](https://www.portvancouver.com/sites/default/files/2024-08/2024-01-15-PORT-INFORMATION-GUIDE.pdf), August 2026 (newer than its address says), section 14.6 | © Vancouver Fraser Port Authority, all rights reserved. Facts only, as above |
 | Royal Roads | Royal Canadian Navy, [Chart of the Royal Roads Anchorages](https://www.canada.ca/en/navy/corporate/esquimalt-harbour/commercial-vessels/chart-royal-roads-anchorage.html), 26 November 2021 | Crown copyright. Facts only, as above |
 | Prince Rupert | Prince Rupert Port Authority, [Port Information Guide](https://www.rupertport.com/wp-content/uploads/2026/01/PIG_Port_Information_Guide_2026.pdf), 15 January 2026, section 7.14. The guide of February 2020 has the same positions. There is no number 1 | © Prince Rupert Port Authority. Facts only, as above |
 | Letters | Noto Sans | SIL Open Font License |
@@ -89,7 +90,7 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    ```
    python3 -I anchorages.py map-marks.pmtiles new-map-marks.pmtiles
    ```
-   OpenStreetMap's anchorages near an official one go; Nanaimo, Roberts Bank and the U.S. have only those, without names.
+   OpenStreetMap's anchorages near an official one go. Nanaimo, the U.S. and small boats' bays have only those, without names.
    Steps 7 to 9 can be run again in any order.
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have

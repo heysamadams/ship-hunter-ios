@@ -2,7 +2,8 @@
 python3 -I anchorages.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
-anchorages.json holds them by area, with each position as its source prints it: degrees and minutes north, then west.
+anchorages.json holds them by area, with each position as its source prints it: north, then west, in degrees
+and minutes, or in degrees, minutes and seconds.
 The map's older anchorages have no names, and some are out of date. Those near an official one go, so nothing shows twice.
 Running it again replaces the ones it added before.
 """
@@ -18,9 +19,11 @@ def official():
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anchorages.json'), encoding='utf8') as f:
         for area, places in json.load(f).items():
             for name, position in places.items():
-                north, n, west, w = map(float, position.split())
-                assert n < 60 and w < 60, (area, name)
-                yield {'area': area, 'name': name, 'lat': north + n / 60, 'lon': -west - w / 60}
+                numbers = [float(n) for n in position.split()]
+                half = len(numbers) // 2
+                north, west = (sum(n / 60 ** i for i, n in enumerate(part)) for part in (numbers[:half], numbers[half:]))
+                assert half in (2, 3) and 46 < north < 57 and 122 < west < 136, (area, name)
+                yield {'area': area, 'name': name, 'lat': north, 'lon': -west}
 
 def main(marks, out):
     anchorages = list(official())
