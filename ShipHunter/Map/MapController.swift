@@ -268,10 +268,17 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     // MARK: - Ships
 
-    /// Settings › Bigger Ship Names. The old size's pictures aren't needed any more.
+    /// Settings › Bigger Ship Names.
     func shipNameSizeChanged() {
-        let old = registeredImages.filter { $0.hasPrefix("lbl-") }
+        let old = pictures("lbl-")
         refreshShips()
+        drop(old)
+    }
+
+    private func pictures(_ prefix: String) -> Set<String> { registeredImages.filter { $0.hasPrefix(prefix) } }
+
+    /// The old size's pictures aren't needed any more.
+    private func drop(_ old: Set<String>) {
         for name in old { style?.removeImage(forName: name) }
         registeredImages.subtract(old)
     }
@@ -335,6 +342,13 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     // MARK: - Helicopter, rings, vectors
 
+    /// Settings › Bigger Map Text. The measure follows by itself.
+    func mapTextSizeChanged() {
+        let old = pictures("ring-")
+        refreshOverlays()
+        drop(old)
+    }
+
     /// Re-centres the camera if following, then redraws the helicopter overlays.
     func ownShipMoved(animated: Bool = false) {
         guard let mv = mapView, let store, !store.inBackground else { return }
@@ -382,16 +396,19 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // Distance rings
         if s.ringsOn, !lost {
             let rings = s.ringSet.rings ?? autoRings(mv)
+            let tagSize: CGFloat = s.bigMapText ? 18 : 12
+            // Bigger tags sit a little higher on the ring, so close rings' tags don't cover each other.
+            let tagAngle: Double = s.bigMapText ? 50 : 65
             for nm in rings {
                 var c = (0...72).map { Nav.destination(me.coord, nm: nm, bearing: Double($0) * 5) }
                 let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
                 l.attributes = ["kind": "ring"]
                 lines.append(l)
                 // Tag at a fixed screen angle (~2 o'clock), always upright
-                let tag = "ring-\(fmtNM(nm))-\(dark)"
-                image(tag) { MapImages.pill("\(fmtNM(nm)) nm", dark: dark, size: 12) }
+                let tag = "ring-\(fmtNM(nm))-\(dark)-\(Int(tagSize))"
+                image(tag) { MapImages.pill("\(fmtNM(nm)) nm", dark: dark, size: tagSize) }
                 let p = MLNPointFeature()
-                p.coordinate = Nav.destination(me.coord, nm: nm, bearing: 65 + mv.direction)
+                p.coordinate = Nav.destination(me.coord, nm: nm, bearing: tagAngle + mv.direction)
                 p.attributes = ["icon": tag, "rot": mv.direction]
                 pts.append(p)
                 // Green arrow where the ring crosses the track line

@@ -62,6 +62,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
   Small boats sitting still are hidden below zoom 12; big ships never are. The selected ship always shows, also when its type is switched off.
   Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
+  Settings › Map › Bigger Map Text (off by default) draws the distance rings' tags at 18 pt instead of 12 and the two-finger measure at 19 instead of 13; the tags then sit at about half past one.
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
   Settings › Display › Show True Headings (off by default) keeps the true ones there always.

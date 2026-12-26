@@ -18,6 +18,8 @@ final class AppSettings {
     var showPilotStations: Bool { didSet { d.set(showPilotStations, forKey: "pilots") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
+    /// The distance rings' tags and the two-finger measure.
+    var bigMapText: Bool { didSet { d.set(bigMapText, forKey: "bigtext") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
     var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }
 
@@ -90,7 +92,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "labels", "bignames", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2"]
 
@@ -127,7 +129,7 @@ final class AppSettings {
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations
-        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; showDepth = fresh.showDepth
+        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipDestination = fresh.showShipDestination
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
@@ -157,6 +159,7 @@ final class AppSettings {
         showPilotStations = b("pilots", true)
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
+        bigMapText = b("bigtext", false)
         showTrueHeadings = b("northstorm", false)
         showShipStatus = b("shipstat", false)
         showShipDestination = b("shipdest", false)

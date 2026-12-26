@@ -778,13 +778,14 @@ struct DataSourcesView: View {
 struct MeasureOverlay: View {
     struct Layout { var lineAng, ang, v, bl, br, d: Double; var mid: CGPoint; var spText, hm: String }
 
-    static func layout(_ m: Measure, _ A: CGPoint, _ B: CGPoint, sog: Double?, unit: SpeedUnit) -> Layout {
+    static func layout(_ m: Measure, _ A: CGPoint, _ B: CGPoint, sog: Double?, unit: SpeedUnit, big: Bool) -> Layout {
         let lineAng = atan2(B.y - A.y, B.x - A.x) * 180 / .pi
         var ang = lineAng
         var La = m.a, Ra = m.b
         if ang > 90 || ang < -90 { ang += 180; La = m.b; Ra = m.a }   // never upside down
         let nr = (ang - 90) * .pi / 180                               // label sits beside the line
-        let mid = CGPoint(x: (A.x + B.x) / 2 + cos(nr) * 20, y: (A.y + B.y) / 2 + sin(nr) * 20)
+        let gap: CGFloat = big ? 24 : 20
+        let mid = CGPoint(x: (A.x + B.x) / 2 + cos(nr) * gap, y: (A.y + B.y) / 2 + sin(nr) * gap)
         let d = Nav.distanceNM(m.a, m.b)
         let sp = (sog ?? 0) > 0.5 ? sog! : 10
         let spv = sp * unit.factor
@@ -803,13 +804,16 @@ struct MeasureOverlay: View {
         let dark = scheme == .dark
         if let m = store.measure, let A = store.map.point(m.a), let B = store.map.point(m.b) {
             let f = Fmt(s: settings)
-            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, unit: settings.speedUnit)
+            let big = settings.bigMapText
+            let size: CGFloat = big ? 19 : 13
+            let small = Font.system(size: big ? 15 : 10, weight: .bold)
+            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, unit: settings.speedUnit, big: big)
             let lineAng = g.lineAng, ang = g.ang, mid = g.mid, v = g.v, bl = g.bl, br = g.br
             let dist = f.dist(g.d), spText = g.spText, hm = g.hm
             let ink = dark ? Color(hex: "#E9ECEF") : Color(hex: "#121C28")
             let mag = dark ? Color(hex: "#FF9A5C") : Color(hex: "#C2410C")
             let muted = dark ? Color(hex: "#9AA4AF") : Color(hex: "#6E737A")
-            let sep = Rectangle().fill(dark ? Color.white.opacity(0.2) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.18)).frame(width: 1, height: 11)
+            let sep = Rectangle().fill(dark ? Color.white.opacity(0.2) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.18)).frame(width: 1, height: big ? 16 : 11)
 
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
@@ -827,16 +831,16 @@ struct MeasureOverlay: View {
                     ctx.stroke(p, with: .color(dark ? Color(hex: "#0B1015") : .white), style: style(7))
                     ctx.stroke(p, with: .color(dark ? Color(hex: "#E9ECEF") : Color(hex: "#0B2545")), style: style(3))
                 }
-                HStack(spacing: 4) {
+                HStack(spacing: big ? 6 : 4) {
                     (Text("←\u{200A}" + f.deg(bl) + "T ") + Text(f.deg(bl - v) + "M").foregroundColor(mag))
                     sep
-                    (Text(dist.0) + Text(dist.1).font(.system(size: 10, weight: .bold)).foregroundColor(muted))
+                    (Text(dist.0) + Text(dist.1).font(small).foregroundColor(muted))
                     sep
-                    (Text(hm) + Text("@" + spText + settings.speedUnit.label).font(.system(size: 10, weight: .bold)).foregroundColor(muted))
+                    (Text(hm) + Text("@" + spText + settings.speedUnit.label).font(small).foregroundColor(muted))
                     sep
                     (Text(f.deg(br) + "T ") + Text(f.deg(br - v) + "M").foregroundColor(mag) + Text("\u{200A}→"))
                 }
-                .font(.system(size: 13, weight: .heavy).monospacedDigit())
+                .font(.system(size: size, weight: .heavy).monospacedDigit())
                 .foregroundStyle(ink)
                 .lineLimit(1)
                 .fixedSize()
@@ -861,6 +865,7 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.showPilotStations) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.bigShipNames) { _, _ in store.map.shipNameSizeChanged() }
+            .onChange(of: settings.bigMapText) { _, _ in store.map.mapTextSizeChanged() }
             .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
     }

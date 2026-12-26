@@ -92,6 +92,12 @@ struct SettingsView: View {
                     Toggle("Depth Lines", isOn: $s.showDepth)
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
+                    Toggle(isOn: $s.bigMapText) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Bigger Map Text")
+                            Text("Distance Rings and Measuring").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
                         ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
