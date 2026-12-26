@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Bottom ship panel: grab bar, then ship icon, name and the X, then the age with its source (AIS/CELL) and the ship's HDG, COG and SOG.
 /// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with Settings › Display › Show True Headings): then a T pill sits under each M pill.
-/// The ship's status and destination can stand between its name and the X (Settings › Selected Ship).
+/// The ship's status, or the anchorage it's in, over a smaller from – to line can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
 struct ShipPanel: View {
     let ship: Ship
@@ -68,14 +68,16 @@ struct ShipPanel: View {
         .contentShape(Rectangle())
     }
 
-    /// Status over destination, against the X. They take the room they need first; a long name shrinks to fit the rest.
+    /// Status (at anchor: "At E04", if it's clear which anchorage) over a smaller from – to line, against the X. They take the room they need first; a long name shrinks to fit the rest.
     @ViewBuilder private func voyage(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
-        let lines = [settings.showShipStatus ? ship.statusText : "", settings.showShipDestination ? ship.destination ?? "" : ""].filter { !$0.isEmpty }
-        if !lines.isEmpty {
-            VStack(alignment: .trailing, spacing: 0) {
-                ForEach(lines, id: \.self) { Text($0) }
+        let status = settings.showShipStatus ? Anchorage.of(ship).map { "At \($0)" } ?? ship.statusText : nil
+        let route = settings.showShipRoute ? ship.routeText : nil
+        if status != nil || route != nil {
+            VStack(alignment: .trailing, spacing: 1) {
+                if let status { Text(status).font(.system(size: 17 * size.k, weight: .bold)) }
+                if let route { Text(route).font(.system(size: 14 * size.k, weight: .semibold)) }
             }
-            .font(.system(size: 17 * size.k, weight: .bold)).foregroundStyle(ink.label)
+            .foregroundStyle(ink.label)
             .lineLimit(1).minimumScaleFactor(0.75)
         }
     }

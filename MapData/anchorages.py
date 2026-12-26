@@ -2,7 +2,7 @@
 python3 -I anchorages.py <map-marks.pmtiles> <new map-marks.pmtiles>
 needs: pip install pmtiles mapbox-vector-tile
 
-anchorages.json holds them by area, under the short codes the pilots use, with each position as its source prints it:
+../ShipHunter/Map/anchorages.json, which the app reads too ("At E04" in the ship panel), holds them by area, under the short codes the pilots use, with each position as its source prints it:
 north, then west, in degrees and minutes, or in degrees, minutes and seconds.
 The map's older anchorages have no names, and some are out of date. Those near an official one go, so nothing shows twice.
 Running it again replaces the ones it added before.
@@ -16,7 +16,7 @@ FIRST_ZOOM = 10     # where the map starts to show anchorages
 SAME = 2000         # metres. The old marks of a bay lie within this of its official ones; the next harbour's are much further
 
 def official():
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anchorages.json'), encoding='utf8') as f:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ShipHunter', 'Map', 'anchorages.json'), encoding='utf8') as f:
         for area, places in json.load(f).items():
             for name, position in places.items():
                 numbers = [float(n) for n in position.split()]

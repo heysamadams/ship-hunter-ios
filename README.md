@@ -65,7 +65,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
   Settings › Display › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
-  Settings › Selected Ship (both off by default): Ship Status and Ship Destination show both, stacked, between the name and the X.
+  Settings › Selected Ship (both off by default): Ship Status, and under it the smaller From and To line, show between the name and the X.
+  A ship at anchor within 500 m of an official anchorage shows which one, like "At E04", unless it could be in either of two.
+  From and To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.

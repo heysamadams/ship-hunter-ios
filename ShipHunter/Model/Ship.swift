@@ -109,6 +109,21 @@ struct Ship: Identifiable {
         if let n = navStatus, let t = navStatusText[n], !([1, 5, 6].contains(n) && sog >= 3) { return t }
         return sog >= 0.5 ? "Underway" : "Stopped"
     }
+    /// Where the ship comes from and goes to, as its crew typed it: AIS has one box for it. "KR PUS>CA VAN" becomes "KR PUS – CA VAN",
+    /// one port stays just that port, and there is never a guess at the other one. An arrow both ways (ferries) stays one, as it doesn't say
+    /// which way. Ports typed with a dash or "to" between them read well already; the dash can be part of a name too.
+    var routeText: String? {
+        guard let typed = destination, typed.filter(\.isLetter).count > 1 else { return nil }
+        let arrow = #/[-=<>]*>[-=<>]*/#
+        // "=" marks a name that isn't a port code; "?? ???" and "XX XXX" stand for a port the crew doesn't know, or one without a code (IMO SN/Circ.244).
+        let ports = typed.replacing(arrow, with: ">").split(separator: ">", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " =")) }
+            .map { $0.contains(where: \.isLetter) && $0 != "XX XXX" ? $0 : "" }
+        let from = ports.dropLast().filter { !$0.isEmpty }, to = ports.last ?? ""
+        if from.isEmpty { return to.isEmpty ? nil : to }
+        let bothWays = typed.matches(of: arrow).contains { $0.output.contains("<") }
+        return (from + [to.isEmpty ? "?" : to]).joined(separator: bothWays ? " ↔ " : " – ")
+    }
     /// The ship list's word for a ship that isn't moving: the crew's own, unless that says it's under way.
     var stoppedText: String { ["Underway", "Sailing"].contains(statusText) ? "Stopped" : statusText }
     var isParked: Bool {
