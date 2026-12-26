@@ -1,44 +1,70 @@
 import Foundation
 import Observation
 
-/// gPad's flight timer: the up and down time, the air time between them, and a 30 second cooldown (Sam, 2026-12-25).
-/// It keeps the moments that were tapped and never counts itself, so it stays right while gPad is closed,
-/// the iPad sleeps or the app is restarted. Not a setting: Import and Restore Default Settings leave it alone.
+/// The buttons at the bottom of gPad: an up and a down arrow, Air Time, which Sam starts and stops, and a 30 second cooldown (Sam, 2026-12-26).
+/// Everything they tap goes into the flight log. It keeps the moments that were tapped and never counts itself, so it stays right
+/// while gPad is closed, the iPad sleeps or the app is restarted. Import and Restore Default Settings leave it alone.
 @MainActor @Observable
 final class FlightTimer {
     static let cooldownSeconds = 30
 
-    private(set) var up: Date?
-    private(set) var down: Date?
+    let log: FlightLog
     private(set) var cooldownStart: Date?
-    @ObservationIgnored private let d = UserDefaults.standard
+    @ObservationIgnored private let demo: Bool
 
-    init() {
-        up = d.object(forKey: "flightUp") as? Date
-        down = d.object(forKey: "flightDown") as? Date
-        cooldownStart = d.object(forKey: "flightCooldown") as? Date
+    /// Demo Flight has a log of its own that is gone when it's switched off, so made-up flights never end up in the real one.
+    init(settings: AppSettings, log: FlightLog? = nil) {
+        demo = settings.demoMode
+        self.log = log ?? FlightLog(settings: settings, file: demo ? nil : FlightLog.savedFile)
+        if !demo { cooldownStart = UserDefaults.standard.object(forKey: "flightCooldown") as? Date }
     }
 
-    var flying: Bool { up != nil && down == nil }
+    // MARK: - What the row shows
 
-    /// Lift-off. A saved up time is replaced and a new flight begins.
-    func tapUp(at now: Date = .now) {
-        up = now
-        down = nil
-        cooldownStart = nil
-        save()
+    /// The button that comes next is blue. On the ground with the engine running there is none: the next leg or the cooldown can follow.
+    enum Next { case up, air, down, none }
+    func next(at now: Date) -> Next {
+        guard let leg = log.current(at: now).last else { return .up }
+        if leg.down != nil { return log.timing(at: now) != nil ? .air : leg.shutdown != nil ? .up : .none }
+        return leg.airStart == nil && leg.air == nil ? .air : .down
     }
 
-    /// Landing. A saved down time is replaced, for a tap that came too early.
+    /// In the air an Up is saved already, so changing it takes a second tap. On the ground one tap is enough.
+    func upAsks(at now: Date) -> Bool { log.open(at: now) != nil && log.current(at: now).first?.up != nil }
+    /// So does a Down right after a Down, with nothing in between.
+    func downAsks(at now: Date) -> Bool { log.open(at: now) == nil }
+    /// Not before the first Up, and not after a shutdown: then an Up comes first.
+    func canLand(at now: Date) -> Bool { log.current(at: now).last.map { $0.down == nil || $0.shutdown == nil } ?? false }
+
+    /// "0:41" and ":20" while it runs, then only "0:42": the time it was started and stopped, one taken from the other, as in the log.
+    func airTime(at now: Date) -> (time: String, seconds: String) {
+        if let l = log.timing(at: now), let start = l.airStart {
+            let s = max(0, Int(now.timeIntervalSince(start) + 0.05))
+            return (FlightLog.hm((l.air ?? 0) + s / 60), String(format: ":%02d", s % 60))
+        }
+        return (FlightLog.hm(log.current(at: now).last?.air ?? 0), "")
+    }
+
+    // MARK: - Taps
+
+    func tapUp(at now: Date = .now) { newLeg(at: now) { log.up(at: now) } }
     func tapDown(at now: Date = .now) {
-        guard up != nil else { return }
-        down = now
-        save()
+        guard canLand(at: now) else { return }
+        log.down(at: now)
+        if let c = cooldownStart, now.timeIntervalSince(c) > FlightLog.sameLanding { cooldownStart = nil; save() }   // tapped by mistake in the air
+    }
+    func tapAir(at now: Date = .now) { newLeg(at: now) { log.air(at: now) } }
+
+    /// The cooldown is back at 30 seconds when the next leg begins.
+    private func newLeg(at now: Date, _ tap: () -> Void) {
+        let before = log.open(at: now)?.id
+        tap()
+        if let id = log.open(at: now)?.id, id != before { cooldownStart = nil; save() }
     }
 
-    /// Starts the cooldown. While it runs, or once it's done, a tap puts it back to 30 seconds.
+    /// Starts the cooldown, which means shutting down. While it runs, or once it's done, a tap puts it back to 30 seconds and takes the shutdown back.
     func tapCooldown(at now: Date = .now) {
-        cooldownStart = cooldownStart == nil ? now : nil
+        if cooldownStart == nil { cooldownStart = now; log.shutDown(at: now) } else { cooldownStart = nil; log.undoShutdown() }
         save()
     }
 
@@ -50,23 +76,5 @@ final class FlightTimer {
         return min(Self.cooldownSeconds, max(0, Int(left.rounded(.up))))
     }
 
-    /// "0:41" and ":20" while flying. After landing only "0:42": the two times as they show, one taken from the other,
-    /// so 14:05 to 14:47 is always 0:42, whatever the seconds were.
-    func airTime(at now: Date) -> (time: String, seconds: String) {
-        guard let up else { return ("0:00", "") }
-        if let down {
-            let min = max(0, Int((down.timeIntervalSince1970 / 60).rounded(.down) - (up.timeIntervalSince1970 / 60).rounded(.down)))
-            return (Self.hm(min), "")
-        }
-        let s = max(0, Int(now.timeIntervalSince(up) + 0.05))
-        return (Self.hm(s / 60), String(format: ":%02d", s % 60))
-    }
-
-    private static func hm(_ min: Int) -> String { String(format: "%d:%02d", min / 60, min % 60) }
-
-    private func save() {
-        d.set(up, forKey: "flightUp")
-        d.set(down, forKey: "flightDown")
-        d.set(cooldownStart, forKey: "flightCooldown")
-    }
+    private func save() { if !demo { UserDefaults.standard.set(cooldownStart, forKey: "flightCooldown") } }
 }

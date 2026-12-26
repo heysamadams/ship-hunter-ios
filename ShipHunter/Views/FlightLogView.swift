@@ -1,0 +1,469 @@
+import SwiftUI
+
+/// gPad's other side: the flight log, with the columns in Sam's order (2026-12-26): up, down, flt, air, landings, hoists, starts, location.
+/// One line for each landing. A thick line begins a new start; its up shows only there, as staying running has none, and its flight time on its last landing.
+/// The + adds a hoist to its line, a tap anywhere else on the line opens the page to correct it, and the day's totals are under their columns.
+struct FlightLogView: View {
+    let log: FlightLog
+    @Binding var day: Date?        // nil = today
+    @Binding var fixing: UUID?
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+
+    private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
+    private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
+
+    /// Location gets the width that's left.
+    private enum Column: String, CaseIterable {
+        case up, down, flt, air, landings, hoists, starts
+        var width: CGFloat {
+            switch self {
+            case .up: 80
+            case .down: 82
+            case .flt: 66
+            case .air: 68
+            case .landings: 74
+            case .hoists: 86
+            case .starts: 58
+            }
+        }
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let low = g.size.height < 260     // iPad on its side: the totals go beside the list
+            // Every second while something counts, so the minutes turn over together with the timer row.
+            TimelineView(.periodic(from: log.timing(at: .now)?.airStart ?? .now, by: log.open(at: .now) == nil && log.timing(at: .now) == nil ? 60 : 1)) { t in
+                if let leg = log.leg(fixing) {
+                    LandingPage(log: log, leg: leg, low: low, width: g.size.width, now: t.date)
+                } else if low {
+                    HStack(spacing: 0) {
+                        list(t.date)
+                        line.frame(width: 1)
+                        sideTotals(t.date).frame(width: 260)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        list(t.date)
+                        line.frame(height: 1)
+                        totalLine(t.date)
+                    }
+                }
+            }
+        }
+    }
+
+    private var line: some View { Rectangle().fill(Color.primary.opacity(0.12)) }
+
+    // MARK: - The lines
+
+    private func list(_ now: Date) -> some View {
+        let starts = log.starts(on: day ?? log.today(at: now))
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(Column.allCases, id: \.self) { c in head(c.rawValue).frame(width: c.width) }
+                head("location").padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16).frame(height: 30)
+            if starts.isEmpty {
+                Text("No Flights Today").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(starts) { s in
+                                ForEach(s.legs) { l in
+                                    row(l, s, now)
+                                        .overlay(alignment: .top) { divider(first: l.id == s.id, top: s.id == starts.first?.id) }
+                                        .id(l.id)
+                                }
+                            }
+                        }
+                    }
+                    .onAppear { if let id = starts.last?.legs.last?.id { scroll.scrollTo(id, anchor: .bottom) } }
+                    .onChange(of: starts.last?.legs.last?.id) { _, id in if let id { scroll.scrollTo(id, anchor: .bottom) } }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func head(_ title: String) -> some View {
+        Text(title.uppercased()).font(.system(size: 13, weight: .bold)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.8)
+    }
+
+    /// Thick where a new start begins; thin, and clear of the empty Up, between its landings.
+    @ViewBuilder private func divider(first: Bool, top: Bool) -> some View {
+        if first && !top { Rectangle().fill(ink.label.opacity(0.55)).frame(height: 3) }
+        else { line.frame(height: 1).padding(.leading, first ? 0 : 16 + Column.up.width) }
+    }
+
+    private func row(_ l: Leg, _ s: FlightLog.Start, _ now: Date) -> some View {
+        let open = log.open(at: now)?.id == l.id, first = l.id == s.id, last = l.id == s.legs.last?.id
+        return HStack(spacing: 0) {
+            time(l.up, blank: !first).frame(width: Column.up.width)
+            time(l.down).frame(width: Column.down.width)
+            number(last ? log.flightMinutes(s, at: now).map(FlightLog.hm) ?? "–" : "").frame(width: Column.flt.width)
+            number(log.airMinutes(l, at: now).map(FlightLog.hm) ?? "–").frame(width: Column.air.width)
+            number(l.down == nil ? "" : "1").frame(width: Column.landings.width)
+            hoists(l).frame(width: Column.hoists.width)
+            number(l.up == nil ? "" : "1").frame(width: Column.starts.width)
+            location(l, open: open)
+                .lineLimit(2).minimumScaleFactor(0.7)
+                .padding(.leading, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(ink.value)
+        .padding(.horizontal, 16)
+        .frame(height: 50)
+        .background(open ? SH.ais.opacity(0.22) : .clear)
+        .contentShape(Rectangle())
+        .onTapGesture { fixing = l.id }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Opens the page to correct it")
+    }
+
+    private func number(_ s: String, _ small: String = "") -> some View {
+        (Text(s).font(.system(size: 26, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 14, weight: .bold)))
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, 2)
+    }
+
+    private func time(_ t: Date?, blank: Bool = false) -> some View {
+        let clock = t.map { Fmt(s: settings).local($0) }
+        return number(clock?.time ?? (blank ? "" : "–"), clock?.half ?? "")
+    }
+
+    private func location(_ l: Leg, open: Bool) -> Text {
+        if l.down != nil, l.place == nil, let spot = l.spot(settings) {
+            // North over west: side by side they'd be too small to read.
+            let cut = spot.lastIndex(of: " ").map { spot[..<$0] + "\n" + spot[spot.index(after: $0)...] } ?? spot[...]
+            return Text(String(cut)).font(.system(size: 17, weight: .semibold))
+        }
+        return Text(l.down == nil ? (open ? "In the Air" : "–") : l.place ?? "No GPS").font(.system(size: 20.5, weight: .semibold))
+    }
+
+    /// The number and the + are one button.
+    private func hoists(_ l: Leg) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button { log.setHoists(l.id, l.hoists + 1) } label: {
+            HStack(spacing: 7) {
+                Text("\(l.hoists)").font(.system(size: 26, weight: .heavy).monospacedDigit()).opacity(l.hoists == 0 ? 0.4 : 1)
+                Image(systemName: "plus").font(.system(size: 19, weight: .heavy)).foregroundStyle(blue)
+            }
+            .frame(width: 80, height: 42)
+            .modifier(PillBody(shape: shape, isButton: true))
+            .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(l.hoists) Hoists")
+        .accessibilityHint("Adds one")
+    }
+
+    // MARK: - The day's totals
+
+    private func totals(_ now: Date) -> [(column: Column, value: String)] {
+        let t = log.totals(on: day ?? log.today(at: now), at: now)
+        return [(.flt, FlightLog.hm(t.flight)), (.air, FlightLog.hm(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
+    }
+
+    private func totalLine(_ now: Date) -> some View {
+        HStack(spacing: 0) {
+            Text(day == nil ? "TODAY" : "TOTAL").font(.system(size: 16, weight: .bold)).foregroundStyle(ink.label)
+                .frame(width: Column.up.width + Column.down.width)
+            ForEach(totals(now), id: \.column) { t in number(t.value).frame(width: t.column.width) }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(ink.value)
+        .padding(.horizontal, 16)
+        .frame(height: 57)
+    }
+
+    private func sideTotals(_ now: Date) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 2), spacing: 4) {
+            ForEach(totals(now), id: \.column) { t in
+                VStack(spacing: 0) {
+                    head(t.column.rawValue)
+                    number(t.value).foregroundStyle(ink.value)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(maxHeight: .infinity)
+    }
+}
+
+extension Leg {
+    /// The coordinates of the landing, in the format picked in Settings.
+    func spot(_ settings: AppSettings) -> String? {
+        guard let lat, let lon else { return nil }
+        return Fmt(s: settings).coord(.init(latitude: lat, longitude: lon))
+    }
+}
+
+/// The top of the log: ‹ Today › and Share.
+struct FlightLogHeader: View {
+    let log: FlightLog
+    @Binding var day: Date?
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    @State private var file: URL?
+
+    private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            let now = t.date, today = log.today(at: now), shown = day ?? today
+            let before = log.dayBefore(shown), after = log.dayAfter(shown, now: now), empty = log.starts(on: shown).isEmpty
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                arrow("chevron.left", "Day Before", before) { day = before }
+                Text(Self.name(shown, today: today))
+                    .font(.system(size: 22, weight: .heavy))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: 134)
+                arrow("chevron.right", "Day After", after) { day = after == today ? nil : after }
+                Spacer(minLength: 0)
+                share(empty ? nil : file)
+            }
+            .task(id: log.csv(for: shown, at: now)) { write(log.csv(for: shown, at: now), shown) }
+        }
+    }
+
+    /// "Today", "Yesterday" or "Thu, Dec 24".
+    static func name(_ day: Date, today: Date) -> String {
+        if day == today { return "Today" }
+        if Calendar.current.date(byAdding: .day, value: 1, to: day) == today { return "Yesterday" }
+        let f = DateFormatter()
+        f.dateFormat = "EEE, MMM d"
+        return f.string(from: day)
+    }
+
+    private func arrow(_ symbol: String, _ name: String, _ to: Date?, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).modifier(PadButtonFace(color: blue, width: 54)) }
+            .buttonStyle(.plain)
+            .disabled(to == nil)
+            .opacity(to == nil ? 0.35 : 1)
+            .accessibilityLabel(name)
+    }
+
+    @ViewBuilder private func share(_ file: URL?) -> some View {
+        let label = HStack(spacing: 7) { Image(systemName: "square.and.arrow.up"); Text("Share") }.modifier(PadButtonFace(color: blue, width: 116))
+        if let file {
+            ShareLink(item: file) { label }.buttonStyle(.plain)
+        } else {
+            label.opacity(0.35)
+        }
+    }
+
+    private func write(_ csv: String, _ day: Date) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(FlightLog.fileName(day))
+        // The first bytes tell Excel it's UTF-8.
+        do { try Data([0xEF, 0xBB, 0xBF] + Array(csv.utf8)).write(to: url); file = url } catch { file = nil }
+    }
+}
+
+/// The top of the page that corrects a line: ‹ Log, which landing it is, and Delete, which takes two taps.
+struct LandingHeader: View {
+    let log: FlightLog
+    let day: Date?
+    @Binding var fixing: UUID?
+    @Environment(\.colorScheme) private var scheme
+    @State private var armed = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { fixing = nil } label: {
+                HStack(spacing: 6) { Image(systemName: "chevron.left"); Text("Log") }
+                    .modifier(PadButtonFace(color: scheme == .dark ? SH.blueNight : Color(hex: "#007AFF"), width: 116))
+            }
+            .buttonStyle(.plain)
+            Text(title)
+                .font(.system(size: 22, weight: .heavy))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+            Button {
+                if armed, let id = fixing { fixing = nil; log.delete(id) } else { armed = true }
+            } label: {
+                Text(armed ? "Tap Again" : "Delete")
+                    .modifier(PadButtonFace(color: armed ? .white : SH.redText(scheme == .dark), width: 116, tint: armed ? SH.red : nil))
+            }
+            .buttonStyle(.plain)
+            .task(id: armed) {
+                guard armed else { return }
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled { armed = false }
+            }
+        }
+    }
+
+    /// "Fourth Landing Today", or "In the Air".
+    private var title: String {
+        let today = log.today(at: .now), shown = day ?? today
+        let landings = log.starts(on: shown).flatMap(\.legs).filter { $0.down != nil }
+        guard let n = landings.firstIndex(where: { $0.id == fixing }) else { return fixing == log.open(at: .now)?.id ? "In the Air" : "No Landing Time" }
+        let words = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"]
+        let which = n < words.count ? "\(words[n]) Landing" : "Landing \(n + 1)"
+        let name = FlightLogHeader.name(shown, today: today)
+        return shown == today ? "\(which) Today" : "\(which) · \(name)"
+    }
+}
+
+/// Corrects one line of the log: the times by the minute, the place, the hoists, and whether the engine was started for it.
+struct LandingPage: View {
+    let log: FlightLog
+    let leg: Leg
+    let low: Bool            // iPad on its side: two rows instead of three
+    let width: CGFloat
+    let now: Date
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    @State private var typing = false
+    @State private var typed = ""
+
+    private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
+    private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
+
+    var body: some View {
+        ScrollView {
+            if low {
+                VStack(spacing: 2) {
+                    HStack(spacing: 24) { up; down; places(width - 32 - 2 * (266 + 24)) }
+                    HStack(spacing: 24) { air; hoists; newStart; Spacer(minLength: 0) }
+                }
+                .padding(.horizontal, 16).padding(.top, 4)
+            } else {
+                VStack(spacing: 12) {
+                    HStack(spacing: 0) { up.frame(maxWidth: .infinity); down.frame(maxWidth: .infinity) }
+                    line
+                    places(width - 32)
+                    line
+                    HStack(spacing: 0) { air.frame(maxWidth: .infinity); hoists.frame(maxWidth: .infinity); newStart.frame(maxWidth: .infinity) }
+                }
+                .padding(.horizontal, 16).padding(.top, 14)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(ink.value)
+        .alert("Location", isPresented: $typing) {
+            TextField("Name", text: $typed)
+            Button("Save") { log.setPlace(leg.id, typed, typed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if leg.lat != nil && !leg.onShip { Text("The next landing at this spot gets the same name.") }
+        }
+    }
+
+    private var line: some View { Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 1) }
+
+    // MARK: - The times
+
+    private var up: some View {
+        // Staying running, there is no up to correct.
+        mark("UP", .up, log.isFirst(leg.id) ? leg.up : nil)
+    }
+    private var down: some View { mark("DOWN", .down, leg.down) }
+
+    private func mark(_ name: String, _ mark: FlightLog.Mark, _ t: Date?) -> some View {
+        let clock = t.map { Fmt(s: settings).local($0) }
+        func by(_ minutes: Int) -> (() -> Void)? {
+            log.moved(leg.id, mark, by: minutes, now: .now) == nil ? nil : { log.move(leg.id, mark, by: minutes) }
+        }
+        return stepper(name, clock?.time ?? "–", clock?.half ?? "", width: 150, less: by(-1), more: by(1))
+    }
+
+    private var air: some View {
+        let running = log.timing(at: now)?.id == leg.id, minutes = log.airMinutes(leg, at: now)
+        return stepper("AIR TIME", minutes.map(FlightLog.hm) ?? "–", width: 100,
+                       less: running || (minutes ?? 0) == 0 ? nil : { log.setAir(leg.id, (minutes ?? 0) - 1) },
+                       more: running ? nil : { log.setAir(leg.id, (minutes ?? 0) + 1) })
+    }
+
+    private var hoists: some View {
+        stepper("HOISTS", "\(leg.hoists)", width: 56,
+                less: leg.hoists == 0 ? nil : { log.setHoists(leg.id, leg.hoists - 1) }, more: { log.setHoists(leg.id, leg.hoists + 1) })
+    }
+
+    /// No: the engine was still running from the landing before.
+    private var newStart: some View {
+        let first = log.isFirst(leg.id), fixed = first && !log.canJoin(leg.id)
+        return VStack(spacing: 0) {
+            label("NEW START")
+            PadSwitch(choices: [("Yes", 58), ("No", 58)], picked: first ? 0 : 1) { log.setNewStart(leg.id, $0 == 0) }
+                .disabled(fixed)
+                .opacity(fixed ? 0.4 : 1)
+        }
+    }
+
+    // MARK: - The place
+
+    private func places(_ width: CGFloat) -> some View {
+        VStack(spacing: 6) {
+            label("LOCATION")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { choices; typeButton }
+                HStack(spacing: 8) { ScrollView(.horizontal) { choices }.scrollIndicators(.hidden); typeButton }
+            }
+        }
+        .frame(width: width)
+        .disabled(leg.down == nil)
+        .opacity(leg.down == nil ? 0.4 : 1)
+    }
+
+    /// The name it has, what else is close by, and the coordinates.
+    private var choices: some View {
+        HStack(spacing: 8) {
+            ForEach([leg.place].compactMap { $0 } + leg.nearby.filter { $0 != leg.place }, id: \.self) { n in
+                choice(n, picked: n == leg.place) { log.setPlace(leg.id, n) }
+            }
+            if let spot = leg.spot(settings) { choice(spot, picked: leg.place == nil) { log.setPlace(leg.id, nil) } }
+        }
+    }
+
+    private var typeButton: some View {
+        Button { typed = leg.place ?? ""; typing = true } label: { Text("Type…").modifier(PadButtonFace(color: blue, width: 90)) }
+            .buttonStyle(.plain)
+    }
+
+    private func choice(_ name: String, picked: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name).lineLimit(1).fixedSize().padding(.horizontal, 14)
+                .modifier(PadButtonFace(color: picked ? .white : ink.value, tint: picked ? SH.ais : nil))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+
+    // MARK: - Drawing
+
+    private func label(_ name: String) -> some View {
+        Text(name).font(.system(size: 14, weight: .bold)).foregroundStyle(ink.label).frame(height: 22)
+    }
+
+    /// − and + beside a value; held down they keep going. nil: it can't go further that way.
+    private func stepper(_ name: String, _ value: String, _ small: String = "", width: CGFloat, less: (() -> Void)?, more: (() -> Void)?) -> some View {
+        VStack(spacing: 0) {
+            label(name)
+            HStack(spacing: 0) {
+                step("minus", "Less", less)
+                (Text(value).font(.system(size: 38, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 18, weight: .bold)))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 4)
+                    .frame(width: width)
+                step("plus", "More", more)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name.capitalized)
+    }
+
+    private func step(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
+        Button { action?() } label: { Image(systemName: symbol).font(.system(size: 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: 58)) }
+            .buttonStyle(.plain)
+            .buttonRepeatBehavior(.enabled)
+            .disabled(action == nil)
+            .opacity(action == nil ? 0.35 : 1)
+            .accessibilityLabel(name)
+    }
+}

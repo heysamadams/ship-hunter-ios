@@ -164,8 +164,8 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $s.flightTimerOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Flight Timer")
-                            Text(s.scratchpadOn ? "Up, Down, Air Time and Cooldown in gPad" : "Requires gPad").font(.footnote).foregroundStyle(.secondary)
+                            Text("Flight Timer and Log")
+                            Text(s.scratchpadOn ? "Ups, Downs, Air Time and Hoists in gPad" : "Requires gPad").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     .disabled(!s.scratchpadOn)
@@ -293,7 +293,7 @@ struct SettingsView: View {
                         settingsReplaced()
                     }
                 } footer: {
-                    Text("This resets all settings to their defaults. Your tail number, API token and saved times are kept.")
+                    Text("This resets all settings to their defaults. Your tail number, API token, saved times and flight log are kept.")
                 }
 
                 Section {

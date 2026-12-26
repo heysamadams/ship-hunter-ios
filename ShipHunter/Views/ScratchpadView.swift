@@ -25,6 +25,9 @@ final class Scratchpad {
     var handResting: Bool { abs(penAt.timeIntervalSinceNow) < 1 }
     func penMoved() { penAt = .now }
 
+    /// gPad opens on the side it was left on: the writing or the flight log.
+    var showsLog = UserDefaults.standard.bool(forKey: "padlog") { didSet { UserDefaults.standard.set(showsLog, forKey: "padlog") } }
+
     private struct Saved: Codable { var pages: [Page]; var index: Int }
     /// Before pages (December 2026): one drawing.
     private struct SavedOnePage: Codable { var ink: PKDrawing; var cleared: PKDrawing? }
@@ -106,7 +109,7 @@ final class Scratchpad {
 }
 
 /// Blank pad over the bottom half of the map. Swipe down on its top bar to close it;
-/// the writing area only ever writes.
+/// the writing area only ever writes. With the flight timer on, a switch at the top left goes from the writing to the flight log.
 struct ScratchpadPanel: View {
     let pad: Scratchpad
     var timer: FlightTimer?      // nil while it is switched off in Settings
@@ -115,20 +118,27 @@ struct ScratchpadPanel: View {
     @State private var drag: CGFloat = 0
     @State private var clearArmed = false
     @State private var erasing = false
+    @State private var day: Date?          // the day the log shows; nil = today
+    @State private var fixing: UUID?       // the line of the log being corrected
 
     private var dark: Bool { scheme == .dark }
+    private var showsLog: Bool { timer != nil && pad.showsLog }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             line
-            ZStack {
-                PadCanvas(page: pad.page, erasing: erasing, penMoved: { pad.penMoved() }) { pad.wrote($0) }
-                if pad.isEmpty {
-                    Text("Write With a Finger or Apple Pencil")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .allowsHitTesting(false)
+            if let timer, showsLog {
+                FlightLogView(log: timer.log, day: $day, fixing: $fixing)
+            } else {
+                ZStack {
+                    PadCanvas(page: pad.page, erasing: erasing, penMoved: { pad.penMoved() }) { pad.wrote($0) }
+                    if pad.isEmpty {
+                        Text("Write With a Finger or Apple Pencil")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             if let timer {
@@ -140,6 +150,8 @@ struct ScratchpadPanel: View {
             sheet.ignoresSafeArea(edges: .bottom)
         }
         .offset(y: drag)
+        // A new line in the log: back to today, where it is.
+        .onChange(of: timer?.log.legs.last?.made) { old, new in if (new ?? .distantPast) > (old ?? .distantPast) { day = nil } }
     }
 
     private var line: some View {
@@ -159,11 +171,22 @@ struct ScratchpadPanel: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            pageControls
-            Spacer(minLength: 0)
-            eraseButton
-            iconButton("arrow.uturn.backward", "Undo", enabled: pad.canUndo) { pad.undo() }
-            clearButton
+            if let timer, showsLog, timer.log.leg(fixing) != nil {
+                LandingHeader(log: timer.log, day: day, fixing: $fixing)
+            } else {
+                if timer != nil {
+                    PadSwitch(choices: [("Write", 62), ("Log", 52)], picked: showsLog ? 1 : 0) { pad.showsLog = $0 == 1; erasing = false; clearArmed = false }
+                }
+                if let timer, showsLog {
+                    FlightLogHeader(log: timer.log, day: $day)
+                } else {
+                    pageControls
+                    Spacer(minLength: 0)
+                    eraseButton
+                    iconButton("arrow.uturn.backward", "Undo", enabled: pad.canUndo) { pad.undo() }
+                    clearButton
+                }
+            }
         }
         .padding(.horizontal, 16).padding(.top, 20)
         .frame(height: 84)
@@ -236,11 +259,7 @@ struct ScratchpadPanel: View {
     }
 
     private func label<L: View>(_ content: L, _ color: Color, width: CGFloat, tint: Color? = nil) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return content.font(.system(size: 18, weight: .bold)).foregroundStyle(color)
-            .frame(width: width, height: 54)
-            .modifier(PillBody(shape: shape, tint: tint, isButton: true))
-            .contentShape(shape)
+        content.modifier(PadButtonFace(color: color, width: width, tint: tint))
     }
 
     private func iconButton(_ symbol: String, _ name: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {

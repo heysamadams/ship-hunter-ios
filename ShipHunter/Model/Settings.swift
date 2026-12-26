@@ -47,7 +47,7 @@ final class AppSettings {
     var clockOn: Bool { didSet { d.set(clockOn, forKey: "clktop") } }
     var clockZulu: Bool { didSet { d.set(clockZulu, forKey: "clkz") } }
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
-    /// The row in gPad with the up and down time, air time and cooldown. The times themselves are in FlightTimer.
+    /// The timer row and the flight log in gPad. What was logged is in FlightLog.
     var flightTimerOn: Bool { didSet { d.set(flightTimerOn, forKey: "ftimer") } }
     /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }

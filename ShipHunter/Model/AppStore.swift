@@ -30,7 +30,7 @@ enum Screen { case map, ships, settings }
 final class AppStore {
     let settings = AppSettings()
     let scratchpad = Scratchpad()
-    let flightTimer = FlightTimer()
+    private(set) var flightTimer: FlightTimer      // with the flight log
 
     // Live data
     var ships: [Int: Ship] = [:]
@@ -119,6 +119,19 @@ final class AppStore {
     var selected: Ship? { selectedID.flatMap { ships[$0] } }
 
     // MARK: - Lifecycle
+
+    init() {
+        flightTimer = FlightTimer(settings: settings)
+        findLandings()
+    }
+
+    /// The flight log asks where the helicopter is when Down is tapped.
+    private func findLandings() {
+        flightTimer.log.here = { [weak self] in
+            guard let self, let at = self.liveMe?.coord else { return nil }
+            return .find(at: at, ships: Array(self.ships.values), selected: self.selectedID, named: self.flightTimer.log.named)
+        }
+    }
 
     func start() {
         guard !started else { return }
@@ -232,8 +245,10 @@ final class AppStore {
 
     // MARK: - Breadcrumb trails
 
-    /// Demo Flight has its own trail, so a made-up flight never ends up in the real one.
+    /// Demo Flight has its own trail and flight log, so a made-up flight never ends up in the real ones.
     func demoChanged() {
+        flightTimer = FlightTimer(settings: settings)
+        findLandings()
         if settings.demoMode { if settings.heliTrailOn { heliTrail.saveHelicopter() }; heliTrail = .helicopter }
         else { heliTrail = settings.heliTrailOn ? Trail.loadHelicopter() : .helicopter }
         restartLocation()

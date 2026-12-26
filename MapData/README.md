@@ -32,6 +32,7 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | The same in Alaska | U.S. Geological Survey, Geographic Names Information System: `https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_AK_Text.zip` | Public domain |
 | Helicopter boarding station | Pacific Pilotage Authority, Notices to Industry 08/2015, 01/2025 and 03/2025: 54°19.0'N 131°02.5'W. No size is published; the 1 nm radius is Sam's pick | |
 | Letters | Noto Sans | SIL Open Font License |
+| Airports and helipads the flight log knows by name (`ShipHunter/Map/landing-places.json`, not on the map) | [OurAirports](https://github.com/davidmegginson/ourairports-data), 26 December 2026 | Public domain. Not checked one by one |
 
 The credits are inside the map files, so the (i) button on the map lists them, and Settings › About repeats them.
 
@@ -86,3 +87,6 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
 their place as the name. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
 filters and zooms together.
+
+The flight log's airports and helipads aren't part of the map. For a newer list, download `airports.csv` from the address in `places.py`, then run
+`python3 -I places.py airports.csv`. Shorter names for the ones used most are in that file.

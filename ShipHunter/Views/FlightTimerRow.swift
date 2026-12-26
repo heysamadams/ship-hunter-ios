@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The flight timer at the bottom of gPad, under the writing: Up | Down | Air Time | Cooldown (Settings › Display › Flight Timer).
-/// The next button to tap is blue. A saved time asks for a second tap before it changes, like Clear.
+/// The row at the bottom of gPad, under the writing and the flight log: local time | up arrow | down arrow | Air Time | Cooldown, and nothing else
+/// (Sam, 2026-12-26; Settings › Display › Flight Timer). The next one to tap is blue. An arrow that would change a saved time, or log a second landing
+/// right after the first, asks for a second tap, like Clear.
 struct FlightTimerRow: View {
     let timer: FlightTimer
     /// True while a hand that writes may be resting on the row: taps don't count then.
@@ -16,10 +17,13 @@ struct FlightTimerRow: View {
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
 
     var body: some View {
+        let now = Date.now, next = timer.next(at: now)
         HStack(spacing: 10) {
-            markTile(.up)
-            markTile(.down)
-            airTime
+            localTime
+            arrow(.up, asks: timer.upAsks(at: now), next == .up ? .next : .button)
+            arrow(.down, asks: timer.downAsks(at: now), !timer.canLand(at: now) ? .faint : next == .down ? .next : .button)
+                .allowsHitTesting(timer.canLand(at: now))
+            airTime(next == .air)
             cooldown
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
@@ -30,76 +34,77 @@ struct FlightTimerRow: View {
         }
     }
 
+    private var localTime: some View {
+        TimelineView(.everyMinute) { t in
+            let clock = Fmt(s: settings).local(t.date)
+            tile(Text("LOCAL TIME"), number(clock.time, clock.half), .plain)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
     // MARK: - Up and Down
 
-    private func markTile(_ mark: Mark) -> some View {
-        let saved = mark == .up ? timer.up : timer.down
-        let name = mark == .up ? "Up" : "Down"
-        return Button { tap(mark, saved != nil) } label: {
-            if let saved {
-                let clock = Fmt(s: settings).clock(saved).split(separator: " ", maxSplits: 1).map(String.init)   // "2:05 PM": small PM
+    private func arrow(_ mark: Mark, asks: Bool, _ look: Look) -> some View {
+        Button { tap(mark, asks: asks) } label: {
+            face(armed == mark ? .warning : look, maxWidth: 104) {
                 if armed == mark {
-                    tile(name, Text("Tap Again").font(.system(size: 27, weight: .heavy)), .warning)
+                    Text("Tap\nAgain").font(.system(size: 24, weight: .heavy)).multilineTextAlignment(.center)
                 } else {
-                    tile(name, number(clock[0], clock.count > 1 ? " " + clock[1] : ""), .plain)
+                    Image(systemName: mark == .up ? "arrow.up" : "arrow.down").font(.system(size: 42, weight: .bold))
                 }
-            } else if mark == .up || timer.flying {
-                face(.next) {
-                    HStack(spacing: 8) {
-                        Image(systemName: mark == .up ? "arrow.up" : "arrow.down").font(.system(size: 25, weight: .heavy))
-                        Text(name).font(.system(size: 30, weight: .heavy))
-                    }
-                }
-            } else {
-                tile(name, number("–"), .faint)
             }
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(mark == .up || timer.up != nil)   // no down time before an up time
-        .accessibilityLabel(saved == nil ? "\(name) Time" : "\(name) \(Fmt(s: settings).clock(saved!))")
-        .accessibilityHint(saved == nil ? "Saves the time now" : "Tap twice to change it to the time now")
+        .accessibilityLabel(mark == .up ? "Up" : "Down")
+        .accessibilityHint(asks ? "Tap twice to log the time now" : "Logs the time now")
     }
 
-    private func tap(_ mark: Mark, _ saved: Bool) {
+    private func tap(_ mark: Mark, asks: Bool) {
         guard !handResting() else { return }
-        if saved && armed != mark { armed = mark; return }
+        if asks && armed != mark { armed = mark; return }
         armed = nil
         if mark == .up { timer.tapUp() } else { timer.tapDown() }
     }
 
     // MARK: - Air time and cooldown
 
-    @ViewBuilder private var airTime: some View {
-        if let up = timer.up, timer.flying {
-            TimelineView(.periodic(from: up, by: 1)) { t in airTimeTile(t.date, .plain) }
-        } else {
-            airTimeTile(.now, timer.up == nil ? .faint : .plain)
+    /// Starts and stops by its own taps, not with Up and Down (Sam).
+    private func airTime(_ next: Bool) -> some View {
+        Button { if !handResting() { timer.tapAir() } } label: {
+            if let start = timer.log.timing(at: .now)?.airStart {
+                TimelineView(.periodic(from: start, by: 1)) { t in airTile(t.date, "stop.fill", SH.red, next) }
+            } else {
+                airTile(.now, "play.fill", SH.green, next)
+            }
         }
+        .buttonStyle(.plain)
+        .accessibilityHint(timer.log.timing(at: .now) == nil ? "Starts it" : "Stops it")
     }
 
-    private func airTimeTile(_ now: Date, _ look: Look) -> some View {
+    private func airTile(_ now: Date, _ symbol: String, _ color: Color, _ next: Bool) -> some View {
         let air = timer.airTime(at: now)
-        return tile("Air Time", number(air.time, air.seconds), look)
-            .accessibilityElement(children: .combine)
+        let icon = Text(Image(systemName: symbol)).foregroundStyle(next ? .white : color)
+        return tile(icon + Text(" AIR TIME"), number(air.time, air.seconds), next ? .next : .button)
     }
 
+    /// Starting it means shutting down (Sam).
     private var cooldown: some View {
         Button { if !handResting() { timer.tapCooldown() } } label: {
             if let start = timer.cooldownStart {
                 TimelineView(.periodic(from: start, by: 1)) { t in
                     let left = timer.cooldownLeft(at: t.date)
                     if left > 0 {
-                        tile("Cooldown", number(String(format: "0:%02d", left)), .cooling(Double(left) / Double(FlightTimer.cooldownSeconds)))
+                        tile(Text("COOLDOWN"), number(String(format: "0:%02d", left)), .cooling(Double(left) / Double(FlightTimer.cooldownSeconds)))
                     } else {
-                        tile("Cooldown", Text("Done").font(.system(size: 34, weight: .heavy)), .done)
+                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: 34, weight: .heavy)), .done)
                     }
                 }
             } else {
-                tile("Cooldown", number("0:\(FlightTimer.cooldownSeconds)"), timer.down == nil ? .button : .next)
+                tile(Text("COOLDOWN"), number("0:\(FlightTimer.cooldownSeconds)"), .button)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityHint(timer.cooldownStart == nil ? "Starts the 30 seconds" : "Back to 30 seconds")
+        .accessibilityHint(timer.cooldownStart == nil ? "Starts the 30 seconds and logs the shutdown" : "Back to 30 seconds, and not shut down")
     }
 
     // MARK: - Drawing
@@ -109,10 +114,10 @@ struct FlightTimerRow: View {
             + Text(small).font(.system(size: 24, weight: .bold).monospacedDigit())
     }
 
-    private func tile(_ label: String, _ value: Text, _ look: Look) -> some View {
+    private func tile(_ label: Text, _ value: Text, _ look: Look) -> some View {
         face(look) {
             VStack(spacing: 0) {
-                Text(label.uppercased())
+                label
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(onColor(look) ? .white : ink.label)
                 value
@@ -122,12 +127,12 @@ struct FlightTimerRow: View {
         }
     }
 
-    private func face<C: View>(_ look: Look, @ViewBuilder _ content: () -> C) -> some View {
+    private func face<C: View>(_ look: Look, maxWidth: CGFloat = .infinity, @ViewBuilder _ content: () -> C) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let body = content()
             .foregroundStyle(onColor(look) ? .white : ink.value)
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity).frame(height: 82)
+            .frame(maxWidth: maxWidth).frame(height: 82)
         return Group {
             switch look {
             case .plain: body

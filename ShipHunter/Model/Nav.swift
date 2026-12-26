@@ -125,6 +125,15 @@ struct Fmt {
         }
         return f.string(from: date)
     }
+    /// The flight log's time: always local (Sam), in the Clock Format, with the AM or PM apart so it can be small.
+    func local(_ date: Date) -> (time: String, half: String) {
+        let f = DateFormatter()
+        f.dateFormat = s.clock12h ? "h:mm" : "HH:mm"
+        let time = f.string(from: date)
+        guard s.clock12h else { return (time, "") }
+        f.dateFormat = " a"
+        return (time, f.string(from: date))
+    }
     func coord(_ c: CLLocationCoordinate2D) -> String {
         func part(_ v: Double, _ pos: String, _ neg: String) -> String {
             let h = v >= 0 ? pos : neg, a = abs(v)
