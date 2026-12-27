@@ -49,12 +49,14 @@ struct StationAhead {
         return StationAhead(station: station, nm: way.nm, next: way.next)
     }
 
-    /// Hours until the ship is there at the speed it's doing now. Nil when it lies still, or is clearly heading somewhere else: on real tracks
-    /// the course was more than 100° off the way for 0.5% of the time before the ship came to a station, and for 99% of it afterwards.
-    func hours(for ship: Ship) -> Double? {
+    /// Hours until the ship is there: the way ships usually go where that was measured, else at the speed it's doing now. Nil when it lies still, or is
+    /// clearly heading somewhere else: on real tracks the course was more than 100° off the way for 0.5% of the time before the ship came to a station,
+    /// and for 99% of it afterwards.
+    func hours(for ship: Ship, ways: ShipWays = .shared, speeds: [String: UsualSpeeds] = UsualSpeeds.all) -> Double? {
         guard let r = ship.report, r.sog >= 1 else { return nil }
         if let off = off(r), off > 100 { return nil }
-        return max(0, nm / r.sog - ship.age / 3600)   // it has kept going since it was last heard
+        let hours = UsualSpeeds.hours(to: station, nm: nm, from: r.coord, sog: r.sog, ways: ways, speeds: speeds) ?? nm / r.sog
+        return max(0, hours - ship.age / 3600)   // it has kept going since it was last heard
     }
 
     /// Degrees between the ship's course and the way there.

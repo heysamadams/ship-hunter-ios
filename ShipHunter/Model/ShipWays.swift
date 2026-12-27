@@ -17,7 +17,7 @@ final class ShipWays {   // for the main thread only: it keeps what it has worke
     private var points: [CLLocationCoordinate2D] = []       // a point at least every half mile along every way
     private var links: [[(to: Int, nm: Double)]] = []       // the points next to each one
     private var worked: [String: [Double]] = [:]            // what `rest` found for each place
-    private var last: (here: CLLocationCoordinate2D, near: [(point: Int, nm: Double)])?
+    private var recent: [(here: CLLocationCoordinate2D, near: [(point: Int, nm: Double)])] = []    // what `near` found for the last few places
 
     init(_ ways: [String: [[Double]]]) {
         var known: [[Double]: Int] = [:]
@@ -55,9 +55,15 @@ final class ShipWays {   // for the main thread only: it keeps what it has worke
         let straight = Nav.distanceNM(here, place)
         guard straight > 3 else { return (straight, place) }
         let rest = self.rest(to: place)
-        if last?.here.latitude != here.latitude || last?.here.longitude != here.longitude { last = (here, near(here)) }
-        guard let best = last?.near.min(by: { $0.nm + rest[$0.point] < $1.nm + rest[$1.point] }) else { return (straight, place) }
+        guard let best = around(here).min(by: { $0.nm + rest[$0.point] < $1.nm + rest[$1.point] }) else { return (straight, place) }
         return (max(straight, best.nm + rest[best.point]), points[best.point])
+    }
+
+    private func around(_ here: CLLocationCoordinate2D) -> [(point: Int, nm: Double)] {
+        if let known = recent.first(where: { $0.here.latitude == here.latitude && $0.here.longitude == here.longitude }) { return known.near }
+        recent.insert((here, near(here)), at: 0)
+        if recent.count > 6 { recent.removeLast() }
+        return recent[0].near
     }
 
     /// The points around a position: close to a way only those just ahead and behind, further off the ones over a wider stretch.
