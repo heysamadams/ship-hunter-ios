@@ -1,0 +1,326 @@
+import Foundation
+import Observation
+
+/// One line of the flight log: a landing, or the leg being flown while it has no down time yet.
+struct Leg: Codable, Identifiable, Equatable {
+    var id = UUID()
+    /// When the line was made, by whichever button came first.
+    var made: Date
+    /// Only on the first leg of a start: staying running from one landing to the next has no up (Sam).
+    var up: Date?
+    var down: Date?
+    /// Minutes in the air, from the Air Time button. nil: not timed.
+    var air: Int?
+    /// Set while Air Time runs.
+    var airStart: Date?
+    /// The cooldown was started after this landing: the end of the start (Sam).
+    var shutdown: Date?
+    var hoists = 0
+    var tail: String?
+    // Where it landed
+    var lat: Double?
+    var lon: Double?
+    var place: String?
+    var onShip = false
+    var nearby: [String] = []
+
+    /// The last thing that happened on this leg.
+    var last: Date { [made, up, down, airStart, shutdown].compactMap { $0 }.max()! }
+}
+
+/// The flight log in gPad, the way Sam keeps it (2026-12-26): one Up per start and a Down for every landing. Staying running, only the next Down is
+/// logged. The cooldown means the last Down was the shutdown, and so does a new Up. Flight time is from the Up to the last Down of a start,
+/// air time only what the Air Time button counted. Kept on this iPad, not in a settings file.
+@MainActor @Observable
+final class FlightLog {
+    /// The legs of one engine start, from the Up to the shutdown.
+    struct Start: Identifiable {
+        var legs: [Leg]
+        var id: UUID { legs[0].id }
+        var up: Date? { legs[0].up }
+        var first: Date { legs[0].up ?? min(legs[0].made, legs[0].down ?? legs[0].made) }
+    }
+    struct Totals: Equatable { var starts = 0, landings = 0, hoists = 0, air = 0, flight = 0 }
+
+    private(set) var legs: [Leg] = []
+    private(set) var named: [LandingPlace.Named] = []
+    @ObservationIgnored let settings: AppSettings
+    /// Where the helicopter is now; nil without GPS.
+    @ObservationIgnored var here: () -> LandingPlace? = { nil }
+    @ObservationIgnored private let file: URL?      // nil: Demo Flight, never saved
+
+    /// A leg still without a Down after this long was forgotten, and so was an Air Time that never stopped.
+    static let forgotten = 12.0 * 3600
+    /// Nobody stays running on the ground this long: what comes after is another start, even if its Up was forgotten.
+    static let apart = 6.0 * 3600
+    /// Taps for one landing come within this of each other.
+    static let sameLanding = 120.0
+
+    static let savedFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("flight-log.json")
+    private struct Saved: Codable { var legs: [Leg]; var named: [LandingPlace.Named] }
+
+    init(settings: AppSettings, file: URL?) {
+        self.settings = settings
+        self.file = file
+        guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
+        if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: data) {
+            legs = s.legs; named = s.named
+        } else {
+            // Never write over a log that can't be read.
+            let aside = file.deletingPathExtension().lastPathComponent + "-unreadable-\(Int(Date.now.timeIntervalSince1970)).json"
+            try? FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(aside))
+        }
+    }
+
+    private func save() {
+        guard let file, let data = try? JSONEncoder().encode(Saved(legs: legs, named: named)) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    // MARK: - The buttons
+
+    /// The leg being flown: it has no Down yet.
+    func open(at now: Date) -> Leg? { legs.last.flatMap { $0.down == nil && now.timeIntervalSince($0.last) < Self.forgotten ? $0 : nil } }
+
+    /// The leg Air Time is counting for. That can be one that is down already, until the button is tapped.
+    func timing(at now: Date) -> Leg? { legs.last { $0.airStart != nil && now.timeIntervalSince($0.airStart!) < Self.forgotten } }
+
+    /// Lift-off with a new start. On a leg that has its Up already, it changes that to now.
+    func up(at now: Date) {
+        if open(at: now) == nil { legs.append(Leg(made: now)) }
+        legs[legs.count - 1].up = now
+        legs[legs.count - 1].tail = settings.tailNumber.rawValue
+        save()
+    }
+
+    /// A landing. Again within two minutes, with Air Time still running, it changes that Down to now: the first tap came too early.
+    func down(at now: Date) {
+        if open(at: now) == nil && !correctsDown(at: now) { legs.append(Leg(made: now, tail: settings.tailNumber.rawValue)) }
+        let i = legs.count - 1
+        legs[i].down = now
+        if let s = legs[i].shutdown, now.timeIntervalSince(s) > Self.sameLanding { legs[i].shutdown = nil }   // tapped by mistake in the air
+        let p = here()
+        legs[i].lat = p?.coord.latitude; legs[i].lon = p?.coord.longitude
+        legs[i].place = p?.name; legs[i].onShip = p?.onShip ?? false; legs[i].nearby = p?.nearby ?? []
+        save()
+    }
+
+    private func correctsDown(at now: Date) -> Bool {
+        guard let l = legs.last, let down = l.down, timing(at: now)?.id == l.id else { return false }
+        return now.timeIntervalSince(down) < Self.sameLanding
+    }
+
+    /// The cooldown was started: this landing ends the start. Its Down can still follow, if the cooldown came first.
+    func shutDown(at now: Date) {
+        if let l = current(at: now).last { change(l.id) { $0.shutdown = now } }
+    }
+
+    func undoShutdown() {
+        if let l = legs.last, l.shutdown != nil { change(l.id) { $0.shutdown = nil } }
+    }
+
+    /// Starts or stops Air Time. Starting it after a landing opens the next leg, which is how a leg without an Up begins.
+    func air(at now: Date) {
+        if let t = timing(at: now), let i = legs.firstIndex(where: { $0.id == t.id }), let start = t.airStart {
+            legs[i].airStart = nil
+            if now.timeIntervalSince(start) >= 10 {
+                legs[i].air = (t.air ?? 0) + Self.minutes(start, now)
+            } else if t.up == nil, t.down == nil, t.air == nil, t.hoists == 0 {
+                legs.remove(at: i)      // started by mistake: nothing to log
+            }
+        } else {
+            for i in legs.indices where legs[i].airStart != nil { legs[i].airStart = nil }   // one that was never stopped
+            if open(at: now) == nil { legs.append(Leg(made: now, tail: settings.tailNumber.rawValue)) }
+            legs[legs.count - 1].airStart = now
+        }
+        save()
+    }
+
+    // MARK: - Correcting a line
+
+    func leg(_ id: UUID?) -> Leg? { legs.first { $0.id == id } }
+
+    private func change(_ id: UUID, _ edit: (inout Leg) -> Void) {
+        guard let i = legs.firstIndex(where: { $0.id == id }) else { return }
+        edit(&legs[i])
+        save()
+    }
+
+    func setHoists(_ id: UUID, _ n: Int) { change(id) { $0.hoists = min(99, max(0, n)) } }
+    func setAir(_ id: UUID, _ minutes: Int) { change(id) { $0.air = min(24 * 60, max(0, minutes)) } }
+
+    enum Mark { case up, down }
+
+    /// The time moved by whole minutes, or nil where it can't go: no landing before the lift-off or before the landing it follows, and nothing later than now.
+    func moved(_ id: UUID, _ mark: Mark, by minutes: Int, now: Date) -> Date? {
+        guard let i = legs.firstIndex(where: { $0.id == id }) else { return nil }
+        let l = legs[i], step = Double(minutes) * 60
+        let before = i > 0 ? legs[i - 1].down : nil
+        func ok(_ t: Date, from: Date?, to: Date) -> Date? { Self.minute(t) >= (from.map(Self.minute) ?? Int.min) && Self.minute(t) <= Self.minute(to) ? t : nil }
+        switch mark {
+        case .up:
+            guard let up = l.up else { return isFirst(id) ? likelyUp(i) : nil }      // a forgotten Up: − or + puts it in
+            return ok(up + step, from: before, to: min(now, l.down ?? now))
+        case .down:
+            guard let down = l.down else {
+                // A Down that was forgotten: + sets it after the air time, or right after the Up.
+                guard minutes > 0, open(at: now)?.id != id else { return nil }
+                return ok((l.up ?? l.made) + Double(max(1, l.air ?? 1)) * 60, from: nil, to: now)
+            }
+            return ok(down + step, from: l.up ?? before, to: now)
+        }
+    }
+
+    func move(_ id: UUID, _ mark: Mark, by minutes: Int, now: Date = .now) {
+        guard let t = moved(id, mark, by: minutes, now: now) else { return }
+        change(id) { if mark == .up { $0.up = t } else { $0.down = t } }
+    }
+
+    /// The first leg of a start.
+    func isFirst(_ id: UUID) -> Bool { starts.contains { $0.id == id } }
+
+    /// Whether this leg could belong to the start before it.
+    func canJoin(_ id: UUID) -> Bool {
+        guard let i = legs.firstIndex(where: { $0.id == id }), i > 0 else { return false }
+        return !Self.farApart(legs[i - 1], legs[i])
+    }
+
+    /// Makes this leg the first of a new start, with an Up, or joins it to the start before: then the engine was still running.
+    func setNewStart(_ id: UUID, _ on: Bool) {
+        guard let i = legs.firstIndex(where: { $0.id == id }), isFirst(id) != on, on || canJoin(id) else { return }
+        if !on { legs[i - 1].shutdown = nil }
+        let up = likelyUp(i)
+        change(id) { $0.up = on ? up : nil }
+    }
+
+    /// The best guess at an Up that wasn't tapped: when Air Time was started, else its minutes before the Down.
+    private func likelyUp(_ i: Int) -> Date {
+        let l = legs[i], up = l.airStart ?? l.down.map { min(l.made, $0 - Double(l.air ?? 0) * 60) } ?? l.made
+        return max(up, i > 0 ? legs[i - 1].down ?? .distantPast : .distantPast)
+    }
+
+    /// nil: only the coordinates. A name that was typed is used again for the next landing at this spot, unless it was on a ship: those move.
+    func setPlace(_ id: UUID, _ name: String?, typed: Bool = false) {
+        let name = name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+        if typed, let name, let l = leg(id), !l.onShip, let lat = l.lat, let lon = l.lon {
+            named.removeAll { Nav.distanceNM(.init(latitude: $0.lat, longitude: $0.lon), .init(latitude: lat, longitude: lon)) * 1852 <= LandingPlace.Named.reach }
+            named.append(.init(name: name, lat: lat, lon: lon))
+        }
+        change(id) { l in
+            // The name it had stays one to pick from.
+            if let old = l.place, old != name, !l.nearby.contains(old) { l.nearby.insert(old, at: 0) }
+            l.place = name
+        }
+    }
+
+    /// When the first leg of a start goes, the next one takes over its Up; when the last one goes, the one before is where it shut down.
+    func delete(_ id: UUID) {
+        guard let i = legs.firstIndex(where: { $0.id == id }) else { return }
+        let l = legs[i]
+        if let up = l.up, i + 1 < legs.count, !isFirst(legs[i + 1].id) { legs[i + 1].up = up }
+        if let s = l.shutdown, i > 0, !isFirst(id) { legs[i - 1].shutdown = s }
+        legs.remove(at: i)
+        save()
+    }
+
+    // MARK: - Starts, days and totals
+
+    private static func farApart(_ a: Leg, _ b: Leg) -> Bool { min(b.made, b.down ?? b.made).timeIntervalSince(a.last) > apart }
+
+    var starts: [Start] {
+        var out: [Start] = []
+        for l in legs {
+            if l.up == nil, let last = out.last?.legs.last, last.shutdown == nil, !Self.farApart(last, l) { out[out.count - 1].legs.append(l) }
+            else { out.append(Start(legs: [l])) }
+        }
+        return out
+    }
+
+    /// The day where the iPad is, like the times: always local (Sam).
+    static func day(_ t: Date) -> Date { Calendar.current.startOfDay(for: t) }
+
+    /// Midnight doesn't end the day while flying, or for three hours after the last landing.
+    func today(at now: Date) -> Date {
+        guard let s = starts.last, let l = s.legs.last, open(at: now) != nil || now.timeIntervalSince(l.last) < 3 * 3600 else { return Self.day(now) }
+        return Self.day(s.first)
+    }
+
+    func starts(on day: Date) -> [Start] { starts.filter { Self.day($0.first) == day } }
+
+    /// The nearest day with something in it, before or after this one. Today counts even when it's empty.
+    func dayBefore(_ day: Date) -> Date? { starts.map { Self.day($0.first) }.filter { $0 < day }.max() }
+    func dayAfter(_ day: Date, now: Date) -> Date? {
+        (starts.map { Self.day($0.first) } + [today(at: now)]).filter { $0 > day }.min()
+    }
+
+    /// The legs of the start the timer row shows; empty before the first one of the day.
+    func current(at now: Date) -> [Leg] {
+        guard let s = starts.last, Self.day(s.first) == today(at: now) else { return [] }
+        return s.legs
+    }
+
+    /// Whole minutes since 1970, so 14:05 to 14:47 is always 0:42, whatever the seconds were.
+    private static func minute(_ t: Date) -> Int { Int((t.timeIntervalSince1970 / 60).rounded(.down)) }
+    static func minutes(_ a: Date, _ b: Date) -> Int { max(0, minute(b) - minute(a)) }
+    static func hm(_ min: Int) -> String { String(format: "%d:%02d", min / 60, min % 60) }
+
+    /// Minutes in the air, with what the button has counted so far. The 0.05: the screen redraws right on the second, which can come out a hair early.
+    func airMinutes(_ l: Leg, at now: Date) -> Int? {
+        guard let start = l.airStart, timing(at: now)?.id == l.id else { return l.air }
+        return (l.air ?? 0) + max(0, Int(now.timeIntervalSince(start) + 0.05) / 60)
+    }
+
+    func airMinutes(_ s: Start, at now: Date) -> Int? {
+        let m = s.legs.compactMap { airMinutes($0, at: now) }
+        return m.isEmpty ? nil : m.reduce(0, +)
+    }
+
+    /// From the Up to the last Down, or to now in the air. nil without an Up.
+    func flightMinutes(_ s: Start, at now: Date) -> Int? {
+        guard let up = s.up else { return nil }
+        if let o = open(at: now), o.id == s.legs.last?.id { return Self.minutes(up, now) }
+        return s.legs.compactMap(\.down).max().map { Self.minutes(up, $0) }
+    }
+
+    func totals(on day: Date, at now: Date) -> Totals {
+        var t = Totals()
+        for s in starts(on: day) {
+            if s.up != nil { t.starts += 1 }
+            t.landings += s.legs.filter { $0.down != nil }.count
+            t.hoists += s.legs.reduce(0) { $0 + $1.hoists }
+            t.air += airMinutes(s, at: now) ?? 0
+            t.flight += flightMinutes(s, at: now) ?? 0
+        }
+        return t
+    }
+
+    // MARK: - Share
+
+    /// The day as a table for Numbers or Excel, with the log's own columns: a line for each landing, and the totals under them.
+    func csv(for day: Date, at now: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        func text(_ t: Date?, _ format: String) -> String { f.dateFormat = format; return t.map(f.string) ?? "" }
+        func cell(_ s: String) -> String { s.contains(where: { ",\"\n\r".contains($0) }) ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s }
+        var lines = [["Date", "Tail Number", "Up", "Down", "Flt", "Air", "Landings", "Hoists", "Starts", "Location", "Latitude", "Longitude"]]
+        for s in starts(on: day) {
+            for l in s.legs {
+                lines.append([text(l.up ?? l.down ?? l.made, "yyyy-MM-dd"), l.tail ?? "", text(l.up, "HH:mm"), text(l.down, "HH:mm"),
+                              l.id == s.legs.last?.id ? flightMinutes(s, at: now).map(Self.hm) ?? "" : "", airMinutes(l, at: now).map(Self.hm) ?? "",
+                              l.down == nil ? "" : "1", "\(l.hoists)", l.up == nil ? "" : "1",
+                              l.place ?? "", l.lat.map { String(format: "%.5f", $0) } ?? "", l.lon.map { String(format: "%.5f", $0) } ?? ""])
+            }
+        }
+        let t = totals(on: day, at: now)
+        lines.append(["Total", "", "", "", Self.hm(t.flight), Self.hm(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", ""])
+        return lines.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+    }
+
+    static func fileName(_ day: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return "Flight Log \(f.string(from: day)).csv"
+    }
+}

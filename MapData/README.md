@@ -45,6 +45,7 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | Prince Rupert | Prince Rupert Port Authority, [Port Information Guide](https://www.rupertport.com/wp-content/uploads/2026/01/PIG_Port_Information_Guide_2026.pdf), 15 January 2026, section 7.14. The guide of February 2020 has the same positions. There is no number 1 | © Prince Rupert Port Authority. Facts only, as above |
 | The anchorages' codes (E04, VHA, RRA, P08) | Pacific Pilotage Authority: "PPA Short Code" in [BC Locations' Controlling Depths](https://www.ppa.gc.ca/standard/pilotage/2019-07/Web%20Page%20Controlling%20Depths%20and%20Safe%20Operating%20Parameters%20for%20all%20berths%20July%2024%202019.pdf), 24 July 2019, checked against the [assignments](https://www.ppa.gc.ca/vessel-movement-data) of 2023 to 2025. Constance Bank keeps the names of its notice (CB1); that list has COB1. Sand Heads is only S there | © Pacific Pilotage Authority. Facts only, as above |
 | Letters | Noto Sans | SIL Open Font License |
+| Airports and helipads the flight log knows by name (`ShipHunter/Map/landing-places.json`, not on the map) | [OurAirports](https://github.com/davidmegginson/ourairports-data), 26 December 2026 | Public domain. Not checked one by one |
 
 The credits are inside the map files, so the (i) button on the map lists them, and Settings › About repeats them.
 
@@ -109,3 +110,6 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
 their place as the name. An official anchorage has the pilots' code as its `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
 filters and zooms together.
+
+The flight log's airports and helipads aren't part of the map. For a newer list, download `airports.csv` from the address in `places.py`, then run
+`python3 -I places.py airports.csv`. Shorter names for the ones used most are in that file.

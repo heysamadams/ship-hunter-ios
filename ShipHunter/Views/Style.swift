@@ -37,6 +37,47 @@ struct MapButton<Label: View>: View {
     }
 }
 
+/// The look of the buttons along gPad's top: one height, glass, coloured while they're on or ask for a second tap.
+struct PadButtonFace: ViewModifier {
+    let color: Color
+    var width: CGFloat?
+    var tint: Color?
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        content.font(.system(size: 18, weight: .bold)).foregroundStyle(color)
+            .frame(width: width, height: 54)
+            .modifier(PillBody(shape: shape, tint: tint, isButton: true))
+            .contentShape(shape)
+    }
+}
+
+/// Two or more choices side by side, as tall as the buttons along gPad's top. Apple's own is too low to read from an arm's length away.
+struct PadSwitch: View {
+    let choices: [(name: String, width: CGFloat)]
+    let picked: Int
+    let pick: (Int) -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(choices.indices, id: \.self) { i in
+                let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+                Button { pick(i) } label: {
+                    let name = Text(choices[i].name).font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(scheme == .dark ? .white : Color(hex: "#0B2545"))
+                        .frame(width: choices[i].width, height: 46)
+                    if i == picked { name.modifier(PillBody(shape: shape, isButton: true)) } else { name.contentShape(shape) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(i == picked ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Color.gray.opacity(0.24), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
 extension View {
     func liquidGlass(_ r: CGFloat) -> some View { modifier(LiquidGlass(radius: r)) }
 }

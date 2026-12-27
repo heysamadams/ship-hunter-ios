@@ -174,6 +174,13 @@ struct SettingsView: View {
                             Text("Scratchpad for Gus · Adds a Pencil to the Map").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: $s.flightTimerOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Flight Timer and Log")
+                            Text(s.scratchpadOn ? "Ups, Downs, Air Time and Hoists in gPad" : "Requires gPad").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!s.scratchpadOn)
                     Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -298,7 +305,7 @@ struct SettingsView: View {
                         settingsReplaced()
                     }
                 } footer: {
-                    Text("This resets all settings to their defaults. Your tail number, API token and saved times are kept.")
+                    Text("This resets all settings to their defaults. Your tail number, API token, saved times and flight log are kept.")
                 }
 
                 Section {
