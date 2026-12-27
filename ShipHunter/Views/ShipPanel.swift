@@ -54,7 +54,7 @@ struct ShipPanel: View {
                 Spacer(minLength: size.gap)
                 direction("COG", r?.cog, r, size)
                 Spacer(minLength: size.gap)
-                let sp = f.speed(r?.sog ?? 0, decimals: 1)
+                let sp = f.speed(r?.sog ?? 0, tenths: true)
                 VStack(alignment: .trailing, spacing: size.gap) {
                     LabeledReading(label: "SOG", size: size) {
                         ReadingPill(value: r == nil ? "–" : sp.0, cap: .unit(sp.1), size: size)

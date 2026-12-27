@@ -77,14 +77,16 @@ struct Fmt {
         guard let d else { return "–" }
         return String(format: "%03.0f°", Nav.norm(d.rounded()))
     }
+    /// One decimal (Sam, 2026-12-18), and none from 100 up, so the number stays big in its pill (Sam, 2026-12-26).
     func dist(_ nm: Double) -> (String, String) {
         let v = nm * s.distanceUnit.factor
-        return (String(format: "%.1f", v), s.distanceUnit.rawValue)  // always 0.1 (Sam, 2026-12-18)
+        return (tenths(v), s.distanceUnit.rawValue)
     }
-    /// One decimal below 10 and none above, unless `decimals` says otherwise.
-    func speed(_ kn: Double, decimals: Int? = nil) -> (String, String) {
+    private func tenths(_ v: Double) -> String { String(format: v < 99.95 ? "%.1f" : "%.0f", v) }
+    /// One decimal below 10 and none above. With `tenths`, the decimal stays up to 100.
+    func speed(_ kn: Double, tenths always: Bool = false) -> (String, String) {
         let v = kn * s.speedUnit.factor
-        return (String(format: "%.\(decimals ?? (v < 10 ? 1 : 0))f", v), s.speedUnit.label)
+        return (always || v < 10 ? tenths(v) : String(format: "%.0f", v), s.speedUnit.label)
     }
     /// Time to target, split into number and small unit.
     func time(hours h: Double?) -> (String, String) {

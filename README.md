@@ -53,7 +53,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Everything that floats over the map is Apple's Liquid Glass (iPadOS 26; a drawn look before that): the bars, pills, buttons, pop-ups and gPad.
 - Top bar (always there): tail number, COG (°M, then °T), GS and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
-- Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
+- Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST (whole numbers from 100 up) and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
   Settings › Display › Matt's Magenta (off by default) shows the Direct-To course in the colour of the course line.
 - No GPS: after 10 seconds without a position in flight, or 20 parked, a "No GPS" note shows beside the Live pill, every number that needs the position turns
   into a dash, and the helicopter fades without its rings and lines. "Location Off" there opens the iPad's Settings.

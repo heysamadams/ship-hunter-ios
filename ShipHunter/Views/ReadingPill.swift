@@ -12,7 +12,9 @@ struct ReadingSize {
     var pillHeight: CGFloat { 46 * k }
     var cap: CGFloat { 36 * k }
     var radius: CGFloat { 13 * k }
-    var digits: CGFloat { 34 * k }
+    /// The biggest at which every reading fits, so all numbers are the same size (Sam). The fullest are "138" in the short pill (73 of 75 pt)
+    /// and "213°" in the long one (84 of 87). Apple's heavy digits are 0.68 of their size wide, a decimal point 0.27.
+    var digits: CGFloat { 36 * k }
     /// The pills were 42 high until Sam asked for bigger ones in top bars of the same size. The bars take this back from the space around them.
     var pillGrowth: CGFloat { 4 * k }
     var shipIcon: CGFloat { 42 * k }    // the ship panel's first line
@@ -62,7 +64,7 @@ struct ReadingPill: View {
             number
                 .foregroundStyle(tint ?? ReadingInk(dark: dark).value)
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, (short ? 1 : 3) * size.k)
+                .padding(.horizontal, (short ? 0 : 3) * size.k)
                 // Exact, so a long number can't push the columns of the two top rows apart.
                 .frame(width: (short ? size.shortPillWidth : size.pillWidth) - (capText.isEmpty ? 0 : capWidth))
             if !capText.isEmpty {
