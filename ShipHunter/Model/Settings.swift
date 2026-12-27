@@ -18,7 +18,7 @@ final class AppSettings {
     var showPilotStations: Bool { didSet { d.set(showPilotStations, forKey: "pilots") } }
     /// Control zones, restricted and advisory areas. Off until it's switched on (Sam).
     var showAirspace: Bool { didSet { d.set(showAirspace, forKey: "airspace") } }
-    /// Aviation waypoints over water, islands and the shore, or only those within 5 nm of a shipping lane. Both off until switched on (Sam).
+    /// Aviation waypoints over water, islands and the shore, or only those within 1 nm of a shipping lane. Both off until switched on (Sam).
     var showWaypoints: Bool { didSet { d.set(showWaypoints, forKey: "waypts") } }
     var showLaneWaypoints: Bool { didSet { d.set(showLaneWaypoints, forKey: "lanewaypts") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }

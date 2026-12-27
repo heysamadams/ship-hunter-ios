@@ -14,7 +14,7 @@ from shapely import make_valid, transform, union_all
 from shapely.geometry import Point, box, shape
 
 NM = 1852
-LANE = 5            # nm from the edge of a shipping lane (Sam)
+LANE = 1            # nm from the edge of a shipping lane (Sam)
 SHORE = 0.5         # nm from the sea: on the mainland or Vancouver Island a waypoint this close still counts as on the shore
 BIG_LAND = 100      # square nm: a smaller piece of land is an island, where every waypoint counts. Salt Spring Island has 54.
 INLAND = {'91_INTERCHANGE'}     # a highway junction that happens to be next to Mud Bay

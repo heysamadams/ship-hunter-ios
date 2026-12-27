@@ -92,7 +92,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showLaneWaypoints) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Shipping Lane Waypoints Only")
-                            Text("Within 5 nm of a Shipping Lane").font(.footnote).foregroundStyle(.secondary)
+                            Text("Within 1 nm of a Shipping Lane").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     .disabled(s.showWaypoints)
