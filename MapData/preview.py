@@ -1,5 +1,5 @@
 """Draws the map the way the app does (same engine, the app's own files), to look at without an iPad.
-python3 -I preview.py <out.png> <lon> <lat> <zoom> [turn] [night]      needs: pip install pymgl
+python3 -I preview.py <out.png> <lon> <lat> <zoom> [turn] [night] [airspace]      needs: pip install pymgl
 """
 import json,os,re,shutil,sys,tempfile
 from pymgl import Map
@@ -7,7 +7,7 @@ from pymgl import Map
 here = os.path.dirname(os.path.abspath(__file__))
 app = os.path.join(here, '..', 'ShipHunter', 'Map')
 out, lon, lat, zoom = sys.argv[1], *map(float, sys.argv[2:5])
-turn = float(sys.argv[5]) if len(sys.argv) > 5 else 0
+turn = float(sys.argv[5]) if sys.argv[5:] and sys.argv[5] not in ('night', 'airspace') else 0
 night = 'night' in sys.argv
 
 # Like in the built app: every file side by side in a folder with a space in its name.
@@ -33,8 +33,11 @@ for name, day, dark, halo in re.findall(r'Paint\(layer: "(\w+)", day: "(#\w+)", 
 twins = dict(re.findall(r'"(\w+)": "(\w+)"', re.search(r'nightSymbols = \[([^\]]*)\]', swift)[1]))
 for dark, light in twins.items():
     layers[dark]['layout']['visibility'], layers[light]['layout']['visibility'] = ('none', 'visible') if night else ('visible', 'none')
-for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|seamarkLayers|pilotStationLayers|depthLayers|reliefLayers|nightSymbols) = \[([^\]]*)\]', swift))):
+for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|seamarkLayers|pilotStationLayers|airspaceLayers|depthLayers|reliefLayers|nightSymbols) = \[([^\]]*)\]', swift))):
     if name not in layers: print('no such layer in chart-style.json:', name)
+if 'airspace' in sys.argv:   # off to start with
+    for name, l in layers.items():
+        if name.startswith('airspace'): l['layout']['visibility'] = 'visible'
 with Map(json.dumps(style), 744, 1133, 2, lon, lat, zoom, provider=None) as m:
     m.setBearing(turn)
     open(out, 'wb').write(m.renderPNG())

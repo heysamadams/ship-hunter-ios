@@ -11,11 +11,12 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-depth.pmtiles` | Depth lines: 5, 10, 20, 30, 50, 100, 150, 200, 300, 400 m, then every 500 m to 3,000 m | `depth_lines.py`, `deep_lines.py`, `line_zooms.py` |
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
 | `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the pilot boarding stations, lighthouse names, more island names around Prince Rupert, and the names of the official ship anchorages | `marks.py`, `coast_guard.py`, `islands.py`, `anchorages.py`, `boarding.py` |
+| `map-airspace.pmtiles` | Airspace: control zones, restricted and advisory areas, with their names and heights. Off until it's switched on in Settings › Map | `airspace.py` |
 | `map-symbols*` | Buoy, light, marina and anchor symbols (our drawings). Light, rock and wreck symbols also come in a light colour for the night map (`-night`), and yellow buoys at double the detail, because they're drawn bigger | `icons.js` |
 | `noto_sans_regular-*.pbf` | Letters for the names | tiles.versatiles.org |
 
 `python3 -I preview.py out.png -123.25 49.29 10.5 0 night` draws the map from the app's own files with the same engine, and says
-so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
+so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`. Add `airspace` at the end to see the airspace too.
 
 ## Where the data comes from
 
@@ -44,6 +45,8 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`.
 | Kitimat | Pacific Pilotage Authority, Notice to Industry [02/2021](https://www.ppa.gc.ca/standard/pilotage/2026-06/Notice%20to%20Industry_02-2021%20Kitimat%20Anchorages%20%28rev%20Aug%2020%202024%29.pdf), revised 20 August 2024. It says the two aren't designated anchorages: ships wait there for a berth | © Pacific Pilotage Authority. Facts only, as above |
 | Prince Rupert | Prince Rupert Port Authority, [Port Information Guide](https://www.rupertport.com/wp-content/uploads/2026/01/PIG_Port_Information_Guide_2026.pdf), 15 January 2026, section 7.14. The guide of February 2020 has the same positions. There is no number 1 | © Prince Rupert Port Authority. Facts only, as above |
 | The anchorages' codes (E04, VHA, RRA, P08) | Pacific Pilotage Authority: "PPA Short Code" in [BC Locations' Controlling Depths](https://www.ppa.gc.ca/standard/pilotage/2019-07/Web%20Page%20Controlling%20Depths%20and%20Safe%20Operating%20Parameters%20for%20all%20berths%20July%2024%202019.pdf), 24 July 2019, checked against the [assignments](https://www.ppa.gc.ca/vessel-movement-data) of 2023 to 2025. Constance Bank keeps the names of its notice (CB1); that list has COB1. Sand Heads is only S there | © Pacific Pilotage Authority. Facts only, as above |
+| Airspace in Canada | Transport Canada, [Designated Airspace Handbook](https://www.navcanada.ca/en/dah20261224.pdf), TP 1820, issue 325, in effect from 24 December 2026 | © His Majesty the King in Right of Canada, published by NAV CANADA, whose [terms](https://www.navcanada.ca/en/terms-of-use.aspx) allow free non-commercial use with credit and forbid commercial redistribution |
+| Airspace in the U.S. | FAA, 28-day subscription of 24 December 2026: `https://nfdc.faa.gov/webContent/28DaySub/2026-12-24/class_airspace_shape_files.zip` and `aixm5.0.zip` (in it `SaaSubscriberFile.zip`, in that `Saa_Sub_File.zip`) | Public domain |
 | Letters | Noto Sans | SIL Open Font License |
 | Airports and helipads the flight log knows, by code or name (`ShipHunter/Map/landing-places.json`, not on the map) | [OurAirports](https://github.com/davidmegginson/ourairports-data), 26 December 2026 | Public domain. Not checked one by one |
 
@@ -106,6 +109,16 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    python3 -I boarding.py map-marks.pmtiles new-map-marks.pmtiles
    ```
    Steps 7 to 10 can be run again in any order.
+11. **Airspace.** A new handbook comes every 56 days, the next on 18 February 2027; its address has its date, and the FAA's addresses have the same one.
+   Download and unzip the three files above, then
+   ```
+   python3 -I airspace.py dah20261224.pdf <unzipped class_airspace_shape_files> <unzipped Saa_Sub_File> map-airspace.pmtiles airspace.geojson
+   ```
+   It needs pdftotext and pyshp besides shapely, pyproj and tippecanoe, and says so when an arc or a border point doesn't fit. Then change `airspaceEnds`
+   (the day the next handbook comes, which Settings shows) and the date in the credits, both in `Chart.swift`.
+   The map gets what starts at the ground, and every layer of a control zone. The GeoJSON (optional) also has the terminal control areas and
+   the areas higher up. Left out of both: Class E above the ground (transition areas and control area extensions), airways, the interior of B.C.,
+   and two U.S. areas far inland (Okanogan B and R-6714H Yakima).
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
 their place as the name. An official anchorage has the pilots' code as its `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
@@ -113,18 +126,3 @@ filters and zooms together.
 
 The flight log's airports and helipads aren't part of the map. For a newer list, download `airports.csv` from the address in `places.py`, then run
 `python3 -I places.py airports.csv`. Shorter names for the ones used most are in that file.
-
-## Airspace (not in the app yet)
-
-`airspace.py` turns the official lists into one GeoJSON file (190 KB): control zones, terminal control areas, and danger, restricted and
-advisory areas from the B.C. coast to Washington, with their heights and hours. It says so when an arc or a border point doesn't fit.
-```
-python3 -I airspace.py dah20261224.pdf <unzipped class_airspace_shape_files> <unzipped Saa_Sub_File> airspace.geojson
-```
-- Canada: Transport Canada's [Designated Airspace Handbook](https://www.navcanada.ca/en/dah20261224.pdf), TP 1820, issue 325, effective 24 December 2026. A new
-  issue comes every 56 days, the next on 18 February 2027; the address has its date. © His Majesty the King in Right of Canada, published by
-  NAV CANADA, whose [terms](https://www.navcanada.ca/en/terms-of-use.aspx) allow free non-commercial use with credit and forbid commercial redistribution.
-- U.S.: the FAA's 28-day subscription, `https://nfdc.faa.gov/webContent/28DaySub/2026-12-24/class_airspace_shape_files.zip` and `aixm5.0.zip` (in it
-  `SaaSubscriberFile.zip`, in that `Saa_Sub_File.zip`). Public domain.
-- Left out: Class E above the ground (transition areas and control area extensions), airways, and the interior of B.C. Four U.S. areas made of
-  circles aren't read: A-680 Coupeville, and the Okanogan and Roosevelt military areas.

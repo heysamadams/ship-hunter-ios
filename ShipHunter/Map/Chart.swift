@@ -1,6 +1,6 @@
 import Foundation
 
-/// The map itself: our own chart of the BC coast in five files inside the app, so it needs no internet.
+/// The map itself: our own chart of the BC coast in six files inside the app, so it needs no internet.
 /// `chart-style.json` says how they are drawn. How the files are made: MapData/README.md.
 enum Chart {
     /// How far the map zooms in. Lines and names stay sharp all the way.
@@ -16,8 +16,14 @@ enum Chart {
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
         Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
         Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The pilot stations \
-        RSZ, REZ and PTS are estimates from ship tracks by Open Waters AIS. The map and its depths are not for navigation.
+        RSZ, REZ and PTS are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
+        Airspace Handbook, published by NAV CANADA, and from FAA data, both of December 24, 2026. It is not an official copy, and \
+        neither endorses it. The map, its depths and its airspace are not for navigation.
         """
+
+    /// When the next Designated Airspace Handbook replaces the one the map's airspace is from: 0901Z on February 18, 2027. It comes every
+    /// 56 days. A newer one: MapData/README.md, step 11; then change this and the date in the credits.
+    static let airspaceEnds = Date(timeIntervalSince1970: 1_802_941_260)
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
     static let styleURL: URL? = {
@@ -36,6 +42,9 @@ enum Chart {
     static let laneLayers = ["laneZones", "laneEdges", "laneArrows"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
     static let pilotStationLayers = ["pilotStations", "pilotStationNames"]
+    static let airspaceLayers = ["airspaceZones", "airspaceZonesE", "airspaceZoneNames",
+                                 "airspaceRestricted", "airspaceRestrictedArea", "airspaceDanger", "airspaceRestrictedNames",
+                                 "airspaceAdvisory", "airspaceAdvisoryArea", "airspaceAdvisoryNames"]
     /// Layers of dark symbols, and their light twins that take over on the night map.
     static let nightSymbols = ["lights": "lightsNight", "hazards": "hazardsNight"]
     static let depthLayers = ["depthLines", "depthNames"]
@@ -58,6 +67,16 @@ enum Chart {
         Paint(layer: "depthNames", day: "#2F6EA8", night: "#8EC3F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
         Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "airspaceZones", day: "#1F5FBF", night: "#6FB4FF"),
+        Paint(layer: "airspaceZonesE", day: "#1F5FBF", night: "#6FB4FF"),
+        Paint(layer: "airspaceZoneNames", day: "#1F5FBF", night: "#6FB4FF", haloDay: "#EAF2FA", haloNight: "#16202B"),
+        Paint(layer: "airspaceRestricted", day: "#D0281E", night: "#FF7A70"),
+        Paint(layer: "airspaceRestrictedArea", day: "#D0281E", night: "#FF7A70"),
+        Paint(layer: "airspaceDanger", day: "#D0281E", night: "#FF7A70"),
+        Paint(layer: "airspaceRestrictedNames", day: "#D0281E", night: "#FF7A70", haloDay: "#EAF2FA", haloNight: "#16202B"),
+        Paint(layer: "airspaceAdvisory", day: "#B86A00", night: "#F5B04A"),
+        Paint(layer: "airspaceAdvisoryArea", day: "#B86A00", night: "#F5B04A"),
+        Paint(layer: "airspaceAdvisoryNames", day: "#B86A00", night: "#F5B04A", haloDay: "#EAF2FA", haloNight: "#16202B"),
         Paint(layer: "boarding", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "pilotStations", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "pilotStationNames", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),

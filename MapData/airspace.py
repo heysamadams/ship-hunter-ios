@@ -1,15 +1,19 @@
-"""Airspace around the B.C. coast, from the official lists, as one file the app can draw.
-python3 -I airspace.py <dah.pdf> <class_airspace_shape_files folder> <SAA folder> <out.geojson>
-needs: pdftotext, pip install shapely pyproj pyshp
+"""Airspace around the B.C. coast, from the official lists, as the file the app draws.
+python3 -I airspace.py <dah.pdf> <class_airspace_shape_files folder> <SAA folder> <new map-airspace.pmtiles> [everything.geojson]
+needs: pdftotext, pip install shapely pyproj pyshp tippecanoe
+
+The app shows what starts at the ground: control zones with their layers, and restricted, advisory and danger areas (Sam).
+The GeoJSON also has the terminal control areas and what starts higher, with hours and heights.
 """
-import glob,json,math,os,re,subprocess,sys
+import glob,json,math,os,re,subprocess,sys,tempfile
 import xml.etree.ElementTree as ET
 import shapefile
 from pyproj import Geod
-from shapely.geometry import Polygon,box
+from shapely.geometry import Polygon,box,shape
+from shapely.ops import polylabel
 from shapely.validation import make_valid
 
-pdf, faa, saa, out = sys.argv[1:5]
+pdf, faa, saa, out = sys.argv[1:5]; everything = sys.argv[5] if len(sys.argv) > 5 else None
 geod = Geod(ellps='WGS84'); NM = 1852
 area = box(-137, 46.9, -121.3, 55.2)      # the coast; what lies wholly outside is left out
 
@@ -76,7 +80,7 @@ def ring(block, name):
 
 def title(s):
     s = re.sub(r"[A-Za-z']+", lambda m: m[0].capitalize(), s)
-    for a in ('NAS', 'NSA', 'CFB', 'CGAS', 'MOA', 'MTCA', 'TCA'): s = re.sub(rf'\b{a}\b', a, s, flags=re.I)
+    for a in ('OLF', 'NAS', 'NSA', 'CFB', 'CGAS', 'MOA', 'MTCA', 'TCA'): s = re.sub(rf'\b{a}\b', a, s, flags=re.I)
     return re.sub(r'\b(Of|De|For|And)\b', lambda m: m[0].lower(), s).replace('Mcchord', 'McChord')
 features = []
 def add(points, **about):
@@ -117,12 +121,12 @@ for start, stop, what in (('3.1.3 TERMINAL', '3.1.4 CONTROL', 'tca'), ('3.1.4 CO
         about['low'] = feet(low) or 0
         main, *cuts = re.split(r'\nExcluding the class G airspace', body)
         main = main.split('\nNote:')[0]
-        shape = Polygon(ring(main, f'{number} {place}'))
+        whole = Polygon(ring(main, f'{number} {place}'))
         for cut in cuts:                                                   # Class G near the ground under part of a zone
             hole = Polygon(ring(cut, f'{number} {place}, left out')); level = re.search(r'([\d,]+)´', cut)[1].replace(',', '')
-            add(shape.intersection(hole), **{**about, 'floor': level, 'low': int(level)})
-            shape = shape.difference(hole)
-        add(shape, **about)
+            add(whole.intersection(hole), **{**about, 'floor': level, 'low': int(level)})
+            whole = whole.difference(hole)
+        add(whole, **about)
 
 # Danger, restricted and advisory areas (5), and prisons and bases (6.1).
 body = text[text.index('\n5.1 DANGER AREAS'):text.index('\n6.1 VANCOUVER')]
@@ -160,15 +164,74 @@ for f in sorted(glob.glob(os.path.join(saa, '**', '*, WA.xml'), recursive=True))
         name = os.path.basename(f)[:-8]
         for vol in (e for e in space.iter() if tag(e) == 'AirspaceVolume'):
             pts = [tuple(map(float, x.text.split()[:2])) for x in vol.iter() if tag(x) == 'pos']
-            if len(pts) < 3:
-                if any(tag(x) in ('CircleByCenterPoint', 'ArcByCenterPoint') for x in vol.iter()): problems.append(f'{name}: circle not read')
-                continue
+            curves = [tag(x) for x in vol.iter() if tag(x) in ('CircleByCenterPoint', 'ArcByCenterPoint')]
+            if curves == ['CircleByCenterPoint'] and len(pts) == 1: pts = circle(pts[0], float(get(vol, 'radius')))
+            elif curves: problems.append(f'{name}: its arcs are not read, left out'); continue
+            if len(pts) < 3: continue
             low, high = get(vol, 'lowerLimit') or 'GND', get(vol, 'upperLimit') or ''
             level = lambda v, ref: 'FL' + v.lstrip('0') if get(vol, ref) == 'STD' else v.lstrip('0') or None
             low = 0 if low == 'GND' or not int(low) else feet(level(low, 'lowerLimitReference'))
             add(pts, kind='advisory' if name.startswith('A-') or 'MOA' in name else 'danger' if name.startswith('W-') else 'restricted', id=name.split()[0] if '-' in name.split()[0] else '', name=title(re.sub(r'^[A-Z]+-\d+\w* ', '', name)),
                 floor=str(low) if low else None, top=level(high, 'upperLimitReference') if high.isdigit() else None, low=low, us=True)
 
-json.dump({'type': 'FeatureCollection', 'effective': effective, 'next': following, 'features': features}, open(out, 'w'), ensure_ascii=False, separators=(',', ':'))
-print(f'{len(features)} areas, effective {effective}, next issue {following}, {os.path.getsize(out)/1024:.0f} KB')
+print(f'{len(features)} areas, effective {effective}, next issue {following}')
 print('\n'.join(problems) or 'every arc and border point fits')
+if everything:
+    with open(everything, 'w') as f:
+        json.dump({'type': 'FeatureCollection', 'effective': effective, 'next': following, 'features': features}, f, ensure_ascii=False, separators=(',', ':'))
+
+# What the app draws: k says what it is, on a "line" around each area, an "area" to tint, and a "name" inside it.
+short = {'Vancouver Outer Control Zone': 'Vancouver Outer', 'Seattle, Boeing Field/King County Int. Airport': 'Boeing Field', 'Seattle-Tacoma International Airport': 'Seattle-Tacoma'}
+def largest(g): return max(g.geoms, key=lambda x: x.area) if hasattr(g, 'geoms') else g
+def nm2(g): return abs(geod.geometry_area_perimeter(g)[0]) / NM ** 2
+def number(h):                                                             # "3000 AAE" -> "3,000 ft AAE"
+    m = re.match(r'(\d+)(.*)', h)
+    return f'{int(m[1]):,} ft{m[2]}' if m else h
+def span(low, high):
+    if low and high:
+        a, b = number(low), number(high)
+        return f'{a.removesuffix(" ft")} to {b}' if a.endswith(' ft') and b.endswith(' ft') else f'{a} to {b}'
+    return f'to {number(high)}' if high else f'from {number(low)}' if low else 'no upper limit'
+
+drawn = []
+def draw(geometry, **about): drawn.append({'type': 'Feature', 'properties': about, 'geometry': geometry.__geo_interface__})
+def put_name(k, g, text, name):
+    p = polylabel(largest(g), .001)
+    draw(p, k=k, part='name', text=text, name=name)
+
+zones = [(f['properties'], shape(f['geometry'])) for f in features if f['properties']['kind'] == 'zone']
+towered = {p['id'] for p, _ in zones if p.get('us') and p['cls'] != 'E'}
+zones = [(p, g) for p, g in zones if not (p.get('us') and (p['cls'] == 'E' and p['id'] in towered or nm2(g) < 1))]   # Class E while the tower is closed; slivers
+named = {}
+for i, (p, g) in enumerate(zones):                                         # one zone in layers: one name with all of them where they overlap
+    if p.get('us') or not p['floor']: continue
+    for j, (q, h) in enumerate(zones):
+        if q['name'] != p['name'] or q is p or q['floor'] or q['top'].split()[0] != p['floor'].split()[0] or g.intersection(h).area < .5 * h.area: continue
+        named[j] = h, [(q['cls'], None, p['top'])] if q['cls'] == p['cls'] else [(q['cls'], None, q['top']), (p['cls'], p['floor'], p['top'])]
+        rest = g.difference(h.buffer(.001))
+        named[i] = (rest, [(p['cls'], p['floor'], p['top'])]) if rest.area > .1 * g.area else None
+for i, (p, g) in enumerate(zones):
+    k = 'zoneE' if p['cls'] == 'E' else 'zone'
+    draw(g.boundary, k=k, part='line')
+    place = named.get(i, (g, [(p['cls'], p['floor'], p['top'])]))
+    if place:
+        name = short.get(p['name'], p['name'])
+        put_name(k, place[0], '\n'.join([name] + [f'Class {c}' + (f', {span(a, b)}' if a or b else '') for c, a, b in place[1]]), name)
+for f in features:
+    p, g = f['properties'], shape(f['geometry'])
+    if p['kind'] not in ('restricted', 'advisory', 'danger') or p['low'] > 0: continue
+    draw(g.boundary, k=p['kind'], part='line')
+    if p['kind'] != 'danger': draw(g, k=p['kind'], part='area')
+    code = p['id'] + ''.join(f'({u})' for u in p.get('use', ''))
+    hours = ', by NOTAM' if p.get('notam') else ', daylight' if all('daylight' in t for t in p.get('times') or ['']) else ''
+    text = f"{code} {p['name']}".strip() + '\n' + span(None, p['top']) + hours
+    if p.get('higher') and p.get('notam'): text = text.replace(' ft, by', f" or {number(p['higher'])}, by")
+    elif p.get('higher'): text += f"\n{number(p['higher'])} by NOTAM"
+    put_name(p['kind'], g, text, p['name'])
+
+with tempfile.TemporaryDirectory() as folder:
+    lines = os.path.join(folder, 'airspace.geojsonl')
+    with open(lines, 'w') as f: f.writelines(json.dumps(d, ensure_ascii=False) + '\n' for d in drawn)
+    subprocess.run(['tippecanoe', '-q', '-f', '-o', out, '-n', 'Airspace', '-l', 'airspace', '-Z4', '-z12', '-r1', '-pf', '-pk', '-ps', '-A',
+                    f'Airspace: Designated Airspace Handbook, <a href="https://www.navcanada.ca">NAV CANADA</a>, {effective}; FAA', lines], check=True)
+print(f"{sum(d['properties']['part'] == 'line' for d in drawn)} areas in {out}, {os.path.getsize(out)/1024:.0f} KB. In Chart.swift, airspaceEnds is the day of the next issue: {following}")

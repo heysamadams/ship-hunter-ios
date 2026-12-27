@@ -89,6 +89,13 @@ struct SettingsView: View {
                             Text("NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: $s.showAirspace) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Airspace")
+                            Text("Control Zones, Restricted and Advisory Areas").font(.footnote).foregroundStyle(.secondary)
+                            airspaceDate
+                        }
+                    }
                     Toggle("Depth Lines", isOn: $s.showDepth)
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
@@ -356,6 +363,13 @@ struct SettingsView: View {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ship-hunter-settings.json")
         try? settings.exportData().write(to: url)
         exportURL = url
+    }
+
+    /// How long the airspace in the app is good for.
+    private var airspaceDate: some View {
+        let old = Date() >= Chart.airspaceEnds
+        return Text((old ? "Out of Date Since " : "In Effect Until ") + Chart.airspaceEnds.formatted(date: .abbreviated, time: .omitted))
+            .font(.footnote).foregroundStyle(old ? Color.orange : Color.secondary)
     }
 
     /// One short line in everyday iOS wording (Sam): the switch shows on or off, so this only says what it costs or needs.
