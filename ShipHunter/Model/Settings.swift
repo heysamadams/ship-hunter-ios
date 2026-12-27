@@ -53,6 +53,8 @@ final class AppSettings {
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
     /// The timer row and the flight log in gPad. What was logged is in FlightLog.
     var flightTimerOn: Bool { didSet { d.set(flightTimerOn, forKey: "ftimer") } }
+    /// gPad opens on the flight log, which then comes before the writing in its switch (Sam). Off: the writing first.
+    var padLogFirst: Bool { didSet { d.set(padLogFirst, forKey: "padlogfirst") } }
     /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
@@ -96,7 +98,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
+                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer", "padlogfirst"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -138,7 +140,7 @@ final class AppSettings {
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta
+        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; padLogFirst = fresh.padLogFirst; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
@@ -186,6 +188,8 @@ final class AppSettings {
         clockZulu = b("clkz", false)
         scratchpadOn = b("pad", false)
         flightTimerOn = b("ftimer", false)
+        padLogFirst = b("padlogfirst", false)
+        d.removeObject(forKey: "padlog")   // gPad used to open on the side it was left on
         mattsMagenta = b("mattmag", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn

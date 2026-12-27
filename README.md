@@ -86,11 +86,10 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
   Undo takes back the last stroke, erase or clear, Erase shows a circle and removes only what is inside it, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
-- Flight Timer and Log (Settings › Display › Flight Timer and Log, off by default, needs gPad): a row at the bottom of gPad with the local time, an up arrow, a down arrow, Air Time and Cooldown,
-  and a switch at gPad's top left from the writing (Write) to the log (Log). It works the way Sam logs: one up per engine start, and a down for every landing. Staying running, only the next down is tapped.
+- Flight Timer and Log (Settings › Display › Flight Timer and Log, off by default, needs gPad): a switch at gPad's top left between the writing (Write) and the flight log (Log),
+  and under the log a row with the local time, an up arrow, a down arrow, Air Time and Cooldown. gPad Opens On, the setting below it, picks which of the two comes first; the pencil button opens gPad on that one. It works the way Sam logs: one up per engine start, and a down for every landing. Staying running, only the next down is tapped.
   Air Time is started by hand; a down or another tap pauses it. It rolls on through the day, and each landing's line gets the minutes of its own leg. Cooldown counts 30 seconds and means shutting down, so an up is next; another tap puts it back to 30 and takes the shutdown back.
   Flight time is from the up to the last down of a start. The next button to tap is blue. An up that would change the saved one takes two taps.
-  Taps on the row don't count within a second of writing, because a hand may be resting on it.
   The log has a line for each landing: up, down, flt, air, landings, hoists (tap + to add one), starts and location, with the day's totals under them, always in local time. A thick line begins a new start.
   Location fills in by itself: a known helipad, the selected ship if the helicopter is on it, a name typed before for that spot (at a helipad too), a known airport, another big ship, or else the coordinates.
   Airports and helipads show their code (CBC7, CYVR), or their name where they have none.

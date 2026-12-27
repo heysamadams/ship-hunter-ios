@@ -18,15 +18,9 @@ final class Scratchpad {
     private(set) var index = 0
     /// Each page's earlier drawings since the app opened, for Undo. Not saved.
     private var history: [UUID: [PKDrawing]] = [:]
-    @ObservationIgnored private var penAt = Date.distantPast
 
-    /// Writing or erasing until a moment ago. A hand rests on the flight timer under the writing then,
-    /// and lifting it must not count as a tap on Down.
-    var handResting: Bool { abs(penAt.timeIntervalSinceNow) < 1 }
-    func penMoved() { penAt = .now }
-
-    /// gPad opens on the side it was left on: the writing or the flight log.
-    var showsLog = UserDefaults.standard.bool(forKey: "padlog") { didSet { UserDefaults.standard.set(showsLog, forKey: "padlog") } }
+    /// The flight log instead of the writing. The pencil button opens gPad on the one that comes first (Settings › Display › gPad Opens On).
+    var showsLog = false
 
     private struct Saved: Codable { var pages: [Page]; var index: Int }
     /// Before pages (December 2026): one drawing.
@@ -109,11 +103,12 @@ final class Scratchpad {
 }
 
 /// Blank pad over the bottom half of the map. Swipe down on its top bar to close it;
-/// the writing area only ever writes. With the flight timer on, a switch at the top left goes from the writing to the flight log.
+/// the writing area only ever writes. With the flight timer on, a switch at the top left goes between the writing and the flight log.
 struct ScratchpadPanel: View {
     let pad: Scratchpad
     var timer: FlightTimer?      // nil while it is switched off in Settings
     let close: () -> Void
+    @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
     @State private var drag: CGFloat = 0
     @State private var clearArmed = false
@@ -130,9 +125,11 @@ struct ScratchpadPanel: View {
             line
             if let timer, showsLog {
                 FlightLogView(log: timer.log, day: $day, fixing: $fixing)
+                line
+                FlightTimerRow(timer: timer)   // at the bottom, and only under the log (Sam)
             } else {
                 ZStack {
-                    PadCanvas(page: pad.page, erasing: erasing, penMoved: { pad.penMoved() }) { pad.wrote($0) }
+                    PadCanvas(page: pad.page, erasing: erasing) { pad.wrote($0) }
                     if pad.isEmpty {
                         Text("Write With a Finger or Apple Pencil")
                             .font(.system(size: 18, weight: .semibold))
@@ -140,10 +137,6 @@ struct ScratchpadPanel: View {
                             .allowsHitTesting(false)
                     }
                 }
-            }
-            if let timer {
-                line
-                FlightTimerRow(timer: timer) { pad.handResting }   // at the bottom (Sam, 2026-12-26)
             }
         }
         .background {
@@ -174,9 +167,7 @@ struct ScratchpadPanel: View {
             if let timer, showsLog, timer.log.leg(fixing) != nil {
                 LandingHeader(log: timer.log, day: day, fixing: $fixing)
             } else {
-                if timer != nil {
-                    PadSwitch(choices: [("Write", 62), ("Log", 52)], picked: showsLog ? 1 : 0) { pad.showsLog = $0 == 1; erasing = false; clearArmed = false }
-                }
+                if timer != nil { sideSwitch }
                 if let timer, showsLog {
                     FlightLogHeader(log: timer.log, day: $day)
                 } else {
@@ -207,6 +198,15 @@ struct ScratchpadPanel: View {
         // Back to the pen on another page, and when there is nothing left to erase.
         .onChange(of: pad.page.id) { _, _ in erasing = false }
         .onChange(of: pad.isEmpty) { _, empty in if empty { erasing = false } }
+    }
+
+    /// Write and Log, in the order picked in Settings (Sam).
+    private var sideSwitch: some View {
+        let logFirst = settings.padLogFirst, write = (name: "Write", width: CGFloat(62)), log = (name: "Log", width: CGFloat(52))
+        return PadSwitch(choices: logFirst ? [log, write] : [write, log], picked: showsLog == logFirst ? 0 : 1) {
+            pad.showsLog = ($0 == 0) == logFirst
+            erasing = false; clearArmed = false
+        }
     }
 
     /// Top left: + adds a page; with more than one page, arrows turn them.
@@ -278,7 +278,6 @@ private struct PadCanvas: UIViewRepresentable {
     /// Passed as a value, so SwiftUI updates the canvas after Undo, Clear and a page turn.
     let page: Scratchpad.Page
     let erasing: Bool
-    let penMoved: () -> Void     // a stroke starts or ends, or the eraser moves
     let wrote: (PKDrawing) -> Void
     /// Across, in points: about 23 mm on an iPad mini, a bit bigger than a thumb (Sam, 2026-12-25).
     static let circle: CGFloat = 150
@@ -350,7 +349,6 @@ private struct PadCanvas: UIViewRepresentable {
         }
 
         private func erase(_ phase: EraseTouch.Phase, _ at: CGPoint, _ v: FittingCanvas) {
-            parent.penMoved()
             // The pad's own coordinates: the writing can be zoomed out to fit.
             let k = v.zoomScale
             let p = CGPoint(x: at.x / k, y: at.y / k)
@@ -384,11 +382,8 @@ private struct PadCanvas: UIViewRepresentable {
             if eraser == nil, v.drawing != parent.page.ink { parent.wrote(v.drawing) }
         }
 
-        func canvasViewDidBeginUsingTool(_ v: PKCanvasView) { parent.penMoved() }
-
         /// After a Pencil stroke, a resting palm is ignored until the Pencil has been idle for 30 s.
         func canvasViewDidEndUsingTool(_ v: PKCanvasView) {
-            parent.penMoved()
             guard pencilUsed else { return }
             pencilUsed = false
             v.drawingPolicy = .pencilOnly

@@ -59,7 +59,10 @@ struct MapScreen: View {
 
     private func setPad(_ open: Bool, _ geo: GeometryProxy) {
         guard open != padOpen else { return }
-        if open { padShift = (geo.size.height / 2 - cover(geo)) / 2 }
+        if open {
+            padShift = (geo.size.height / 2 - cover(geo)) / 2
+            store.scratchpad.showsLog = settings.padLogFirst
+        }
         withAnimation(.snappy(duration: 0.28)) { padOpen = open }
         store.map.shiftUp(by: open ? padShift : -padShift)
     }
