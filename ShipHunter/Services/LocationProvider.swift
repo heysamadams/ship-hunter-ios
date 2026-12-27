@@ -28,6 +28,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
     var status: CLAuthorizationStatus { lm.authorizationStatus }
+    /// Can be hours old, or nil when Location is off.
+    var lastPlace: CLLocationCoordinate2D? { lm.location?.coordinate }
 
     private let lm = CLLocationManager()
     private var running = false

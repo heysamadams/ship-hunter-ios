@@ -48,6 +48,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Settings › Map › Pilot Stations hides all of these; NTS stays.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
+- The map opens where the iPad is: where iOS last knew it to be, then the first GPS position, or over YVR when there is neither. Moving the map or picking a ship before that keeps it there.
+  Coming back to the app after more than an hour counts as opening it again.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
   The compass button switches between Track Up and North Up.
 - Everything that floats over the map is Apple's Liquid Glass (iPadOS 26; a drawn look before that): the bars, pills, buttons, pop-ups and gPad.
@@ -73,6 +75,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
   Under SOG, beside the true pills: the Station button. It lists the pilot stations within 100 nm of the ship, nearest first (up to 200 nm where there is none that near, as in Kitimat).
   Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"); tap it to pick another or None. The app remembers the pick for the last 100 ships.
+  With TAZ picked, an outbound ship that has passed it switches to RSZ by itself, after a minute. No other station does that.
   The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
   New stations only need a line in `boarding.json`.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.

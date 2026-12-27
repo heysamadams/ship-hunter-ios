@@ -83,6 +83,7 @@ final class AppStore {
         guard let d = UserDefaults.standard.data(forKey: "stationpicks") else { return [] }
         return (try? JSONDecoder().decode([StationPick].self, from: d)) ?? []
     }()
+    @ObservationIgnored private var stationPassed: [Int: Date] = [:]     // since when a ship looks to be past the station picked for it
     var log: [LogEntry] = []
     var logCounts: [Source: Int] = [.ais: 0, .cell: 0]
 
@@ -106,6 +107,7 @@ final class AppStore {
     @ObservationIgnored private var streamLive = false
     @ObservationIgnored private var cellLastUp: Date?      // last second the internet stream was answering
     @ObservationIgnored private var startedAt = Date()
+    @ObservationIgnored private var leftAt = Date()
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
     /// Names, types and lengths already heard, kept when a ship leaves the area so it comes back named.
@@ -132,6 +134,7 @@ final class AppStore {
     init() {
         flightTimer = FlightTimer(settings: settings)
         findLandings()
+        map.store = self     // before the map is made: it asks where to open
     }
 
     /// The flight log asks where the helicopter is when Down is tapped.
@@ -146,7 +149,6 @@ final class AppStore {
         guard !started else { return }
         started = true
         startedAt = Date()
-        map.store = self
         receiver.onLine = { [weak self] in self?.handle(line: $0) }
         receiver.onState = { [weak self] st in
             guard let self else { return }
@@ -186,6 +188,7 @@ final class AppStore {
         switch phase {
         case .background:
             inBackground = true
+            leftAt = Date()
             // Not staying awake: hang up now. iOS suspends the app within seconds, and a suspended iPad would
             // keep one of the hunter's 4 connections without reading it.
             if !staysAwake { receiverPaused = true; receiver.stop() }
@@ -203,6 +206,7 @@ final class AppStore {
                 restartReceiver()
             }
             if wasAway {
+                if Date().timeIntervalSince(leftAt) > 3600 { map.opensHere = true }   // iOS keeps the app for days: that is opening it again
                 location.wake()
                 map.refreshShips()
                 map.ownShipMoved()
@@ -251,6 +255,9 @@ final class AppStore {
     }
 
     func restartLocation() { location.start(demo: settings.demoMode) }
+
+    /// Where the map opens until the GPS has a position: where iOS last knew the iPad to be.
+    var lastPlace: CLLocationCoordinate2D? { settings.demoMode ? nil : location.lastPlace }
 
     // MARK: - Breadcrumb trails
 
@@ -393,7 +400,7 @@ final class AppStore {
         if cellStream.isUp { cellLastUp = Date() }
         tick = Date()
         flushCell()
-        if Int(tick.timeIntervalSince1970) % 3 == 0 { lookUpMissingNames() }
+        if Int(tick.timeIntervalSince1970) % 3 == 0 { lookUpMissingNames(); followStations() }
         cellDiag = cellStream.diag
         // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"; big ships at anchor stay longer
         let cellMaxAge = Double(settings.cellMaxAgeMin) * 60
@@ -615,6 +622,7 @@ final class AppStore {
     private func handle(me new: OwnShip) {
         let newFix = me?.time != new.time      // between GPS fixes only the heading changes
         me = new
+        if newFix { map.open(at: new.coord) }
         if newFix, settings.heliTrailOn { heliTrail.take(new) }
         map.ownShipMoved()
         if newFix { map.refreshTrails() }
@@ -625,6 +633,7 @@ final class AppStore {
     func select(_ id: Int?) {
         selectedID = id
         if let id {
+            map.opensHere = false
             recent.removeAll { $0 == id }
             recent.insert(id, at: 0)
             if recent.count > 20 { recent.removeLast() }
@@ -697,10 +706,26 @@ final class AppStore {
 
     /// Remembered for the last 100 ships, so it's still there when you come back to one.
     func pickStation(_ code: String?, for ship: Int) {
+        // Picked for a ship that is past it already: the next one right away.
+        let next = ships[ship].flatMap { s in PilotStation.all.first { $0.code == code }.flatMap { StationAhead.next(after: $0, for: s) } }
+        let code = next?.code ?? code
         stationPicks.removeAll { $0.ship == ship }
         if let code { stationPicks.insert(StationPick(ship: ship, station: code), at: 0) }
         if stationPicks.count > 100 { stationPicks.removeLast(stationPicks.count - 100) }
         if let d = try? JSONEncoder().encode(stationPicks) { UserDefaults.standard.set(d, forKey: "stationpicks") }
+    }
+
+    /// Tango Alpha becomes Race Rocks South once the ship has passed it (Sam). It has to look that way for a minute, so one turn doesn't do it.
+    private func followStations() {
+        for p in stationPicks where StationAhead.after[p.station] != nil {
+            guard let s = ships[p.ship], let r = s.report, let station = pickedStation(for: p.ship), let next = StationAhead.next(after: station, for: s) else {
+                stationPassed[p.ship] = nil
+                continue
+            }
+            let since = stationPassed[p.ship] ?? r.time
+            stationPassed[p.ship] = since
+            if r.time.timeIntervalSince(since) >= 60 { stationPassed[p.ship] = nil; pickStation(next.code, for: p.ship) }
+        }
     }
 
     private func persistMarks() {

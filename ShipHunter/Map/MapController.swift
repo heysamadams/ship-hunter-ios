@@ -27,6 +27,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
     var topInset: CGFloat = 0        // how much of the map the top bars cover
     var markToShow: SavedTime?
+    var opensHere = true             // the map still has to go to where the iPad is
 
     var centre: CLLocationCoordinate2D? { mapView?.centerCoordinate }
 
@@ -41,7 +42,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         mv.showsScale = false
         mv.automaticallyAdjustsContentInset = false
         mv.isPitchEnabled = false
-        mv.setCenter(CLLocationCoordinate2D(latitude: 49.1939, longitude: -123.1844), zoomLevel: 11, animated: false)  // YVR
+        mv.setCenter(store?.lastPlace ?? CLLocationCoordinate2D(latitude: 49.1939, longitude: -123.1844), zoomLevel: 11, animated: false)  // else YVR
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         tap.delegate = self
         for g in mv.gestureRecognizers ?? [] where (g as? UITapGestureRecognizer)?.numberOfTapsRequired == 2 {
@@ -469,6 +470,16 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     // MARK: - Camera helpers
 
+    /// The app opens where you are (Sam): the first position moves the map there, once. Not when it was moved before that, or a ship was picked.
+    func open(at here: CLLocationCoordinate2D) {
+        guard opensHere, let mv = mapView, let store else { return }
+        opensHere = false
+        guard !store.followMe, store.followShipID == nil else { return }
+        ignoreRegionChange = true
+        mv.setCenter(here, zoomLevel: mv.zoomLevel, direction: mv.direction, animated: false)
+        ignoreRegionChange = false
+    }
+
     func zoom(by d: Double) {
         guard let mv = mapView else { return }
         mv.setZoomLevel(min(Chart.zoomRange.upperBound, max(Chart.zoomRange.lowerBound, mv.zoomLevel + d)), animated: true)
@@ -484,6 +495,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     /// Brings a place to the middle of the open part of the map, between the top bars and the ship panel.
     func show(_ coord: CLLocationCoordinate2D, minZoom: Double = 12) {
+        opensHere = false
         // A ship picked just now still has to open its row and panel, so wait until it's known how much they cover.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, let mv = self.mapView else { return }
@@ -516,6 +528,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
         guard !ignoreRegionChange else { return }
+        if reason.contains(.gesturePan) || reason.contains(.gesturePinch) { opensHere = false }
         // While locating, only a long drag counts as a pan: see shouldChangeFrom below.
         if reason.contains(.gesturePan), store?.followMe != true { store?.userPanned() }
     }

@@ -53,10 +53,25 @@ struct StationAhead {
     /// the course was more than 100° off the way for 0.5% of the time before the ship came to a station, and for 99% of it afterwards.
     func hours(for ship: Ship) -> Double? {
         guard let r = ship.report, r.sog >= 1 else { return nil }
-        if let cog = r.cog {
-            let off = Nav.norm(Nav.bearing(r.coord, next) - cog)
-            if min(off, 360 - off) > 100 { return nil }
-        }
+        if let off = off(r), off > 100 { return nil }
         return max(0, nm / r.sog - ship.age / 3600)   // it has kept going since it was last heard
+    }
+
+    /// Degrees between the ship's course and the way there.
+    private func off(_ r: Report) -> Double? {
+        r.cog.map { let d = Nav.norm(Nav.bearing(r.coord, next) - $0); return min(d, 360 - d) }
+    }
+
+    /// An outbound ship that has passed Tango Alpha goes on to Race Rocks South (Sam). Only there: a ship past any other station keeps it, with a dash.
+    static let after = ["TAZ": "RSZ"]
+
+    /// The station the ship goes on to, once it has passed the picked one: it's on the way between the two, over a mile along, heading away from the first
+    /// and for the second. At 8 knots or more, as inbound ships turn around slowly off Victoria to meet their pilot. Against real tracks of about 50 trips
+    /// (ship-ways/taz3.py) every outbound ship switched and no inbound one did.
+    static func next(after picked: PilotStation, for ship: Ship, stations: [PilotStation] = PilotStation.all, ways: ShipWays = .shared) -> PilotStation? {
+        guard let code = after[picked.code], let then = stations.first(where: { $0.code == code }), let r = ship.report, r.sog >= 8,
+              let back = to(picked, from: r.coord, ways: ways), let on = to(then, from: r.coord, ways: ways), let whole = to(then, from: picked.coord, ways: ways),
+              on.nm < whole.nm - 1, back.nm + on.nm < whole.nm + 3, let away = back.off(r), away > 100, let toward = on.off(r), toward < 80 else { return nil }
+        return then
     }
 }
