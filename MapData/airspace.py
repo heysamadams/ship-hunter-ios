@@ -193,7 +193,8 @@ drawn = []
 def draw(geometry, **about): drawn.append({'type': 'Feature', 'properties': about, 'geometry': geometry.__geo_interface__})
 def put_name(k, g, text, name):
     p = polylabel(largest(g), .001)
-    draw(p, k=k, part='name', text=text, name=name)
+    first, more = text.split('\n', 1)                                      # code and name, then heights and hours in smaller letters
+    draw(p, k=k, part='name', text=first, more=more, name=name)
 
 zones = [(f['properties'], shape(f['geometry'])) for f in features if f['properties']['kind'] == 'zone']
 towered = {p['id'] for p, _ in zones if p.get('us') and p['cls'] != 'E'}
