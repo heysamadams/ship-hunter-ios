@@ -16,7 +16,7 @@ enum Chart {
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
         Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
         Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The pilot stations \
-        RSZ, REZ and PTS are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
+        RSZ, REZ and PTS, and the line to Prince Rupert, are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
         Airspace Handbook, published by NAV CANADA, and from FAA data, both of December 24, 2026. It is not an official copy, and \
         neither endorses it. The map, its depths and its airspace are not for navigation.
         """
@@ -35,7 +35,7 @@ enum Chart {
     }()
 
     /// What each switch in Settings › Map shows and hides. The helicopter boarding station NTS has none, so it always shows (Sam).
-    static let laneLayers = ["laneZones", "laneEdges", "laneArrows"]
+    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "shipRoutes"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
     static let pilotStationLayers = ["pilotStations", "pilotStationNames"]
     static let airspaceLayers = ["airspaceZones", "airspaceZonesE", "airspaceZoneNames",
@@ -63,6 +63,7 @@ enum Chart {
         Paint(layer: "depthNames", day: "#2F6EA8", night: "#8EC3F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
         Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "shipRoutes", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "airspaceZones", day: "#1F5FBF", night: "#6FB4FF"),
         Paint(layer: "airspaceZonesE", day: "#1F5FBF", night: "#6FB4FF"),
         Paint(layer: "airspaceZoneNames", day: "#1F5FBF", night: "#6FB4FF", haloDay: "#EAF2FA", haloNight: "#16202B"),
