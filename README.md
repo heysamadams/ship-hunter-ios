@@ -53,7 +53,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Handbook and the FAA. Settings › Map › Airspace, off by default. It is for reference only (Sam), so the app doesn't
   say when a newer handbook is out. Putting one in is step 11 of [MapData/README.md](MapData/README.md).
   Aviation waypoints: small teal dashed circles from zoom 9, like the buoys, with names from 10 in the buoys' text size and codes from 12, picked from Sam's list of VFR checkpoints. 80 are over water, islands or the shore;
-  the 52 inland ones are left out. Settings › Map › Aviation Waypoints shows them all, Shipping Lane Waypoints Only just the 20 within 1 nm of the edge of a lane.
+  the 52 inland ones are left out. Settings › Map › Aviation Waypoints shows them all, Shipping Lane Waypoints Only just the 25 within 1.5 nm of the edge of a lane.
   Both are off by default. Step 12 of [MapData/README.md](MapData/README.md) says how they are picked.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.

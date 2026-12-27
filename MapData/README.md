@@ -12,7 +12,7 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
 | `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the pilot boarding stations, lighthouse names, more island names around Prince Rupert, and the names of the official ship anchorages | `marks.py`, `coast_guard.py`, `islands.py`, `anchorages.py`, `boarding.py` |
 | `map-airspace.pmtiles` | Airspace: control zones, restricted and advisory areas, with their names and heights. Off until it's switched on in Settings › Map | `airspace.py` |
-| `../waypoints.json` | Aviation waypoints, with `lane` for those within 1 nm of a shipping lane. Off until switched on in Settings › Map | `waypoints.py` |
+| `../waypoints.json` | Aviation waypoints, with `lane` for those within 1.5 nm of a shipping lane. Off until switched on in Settings › Map | `waypoints.py` |
 | `map-symbols*` | Buoy, light, marina, anchor and waypoint symbols (our drawings). Light, rock and wreck symbols also come in a light colour for the night map (`-night`), and yellow buoys at double the detail, because they're drawn bigger | `icons.js` |
 | `noto_sans_regular-*.pbf` | Letters for the names | tiles.versatiles.org |
 
@@ -131,7 +131,7 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    ```
    It keeps what is over water, on an island, or on the shore: within 0.5 nm of the sea on the mainland or Vancouver Island. Richmond and Sea Island count as mainland.
    91 Interchange is that close too, but it is a road junction, so it is left out by name (`INLAND`). It prints each distance to the edge of the nearest lane;
-   1.0 nm after rounding to a tenth still counts as near. Run it again when the lanes on the map change.
+   1.5 nm after rounding to a tenth still counts as near. Run it again when the lanes on the map change.
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
 their place as the name. An official anchorage has the pilots' code as its `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their
