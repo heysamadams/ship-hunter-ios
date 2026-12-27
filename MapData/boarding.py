@@ -4,8 +4,7 @@ needs: pip install pmtiles mapbox-vector-tile
 
 ../ShipHunter/Map/boarding.json, which the app reads too (the Station button), holds them under the pilots' codes, with the
 position as the source prints it: north, then west, in degrees, minutes and seconds. A helicopter's station has a bigger circle
-than a pilot boat's. "approximate" is for one without a published position: ours comes from where the tankers were when their
-pilots left, and the map says so.
+than a pilot boat's. Which ones have no published position, and where ours come from: README.md.
 Running it again replaces the ones on the map.
 """
 import json, math, os, sys
@@ -59,7 +58,6 @@ def main(marks, out):
             for feature in [f for f in layer.features if kind(layer, f) in ours]: layer.features.remove(feature)
     for s in added:
         mark, title, radius, first_zoom = (HELICOPTER_ALWAYS if s.get('always') else HELICOPTER) if s.get('helicopter') else BOAT
-        if s.get('approximate'): title += ' (Approx.)'
         ring = circle(s['lat'], s['lon'], radius)
         for z in range(first_zoom, header['max_zoom'] + 1):
             spots = [place(*p, z) for p in ring]
