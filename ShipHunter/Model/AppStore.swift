@@ -92,7 +92,6 @@ final class AppStore {
     struct ShipHistory { var mmsi: Int; var hours: Int; var points: [TrailPoint]; var kinds: Set<String>; var fetched: Date }
     var shipHistory: ShipHistory?
     @ObservationIgnored private var heliTrail = FlightTrail()
-    @ObservationIgnored private var cooldownSeen: Date?
     @ObservationIgnored private var shipTrails: [Int: Trail] = [:]
     @ObservationIgnored private var historyTask: Task<Void, Never>?
     @ObservationIgnored private var trailSaved = Date()
@@ -250,10 +249,7 @@ final class AppStore {
         }
     }
 
-    func restartLocation() {
-        let last = heliTrail.trail.lastHeard
-        location.start(demo: settings.demoMode, flyingAt: last > 0 ? Date(timeIntervalSince1970: last) : nil)
-    }
+    func restartLocation() { location.start(demo: settings.demoMode) }
 
     // MARK: - Breadcrumb trails
 
@@ -280,21 +276,12 @@ final class AppStore {
         map.refreshTrails()
     }
 
-    /// On a long flight the oldest of the helicopter's breadcrumbs clear by themselves, on the iPad too, not just on the map.
+    /// The helicopter's breadcrumbs clear by themselves, on the iPad too, not just on the map.
     func clearOldBreadcrumbs() { heliTrail.trim(before: Date().timeIntervalSince1970 - Double(settings.heliTrailHours) * 3600) }
-
-    /// Sam's signal for shutting down. Once it's done, not when it's tapped: until then it can be taken back.
-    private func noteCooldown() {
-        guard settings.flightTimerOn, let c = flightTimer.cooldownStart, c != cooldownSeen else { return }
-        let since = tick.timeIntervalSince(c) - Double(FlightTimer.cooldownSeconds)
-        guard since >= 0 else { return }
-        cooldownSeen = c
-        if since < 60 { location.shutDown() }   // not an old one, from before the app was started
-    }
 
     private func saveHeliTrail() {
         trailSaved = Date()
-        if settings.heliTrailOn && !settings.demoMode && heliTrail.flying { heliTrail.trail.saveHelicopter() }
+        if settings.heliTrailOn && !settings.demoMode { heliTrail.trail.saveHelicopter() }
     }
 
     private func recordTrail(_ id: Int, _ r: Report?) {
@@ -318,8 +305,8 @@ final class AppStore {
         }
     }
 
-    /// The trails to draw now. The helicopter's shows all through the flight, a ship's while that ship is selected (Sam).
-    var heliTrailPoints: [TrailPoint] { settings.heliTrailOn ? heliTrail.points : [] }
+    /// The trails to draw now. The helicopter's always shows, a ship's while that ship is selected (Sam).
+    var heliTrailPoints: [TrailPoint] { settings.heliTrailOn ? heliTrail.trail.all : [] }
     var shipTrailPoints: [TrailPoint] {
         guard settings.shipTrailOn, let id = selectedID else { return [] }
         let own = shipTrails[id]?.all ?? []
@@ -407,7 +394,6 @@ final class AppStore {
         }
         if shipTrails.count > ships.count { shipTrails = shipTrails.filter { ships[$0.key] != nil } }
         clearOldBreadcrumbs()
-        noteCooldown()
         if Date().timeIntervalSince(trailSaved) > 60 { saveHeliTrail() }
         if gpsLost != gpsWasLost { gpsWasLost = gpsLost; map.refreshOverlays() }
         map.refreshShips()
@@ -619,11 +605,7 @@ final class AppStore {
     private func handle(me new: OwnShip) {
         let newFix = me?.time != new.time      // between GPS fixes only the heading changes
         me = new
-        if newFix || new.flying != heliTrail.flying, settings.heliTrailOn {
-            let had = heliTrail.trail.lastHeard > 0
-            heliTrail.take(new)
-            if had, !heliTrail.flying, !settings.demoMode { Trail.eraseHelicopter() }   // the flight is over
-        }
+        if newFix, settings.heliTrailOn { heliTrail.take(new) }
         map.ownShipMoved()
         if newFix { map.refreshTrails() }
     }

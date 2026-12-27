@@ -323,7 +323,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     static let shipTrailColor = "#5AB0FF"     // light blue (Sam)
     static let heliTrailColor = "#2FE929"     // ForeFlight's green, from Sam's screenshot (Sam)
 
-    /// The helicopter's trail ends at the helicopter and shows while it flies. The ship's ends at the ship and shows while that ship is selected.
+    /// The helicopter's trail always shows. A ship's ends at the ship and shows while that ship is selected.
     func refreshTrails() {
         guard let store, !store.inBackground, let trailSrc else { return }
         var lines: [MLNPolylineFeature] = []

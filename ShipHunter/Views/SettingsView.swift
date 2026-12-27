@@ -144,7 +144,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Helicopter Breadcrumbs")
-                            Text("Show While Flying, From 30 ft Until Shutdown").font(.footnote).foregroundStyle(.secondary)
+                            Text("Start Above 5 kn, Pause Below 5 kn").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
