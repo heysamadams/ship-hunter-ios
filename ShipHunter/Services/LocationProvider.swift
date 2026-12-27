@@ -11,7 +11,9 @@ struct OwnShip {
     var heading: Double?   // true direction from HeadingTracker (GPS course, gyro in a hover); nil = unknown
     var groundSpeed: Double?  // kn; nil = unknown (moving but GPS speed unreliable)
     var time: Date
-    var flying = false        // above 30 ft, see FlightDetector
+    var flying = false        // from 30 ft to the shutdown, see FlightDetector
+    var upSince: Date?        // when it came above 30 ft
+    var sharp = true          // the GPS knows the place and the speed; false for a guess, as indoors
 }
 
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
@@ -74,7 +76,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         lm.startUpdatingLocation()
     }
 
-    func start(demo: Bool) {
+    /// `flyingAt`: the app was restarted, and the helicopter was flying then.
+    func start(demo: Bool, flyingAt: Date? = nil) {
         stop()
         running = true
         isDemo = demo
@@ -88,6 +91,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             onUpdate?(flight.step(dt: 0))
         } else {
             steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
+            flight30 = flyingAt.map(FlightDetector.init(flyingAt:)) ?? FlightDetector()
             startGyro()
             startAltimeter()
         }
@@ -111,6 +115,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] m, _ in
             guard let self, let m else { return }
             self.dir.gyro(m, at: Date())
+            let a = m.userAcceleration
+            self.sense { $0.shake(a.x, a.y, a.z, at: Date()) }
             // Re-send between GPS fixes so the map and helicopter turn smoothly in a hover.
             guard let d = self.dir.value, let f = self.lastFix else { return }
             if let s = self.lastSentDir, abs(Nav.norm(d - s + 180) - 180) < 1 { return }
@@ -119,21 +125,31 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    /// Climb since lift-off, for the breadcrumbs. iOS asks for Motion & Fitness once; if refused, GPS altitude is used instead.
+    /// The climb at lift-off, for the breadcrumbs. iOS asks for Motion & Fitness once; if refused, GPS altitude is used instead.
     private func startAltimeter() {
-        flight30 = FlightDetector()
         pressureWorks = false
         guard CMAltimeter.isRelativeAltitudeAvailable() else { return }
         altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in
             guard let self, let d else { return }
             if !self.pressureWorks { self.pressureWorks = true; self.flight30.newSensor() }   // its zero isn't the GPS's
-            self.flight30.height(d.relativeAltitude.doubleValue, at: Date())
+            self.sense { $0.height(d.relativeAltitude.doubleValue, at: Date()) }
         }
     }
 
+    /// The end of a flight can come while the GPS is silent, in a hangar.
+    private func sense(_ reading: (inout FlightDetector) -> Void) {
+        let was = flight30.flying
+        reading(&flight30)
+        if flight30.flying != was, let f = lastFix { send(f) }
+    }
+
+    /// gPad's cooldown is done: the helicopter is shut down.
+    func shutDown() { sense { $0.shutDown(at: Date()) } }
+
     private func send(_ f: SteadyFix.Fix) {
         lastSentDir = dir.value; lastSentAt = Date()
-        onUpdate?(OwnShip(coord: f.coord, track: dir.value, heading: dir.value, groundSpeed: f.kn, time: f.time, flying: flight30.flying))
+        onUpdate?(OwnShip(coord: f.coord, track: dir.value, heading: dir.value, groundSpeed: f.kn, time: f.time, flying: flight30.flying,
+                          upSince: flight30.upSince, sharp: f.kn != nil && f.acc <= SteadyFix.movingAcc))
     }
 
     func stop() {
@@ -151,7 +167,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             guard let fix = steady.take(l) else { continue }
             if fix.gpsTrack, let t = fix.track { dir.gps(t) }
             if !pressureWorks, l.verticalAccuracy > 0, l.verticalAccuracy <= 8 { flight30.height(l.altitude, at: Date()) }
-            flight30.speed(fix.kn)
+            flight30.speed(fix.kn, at: Date())
             lastFix = fix
             send(fix)
         }

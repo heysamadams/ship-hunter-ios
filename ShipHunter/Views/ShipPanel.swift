@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Bottom ship panel: grab bar, then ship icon, name and the X, then the age with its source (AIS/CELL) and the ship's HDG, COG and SOG.
 /// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with Settings › Display › Show True Headings): then a T pill sits under each M pill.
-/// Under SOG, in the corner the T pills leave open, the Station button: pick a pilot station, and how long until the ship is there takes its place (Sam).
+/// With them, under SOG, comes the Station button: pick a pilot station, and how long until the ship is there takes its place (Sam).
 /// The ship's status, over a smaller line with where it comes from and goes to or the anchorage it's in, can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
 struct ShipPanel: View {
@@ -64,7 +64,7 @@ struct ShipPanel: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, 16)   // like the side margins; 132 pt in all, 186 with true or a station
+        .padding(.bottom, 16)   // like the side margins; 132 pt in all, 186 with true
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
@@ -85,13 +85,14 @@ struct ShipPanel: View {
         }
         .animation(.snappy(duration: 0.2), value: store.showStations)
         .animation(.snappy(duration: 0.28), value: picked?.code)
+        .onChange(of: showTrue) { _, _ in store.showStations = false }
         .onDisappear { store.showStations = false }
     }
 
     private var stations: [StationAhead] { StationAhead.around(ship) }
     private var picked: PilotStation? { store.pickedStation(for: ship.id) }
-    /// Beside the T pills, where it takes no extra room. A station that is picked always shows. No button where there are no stations.
-    private var stationShows: Bool { picked != nil || (showTrue && !stations.isEmpty) }
+    /// Only beside the T pills, where it takes no extra room (Sam). No button where there are no stations.
+    private var stationShows: Bool { showTrue && (picked != nil || !stations.isEmpty) }
 
     /// The Station button, or once a station is picked, its code and how long until the ship is there. A tap on that opens the list again.
     @ViewBuilder private func station(_ f: Fmt, _ size: ReadingSize, _ ink: ReadingInk) -> some View {

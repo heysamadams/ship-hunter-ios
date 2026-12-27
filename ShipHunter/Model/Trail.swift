@@ -22,9 +22,9 @@ struct Trail: Codable {
     var gapAfter: Double        // seconds of silence that break the line
     private(set) var points: [TrailPoint] = []
     private var pending: [TrailPoint] = []  // heard since the last kept point
-    private var lastHeard: Double = 0
+    private(set) var lastHeard: Double = 0
 
-    /// Helicopter: every GPS fix, so a 2 minute hole means it was on the ground or the app wasn't running.
+    /// Helicopter: every good GPS position, so a 2 minute hole means there was no GPS or the app wasn't running.
     static var helicopter: Trail { Trail(tolerance: 10, gapAfter: 120) }
     /// Ships report every few seconds to every few minutes, and can be out of range for a while.
     static var ship: Trail { Trail(tolerance: 15, gapAfter: 1800) }

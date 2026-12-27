@@ -90,11 +90,13 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Location fills in by itself: the selected ship if the helicopter is on it, a name typed before for that spot, a known airport or helipad, another big ship, or else the coordinates.
   Tap a line to correct or delete it. Arrows go to earlier days, and Share sends the day as a table for Numbers or Excel. The log stays on the iPad; a Demo Flight has its own, which isn't kept.
 - Keep Screen On.
-- Breadcrumbs (Settings › Breadcrumbs, both off by default), only drawn while a ship is selected:
-  - Helicopter (green): starts 30 ft above where it was standing, also in a hover at 0 kn, and stops after 5 minutes standing still. Each breadcrumb
-    clears after 1, 2, 4 or 6 hours (4 to start with). The iPad's pressure sensor measures the climb (iOS asks for Motion & Fitness once; without it, GPS altitude is used),
-    and 40 kn always counts as flying. Stored only on the iPad; switching them off erases them.
-  - Selected ship (light blue): 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
+- Breadcrumbs (Settings › Breadcrumbs, both off by default):
+  - Helicopter (green): one flight at a time, with or without a ship selected. It starts 30 ft above the ground, also in a hover at 0 kn. The iPad's pressure sensor measures the climb
+    (iOS asks for Motion & Fitness once; without it, GPS altitude is used), and it has to be steeper than a road. 70 kn always counts as flying. It ends with the engine off, which the iPad
+    feels: a minute at one place without shaking. So does gPad's cooldown, 15 minutes at one place, or the helicopter standing still when the app comes back after 10 minutes. Landing with
+    the rotor turning is the same flight. Then the breadcrumbs are gone, and the next flight starts on a clean map. On a long flight each one clears after 1, 2, 4 or 6 hours (4 to start with).
+    Positions the iPad only guesses, as indoors, leave no breadcrumbs. Stored only on the iPad; switching them off erases them.
+  - Selected ship (light blue), while it's selected: 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
     (a few KB, about 10 for 24 hours), then grow from what the app hears.
     Without internet they only go back to when the app first heard the ship. Kept in memory, not saved.
 - Run in Background (Settings › Receiver, off by default): the helicopter's breadcrumbs keep recording and ships from the receiver keep coming in

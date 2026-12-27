@@ -144,7 +144,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Helicopter Breadcrumbs")
-                            Text("Start at 30 ft, Show While a Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
+                            Text("Show While Flying, From 30 ft Until Shutdown").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
@@ -165,7 +165,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showTrueHeadings) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Show True Headings")
-                            Text("Show True Headings for the Selected Ship").font(.footnote).foregroundStyle(.secondary)
+                            Text("Extended Ship Details: True Headings and Pilot Station Time").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.scratchpadOn) {

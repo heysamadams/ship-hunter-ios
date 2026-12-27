@@ -34,10 +34,10 @@ final class AppSettings {
     var ringSet: RingSet { didSet { d.set(ringSet.rawValue, forKey: "rset") } }
     var courseLineFeature: Bool { didSet { d.set(courseLineFeature, forKey: "clf") } }
     var courseLineOn: Bool { didSet { d.set(courseLineOn, forKey: "cline") } }
-    // Breadcrumb trails, drawn only while a ship is selected (Sam)
+    // Breadcrumb trails: the helicopter's while it flies, a ship's while it is selected (Sam)
     var shipTrailOn: Bool { didSet { d.set(shipTrailOn, forKey: "trship") } }
     var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
-    /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6 (Sam).
+    /// Each of the helicopter's breadcrumbs clears after this many hours, 1, 2, 4 or 6 (Sam), and all of them after the flight.
     var heliTrailHours: Int { didSet { d.set(heliTrailHours, forKey: "trhclr") } }
     /// How far back the ship's go: 3, 6, 12, 18 or 24 hours (Sam).
     static let shipTrailChoices = [3, 6, 12, 18, 24]

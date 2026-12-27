@@ -67,8 +67,8 @@ struct ReadingPill: View {
                 .frame(width: (short ? size.shortPillWidth : size.pillWidth) - (capText.isEmpty ? 0 : capWidth))
             if !capText.isEmpty {
                 Text(capText)
-                    .font(.system(size: capSize, weight: isUnit ? .bold : .heavy))
-                    .foregroundStyle(isUnit && !dark ? Color(hex: "#33404F") : (isUnit ? Color(hex: "#E6EBF1") : .white))
+                    .font(.system(size: capSize, weight: .heavy))
+                    .foregroundStyle(.white)   // the units too, like the other caps (Sam)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.horizontal, 2 * size.k)
                     .frame(width: capWidth, height: size.pillHeight)
@@ -81,11 +81,16 @@ struct ReadingPill: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// "1 h 45" is drawn with a small H; everything else is one plain number.
+    /// "1 h 45" is drawn with a small H, and "213°" with a small degree sign, level with the top of the digits (Sam). Everything else is one plain number.
     private var number: Text {
         let big = Font.system(size: size.digits, weight: .heavy).monospacedDigit()
         if !suffix.isEmpty {
             return Text(value).font(big) + Text(" ").font(.system(size: 12 * size.k)) + Text(suffix).font(.system(size: 23 * size.k, weight: .bold))
+        }
+        if value.hasSuffix("°") {
+            let small = size.digits * 0.62
+            return Text(value.dropLast()).font(big)
+                + Text("°").font(.system(size: small, weight: .heavy)).baselineOffset((size.digits - small) * 0.705)   // 0.705: how high a capital stands in Apple's font
         }
         let parts = value.components(separatedBy: " h ")
         guard parts.count == 2 else { return Text(value).font(big) }
@@ -119,7 +124,7 @@ struct ReadingPill: View {
             [.init(color: Color(hex: "#49BC68"), location: 0), .init(color: SH.cell, location: 0.55), .init(color: Color(hex: "#268B41"), location: 1)]
         case .unit:
             dark ? [.init(color: .white.opacity(0.24), location: 0), .init(color: .white.opacity(0.13), location: 1)]
-                 : [.init(color: Color(hex: "#0B2545").opacity(0.10), location: 0), .init(color: Color(hex: "#0B2545").opacity(0.17), location: 1)]
+                 : [.init(color: Color(hex: "#728094"), location: 0), .init(color: Color(hex: "#5E6B7E"), location: 0.55), .init(color: Color(hex: "#556174"), location: 1)]   // dark enough for white letters
         }
     }
 }
