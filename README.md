@@ -46,7 +46,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Race Rocks South (RSZ) and East (REZ), Tango Alpha (TAZ) and Patos Island (PTS), where helicopters take the pilots off outbound tankers, have no published position. They have 1 nm circles in the middle of the outbound lane.
   TAZ is Sam's own waypoint. The other three sit where the tankers were in 2026. At PTS the marked lane has a gap; it is in the middle of the lane drawn on across it.
   Settings › Map › Pilot Stations hides all of these; NTS stays.
-- Airspace: control zones with their layers, restricted and advisory areas, with names and heights, from Transport Canada's Designated Airspace
+  Airspace: control zones with their layers, restricted and advisory areas, with names and heights, from Transport Canada's Designated Airspace
   Handbook and the FAA. Settings › Map › Airspace, off by default. The data runs out every 56 days, now on February 18, 2027, and Settings says so:
   a newer one is step 11 of [MapData/README.md](MapData/README.md).
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
