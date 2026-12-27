@@ -17,8 +17,11 @@ struct LandingPlace {
     }
 
     /// An airport or helipad from `landing-places.json` (made by MapData/places.py), and how far from its middle still counts as there, in metres.
+    /// The log shows its code, CBC7 or CYVR (Sam: "codes are better"), and its name where there is none.
     struct Known: Decodable {
+        var code: String?
         var name: String, lat: Double, lon: Double, reach: Double
+        var label: String { code ?? name }
     }
 
     static let known: [Known] = {
@@ -31,7 +34,7 @@ struct LandingPlace {
         func metres(_ lat: Double, _ lon: Double) -> Double { Nav.distanceNM(here, .init(latitude: lat, longitude: lon)) * 1852 }
 
         let mine = named.map { (name: $0.name, metres: metres($0.lat, $0.lon)) }.sorted { $0.metres < $1.metres }
-        let places = known.map { (name: $0.name, metres: metres($0.lat, $0.lon), reach: $0.reach) }.sorted { $0.metres < $1.metres }
+        let places = known.map { (name: $0.label, metres: metres($0.lat, $0.lon), reach: $0.reach) }.sorted { $0.metres < $1.metres }
         // Only big ships: nobody lands on a small boat, and marinas are full of them. The selected one counts whatever it says it is.
         let decks = ships.filter { $0.id == selected || !$0.isSmallCraft }.compactMap { s -> (id: Int, name: String, metres: Double, length: Double)? in
             guard let r = s.report else { return nil }
