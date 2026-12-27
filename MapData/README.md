@@ -116,7 +116,7 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    ```
    It needs pdftotext and pyshp besides shapely, pyproj and tippecanoe, and says so when an arc or a border point doesn't fit. Then change the
    date in the credits in `Chart.swift`. The airspace is for reference only (Sam), so the app doesn't say when a newer handbook is out.
-   The map gets what starts at the ground, and every layer of a control zone. The GeoJSON (optional) also has the terminal control areas and
+   The map gets what starts at the ground, and every layer of a control zone, but not CYR104 Esquimalt and CYA102 Black Rock (`hidden` in the script), which Sam took out. The GeoJSON (optional) also has the terminal control areas and
    the areas higher up. Left out of both: Class E above the ground (transition areas and control area extensions), airways, the interior of B.C.,
    and two U.S. areas far inland (Okanogan B and R-6714H Yakima).
 

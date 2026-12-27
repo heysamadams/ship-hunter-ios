@@ -16,6 +16,7 @@ from shapely.validation import make_valid
 pdf, faa, saa, out = sys.argv[1:5]; everything = sys.argv[5] if len(sys.argv) > 5 else None
 geod = Geod(ellps='WGS84'); NM = 1852
 area = box(-137, 46.9, -121.3, 55.2)      # the coast; what lies wholly outside is left out
+hidden = {'CYR104', 'CYA102'}             # not on the map, to keep it readable around Race Rocks (Sam): Esquimalt and Black Rock, both only by NOTAM
 
 # The border's turning points, from the points the handbook and the FAA's Seattle Class E airspace both give.
 border = [(-121.2, 49.0007), (-123.32222, 49.00208), (-123.0085, 48.83122), (-123.0085, 48.76711), (-123.2679, 48.694), (-123.2189, 48.5487),
@@ -219,7 +220,7 @@ for i, (p, g) in enumerate(zones):
         put_name(k, place[0], '\n'.join([name] + [f'Class {c}' + (f', {span(a, b)}' if a or b else '') for c, a, b in place[1]]), name)
 for f in features:
     p, g = f['properties'], shape(f['geometry'])
-    if p['kind'] not in ('restricted', 'advisory', 'danger') or p['low'] > 0: continue
+    if p['kind'] not in ('restricted', 'advisory', 'danger') or p['low'] > 0 or p['id'] in hidden: continue
     draw(g.boundary, k=p['kind'], part='line')
     if p['kind'] != 'danger': draw(g, k=p['kind'], part='area')
     code = p['id'] + ''.join(f'({u})' for u in p.get('use', ''))
