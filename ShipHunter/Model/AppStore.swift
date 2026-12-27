@@ -72,6 +72,7 @@ final class AppStore {
     var showMarks = false
     var showStyleMenu = false     // the Day/Night menu on the map
     var showStations = false      // the list of pilot stations in the ship panel
+    var clearCrumbsAt: CGPoint?   // where the helicopter's breadcrumbs were tapped: the button to clear them shows there
     var systemDark = true         // what the iPad itself shows now, for Appearance › Automatic
     var recent: [Int] = UserDefaults.standard.array(forKey: "recent") as? [Int] ?? []
     var savedTimes: [SavedTime] = {
@@ -268,6 +269,15 @@ final class AppStore {
         if !settings.heliTrailOn { heliTrail = FlightTrail(); Trail.eraseHelicopter() }
         applyBackground()
         map.refreshTrails()
+    }
+
+    /// Clear Breadcrumbs, after a tap on the helicopter's on the map (Sam). Demo Flight clears its own, never the real ones.
+    func clearHeliTrail() {
+        clearCrumbsAt = nil
+        heliTrail.clear()
+        if !settings.demoMode { Trail.eraseHelicopter() }
+        map.refreshTrails()
+        showToast("Breadcrumbs Cleared")
     }
 
     func shipTrailChanged() {

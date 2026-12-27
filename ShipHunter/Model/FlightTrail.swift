@@ -1,7 +1,7 @@
 import Foundation
 
 /// Records the helicopter's breadcrumbs, by ground speed alone (Sam): they start above 5 kn for 5 seconds and pause below 5 kn for 5 seconds.
-/// Pausing clears nothing: after a landing they go on with the next take-off. Only the time in Settings clears them.
+/// Pausing clears nothing: after a landing they go on with the next take-off. Only the time in Settings clears them, or Sam's own tap.
 struct FlightTrail {
     static let startKn = 5.0
     static let hold = 5.0           // s
@@ -32,4 +32,7 @@ struct FlightTrail {
     }
 
     mutating func trim(before t: Double) { trail.trim(before: t) }
+
+    /// Clears what is there. In flight they go on from here.
+    mutating func clear() { trail = .helicopter }
 }

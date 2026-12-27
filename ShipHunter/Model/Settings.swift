@@ -37,7 +37,7 @@ final class AppSettings {
     // Breadcrumb trails: the helicopter's always, a ship's while it is selected (Sam)
     var shipTrailOn: Bool { didSet { d.set(shipTrailOn, forKey: "trship") } }
     var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
-    /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6. Nothing else clears them (Sam).
+    /// Each of the helicopter's breadcrumbs clears after this many hours: 1, 2, 4 or 6 (Sam). They can be cleared early on the map.
     var heliTrailHours: Int { didSet { d.set(heliTrailHours, forKey: "trhclr") } }
     /// How far back the ship's go: 3, 6, 12, 18 or 24 hours (Sam).
     static let shipTrailChoices = [3, 6, 12, 18, 24]

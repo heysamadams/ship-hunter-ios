@@ -144,6 +144,10 @@ struct MapScreen: View {
                     .padding(.bottom, cover(geo) + 30)   // clear of the ship credits
                 }
 
+                if let p = store.clearCrumbsAt {
+                    ClearBreadcrumbsButton(tapped: p).ignoresSafeArea().transition(.opacity)
+                }
+
                 if padOpen {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -182,6 +186,7 @@ struct MapScreen: View {
             }
             .animation(.snappy(duration: 0.25), value: store.selectedID)
             .animation(.snappy(duration: 0.25), value: store.noPosition)
+            .animation(.snappy(duration: 0.2), value: store.clearCrumbsAt)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
             .onChange(of: store.selectedID) { _, _ in showTrue = false }
             .onChange(of: topHeight) { _, _ in updateMapInset(geo) }
@@ -393,6 +398,38 @@ struct SavedTimesPopover: View {
         .frame(width: 340)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .liquidGlass(22)
+    }
+}
+
+/// A tap on the helicopter's breadcrumbs shows this, to clear them early (Sam). Beside the finger, never under it, and gone after 5 seconds.
+struct ClearBreadcrumbsButton: View {
+    let tapped: CGPoint      // on the map
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+
+    static let size = CGSize(width: 214, height: 54)
+
+    /// Above the finger, or below it where the top bars are in the way.
+    static func place(_ p: CGPoint, width: CGFloat, top: CGFloat) -> CGPoint {
+        let edge = size.width / 2 + 12, above = p.y - 56
+        return CGPoint(x: min(max(p.x, edge), width - edge), y: above - size.height / 2 > top + 8 ? above : p.y + 56)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            Button { store.clearHeliTrail() } label: {
+                Text("Clear Breadcrumbs").font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(SH.redText(scheme == .dark))
+                    .frame(width: Self.size.width, height: Self.size.height)
+                    .liquidGlass(18)
+            }
+            .buttonStyle(.plain)
+            .position(Self.place(tapped, width: geo.size.width, top: store.map.topInset))
+        }
+        .task(id: tapped) {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { store.clearCrumbsAt = nil }
+        }
     }
 }
 

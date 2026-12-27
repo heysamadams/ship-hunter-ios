@@ -551,7 +551,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     /// Runs after MapLibre's own handling of the same drag.
     @objc private func panChanged(_ g: UIPanGestureRecognizer) {
         switch g.state {
-        case .began: lockedDrag = .zero
+        case .began: lockedDrag = .zero; store?.clearCrumbsAt = nil
         case .ended, .cancelled: slideBack()
         default: break
         }
@@ -612,6 +612,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.showMarks { store.showMarks = false; return }
         if store.showStyleMenu { store.showStyleMenu = false; return }
         if store.showStations { store.showStations = false; return }
+        if store.clearCrumbsAt != nil { store.clearCrumbsAt = nil; return }
         if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
@@ -622,7 +623,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         }
         if markToShow != nil { markToShow = nil; refreshOverlays() }
         // A tap on the open map keeps the ship selected: only the panel's X, or picking another ship, lets go of it (Sam).
-        if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue { store.select(id) }
+        if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue { store.select(id); return }
+        // No ship there: the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
+        let near = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
+        let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail"])
+        if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p }
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

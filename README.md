@@ -92,7 +92,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Keep Screen On.
 - Breadcrumbs (Settings › Breadcrumbs, both off by default):
   - Helicopter (green), with or without a ship selected, by ground speed alone. They start above 5 kn for 5 seconds and pause below 5 kn for 5 seconds. After a landing they go on with the
-    next take-off. Each breadcrumb clears after 1, 2, 4 or 6 hours (4 to start with), and nothing else clears them. Positions the iPad only guesses, as indoors, leave none.
+    next take-off. Each breadcrumb clears after 1, 2, 4 or 6 hours (4 to start with). To clear them early, tap them on the map, then Clear Breadcrumbs, which shows
+    for 5 seconds; in flight they go on from there. A ship near the line wins the tap. Positions the iPad only guesses, as indoors, leave none.
     Stored only on the iPad; switching them off erases them.
   - Selected ship (light blue), while it's selected: 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
     (a few KB, about 10 for 24 hours), then grow from what the app hears.
