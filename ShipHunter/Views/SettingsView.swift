@@ -181,20 +181,6 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(!s.scratchpadOn)
-                    LabeledContent {
-                        Picker("gPad Opens On", selection: $s.padLogFirst) {
-                            Text("Write").tag(false)
-                            Text("Log").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 200)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("gPad Opens On")
-                            Text(s.scratchpadOn && s.flightTimerOn ? "Comes First at the Top of gPad" : "Requires Flight Timer and Log").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    .disabled(!s.scratchpadOn || !s.flightTimerOn)
                     Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {

@@ -53,7 +53,7 @@ final class AppSettings {
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
     /// The timer row and the flight log in gPad. What was logged is in FlightLog.
     var flightTimerOn: Bool { didSet { d.set(flightTimerOn, forKey: "ftimer") } }
-    /// gPad opens on the flight log, which then comes before the writing in its switch (Sam). Off: the writing first.
+    /// The flight log comes before the writing in gPad's switch, and gPad opens on it. Changed by dragging them there, not in Settings (Sam).
     var padLogFirst: Bool { didSet { d.set(padLogFirst, forKey: "padlogfirst") } }
     /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
