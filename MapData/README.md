@@ -113,3 +113,18 @@ filters and zooms together.
 
 The flight log's airports and helipads aren't part of the map. For a newer list, download `airports.csv` from the address in `places.py`, then run
 `python3 -I places.py airports.csv`. Shorter names for the ones used most are in that file.
+
+## Airspace (not in the app yet)
+
+`airspace.py` turns the official lists into one GeoJSON file (190 KB): control zones, terminal control areas, and danger, restricted and
+advisory areas from the B.C. coast to Washington, with their heights and hours. It says so when an arc or a border point doesn't fit.
+```
+python3 -I airspace.py dah20261224.pdf <unzipped class_airspace_shape_files> <unzipped Saa_Sub_File> airspace.geojson
+```
+- Canada: Transport Canada's [Designated Airspace Handbook](https://www.navcanada.ca/en/dah20261224.pdf), TP 1820, issue 325, effective 24 December 2026. A new
+  issue comes every 56 days, the next on 18 February 2027; the address has its date. © His Majesty the King in Right of Canada, published by
+  NAV CANADA, whose [terms](https://www.navcanada.ca/en/terms-of-use.aspx) allow free non-commercial use with credit and forbid commercial redistribution.
+- U.S.: the FAA's 28-day subscription, `https://nfdc.faa.gov/webContent/28DaySub/2026-12-24/class_airspace_shape_files.zip` and `aixm5.0.zip` (in it
+  `SaaSubscriberFile.zip`, in that `Saa_Sub_File.zip`). Public domain.
+- Left out: Class E above the ground (transition areas and control area extensions), airways, and the interior of B.C. Four U.S. areas made of
+  circles aren't read: A-680 Coupeville, and the Okanogan and Roosevelt military areas.
