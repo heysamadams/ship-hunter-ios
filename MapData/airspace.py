@@ -129,7 +129,7 @@ for start, stop, what in (('3.1.3 TERMINAL', '3.1.4 CONTROL', 'tca'), ('3.1.4 CO
             whole = whole.difference(hole)
         add(whole, **about)
 
-# Danger, restricted and advisory areas (5), and prisons and bases (6.1).
+# Danger, restricted and advisory areas (5). Not those of section 6, such as CFB Esquimalt and some prisons: they are closed to drones only.
 body = text[text.index('\n5.1 DANGER AREAS'):text.index('\n6.1 VANCOUVER')]
 for head, rest in re.findall(r'\n(CY[DRA]1\d\d(?:\(\w\))* [^\n]*, BC[^\n]*)\n(.*?)(?=\nCY[DRA]\d{3}|\n5\.\d |\Z)', body, re.S):
     code, name = head.split(' ', 1); code, use = re.match(r'(CY[DRA]\d+)(.*)', code).groups()
@@ -142,11 +142,6 @@ for head, rest in re.findall(r'\n(CY[DRA]1\d\d(?:\(\w\))* [^\n]*, BC[^\n]*)\n(.*
     add(ring(where, head), kind={'D': 'danger', 'R': 'restricted', 'A': 'advisory'}[code[2]], id=code, use=use.strip('()').replace(')(', ''), name=title(re.split(r',| \(', name)[0]),
         heights=[x.replace('´', "'") for x in levels], times=times, floor=None if low == 0 else str(low), top=tidy(tops[0]) if tops else None, low=low, higher=tidy(most) if tops and feet(most) > feet(tops[0]) else None,
         notam=all('NOTAM' in t for t in times))
-body = text[text.index('\n6.1 VANCOUVER') + 5:text.index('\n6.2 ')]
-for number, head, rest in re.findall(r'\n(6\.1\.0-\d+) ([^\n]*)\n(.*?)(?=\n6\.1\.0-\d+ |\Z)', body, re.S):
-    level = re.search(rf'Surface to ({FEET})', rest)[1]
-    add(ring(re.split(r'\nExcluding|Designated Altitude', rest)[0], number + head), kind='restricted', id='', name=title(re.split(r',| \(', head)[0]), heights=[f"Surface to {level}".replace('´', "'")],
-        times=['Cont'], floor=None, top=tidy(level), low=0, notam=False)
 
 # The Washington side, from the FAA: Class B, C and D, and Class E from the ground.
 for s in shapefile.Reader(glob.glob(os.path.join(faa, '**', 'Class_Airspace.shp'), recursive=True)[0]).iterShapeRecords():
@@ -157,7 +152,7 @@ for s in shapefile.Reader(glob.glob(os.path.join(faa, '**', 'Class_Airspace.shp'
     add(Polygon(s.shape.points[parts[0]:parts[1]], [s.shape.points[a:b] for a, b in zip(parts[1:], parts[2:])]),
         kind='zone' if low <= 0 else 'tca', id=r['IDENT'], name=title(r['NAME'].split(' CLASS')[0]), cls=r['CLASS'],
         floor=None if low <= 0 else f'{low:.0f}', top=f'{high:.0f}' if high > 0 else None, low=max(0, int(low)), us=True)
-# Its prohibited, restricted, alert and military operations areas.
+# Its prohibited, restricted, alert and military operations areas. National security areas (NSA) only ask pilots to stay out, so they count as advisory.
 def tag(e): return e.tag.rsplit('}', 1)[-1]
 for f in sorted(glob.glob(os.path.join(saa, '**', '*, WA.xml'), recursive=True)):
     for space in (e for e in ET.parse(f).iter() if tag(e) == 'Airspace'):
@@ -172,7 +167,7 @@ for f in sorted(glob.glob(os.path.join(saa, '**', '*, WA.xml'), recursive=True))
             low, high = get(vol, 'lowerLimit') or 'GND', get(vol, 'upperLimit') or ''
             level = lambda v, ref: 'FL' + v.lstrip('0') if get(vol, ref) == 'STD' else v.lstrip('0') or None
             low = 0 if low == 'GND' or not int(low) else feet(level(low, 'lowerLimitReference'))
-            add(pts, kind='advisory' if name.startswith('A-') or 'MOA' in name else 'danger' if name.startswith('W-') else 'restricted', id=name.split()[0] if '-' in name.split()[0] else '', name=title(re.sub(r'^[A-Z]+-\d+\w* ', '', name)),
+            add(pts, kind='advisory' if name.startswith('A-') or 'MOA' in name or 'NSA' in name else 'danger' if name.startswith('W-') else 'restricted', id=name.split()[0] if '-' in name.split()[0] else '', name=title(re.sub(r'^[A-Z]+-\d+\w* ', '', name)),
                 floor=str(low) if low else None, top=level(high, 'upperLimitReference') if high.isdigit() else None, low=low, us=True)
 
 print(f'{len(features)} areas, effective {effective}, next issue {following}')
