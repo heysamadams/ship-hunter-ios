@@ -5,12 +5,13 @@ needs: pdftotext, pip install shapely pyproj pyshp tippecanoe
 The app shows what starts at the ground: control zones with their layers, and restricted, advisory and danger areas (Sam).
 The GeoJSON also has the terminal control areas and what starts higher, with hours and heights.
 """
-import glob,json,math,os,re,subprocess,sys,tempfile
+import glob,itertools,json,math,os,re,subprocess,sys,tempfile
 import xml.etree.ElementTree as ET
 import shapefile
 from pyproj import Geod
+from shapely.affinity import affine_transform,translate
 from shapely.geometry import Polygon,box,shape
-from shapely.ops import polylabel
+from shapely.ops import nearest_points,polylabel,unary_union
 from shapely.validation import make_valid
 
 pdf, faa, saa, out = sys.argv[1:5]; everything = sys.argv[5] if len(sys.argv) > 5 else None
@@ -171,7 +172,6 @@ for f in sorted(glob.glob(os.path.join(saa, '**', '*, WA.xml'), recursive=True))
                 floor=str(low) if low else None, top=level(high, 'upperLimitReference') if high.isdigit() else None, low=low, us=True)
 
 print(f'{len(features)} areas, effective {effective}, next issue {following}')
-print('\n'.join(problems) or 'every arc and border point fits')
 if everything:
     with open(everything, 'w') as f:
         json.dump({'type': 'FeatureCollection', 'effective': effective, 'next': following, 'features': features}, f, ensure_ascii=False, separators=(',', ':'))
@@ -214,9 +214,73 @@ for i, (p, g) in enumerate(zones):
     if place:
         name = short.get(p['name'], p['name'])
         put_name(k, place[0], '\n'.join([name] + [f'Class {c}' + (f', {span(a, b)}' if a or b else '') for c, a, b in place[1]]), name)
-for f in features:
-    p, g = f['properties'], shape(f['geometry'])
-    if p['kind'] not in ('restricted', 'advisory', 'danger') or p['low'] > 0 or p['id'] in hidden: continue
+
+# The text of a restricted or advisory area stays inside its lines (Sam). It is spread over more lines where that helps. While there's no room
+# for all of it, only the code shows, and nothing while there's no room for that. Whole zooms only: the map picks its texts anew at those.
+def letter_widths(folder):                                                 # from the app's own letter files, as parts of the letter size
+    def fields(b):
+        i = 0
+        def number():
+            nonlocal i; v = n = 0
+            while True:
+                v |= (b[i] & 127) << n; n += 7; i += 1
+                if b[i-1] < 128: return v
+        while i < len(b):
+            key, v = number(), number()
+            if key & 7 == 2: i += v; v = b[i-v:i]
+            yield key >> 3, v
+    found = {}
+    for file in glob.glob(os.path.join(folder, 'noto_sans_regular-*.pbf')):
+        for _, stack in fields(open(file, 'rb').read()):
+            for k, v in fields(stack):
+                if k == 3: letter = dict(fields(v)); found[chr(letter.get(1, 0))] = letter.get(7, 0) / 24
+    return found
+widths = letter_widths(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ShipHunter', 'Map', 'Files'))
+SMALL = .915                                                               # heights and hours; this and size() are as in chart-style.json
+def size(z): return 12 + (z - 8) / 2 if z < 10 else 13 + (min(z, 14) - 10) * .7
+def boxes(lines, z):                                                       # half the width, bottom and top of each line, from the middle of the text
+    y = .6 * size(z) * sum(s for _, s in lines)
+    for t, s in lines:
+        y -= .6 * size(z) * s; yield sum(widths[c] for c in t) * size(z) * s / 2 + 2, y - .45 * size(z) * s - 1, y + .45 * size(z) * s + 1; y -= .6 * size(z) * s
+def scale(g, z): c = g.centroid; k = 111195 / (78271.517 * math.cos(math.radians(c.y)) / 2 ** z); return c, k * math.cos(math.radians(c.y)), k
+def room(g, lines, z):                                                     # where the middle of the text can be with all of it inside g, however the map is turned
+    c, kx, ky = scale(g, z)
+    flat = free = affine_transform(g, [kx, 0, 0, ky, -c.x * kx, -c.y * ky]).simplify(.5)
+    for w, low, high in boxes(lines, z):
+        for dx, dy in itertools.product((-w, 0, w), (low, high)):
+            for turn in range(0, 360, 30):
+                a, b = math.cos(math.radians(turn)), math.sin(math.radians(turn)); free = free.intersection(translate(flat, b * dy - a * dx, -b * dx - a * dy))
+                if free.is_empty: return free
+    return affine_transform(free, [1 / kx, 0, 0, 1 / ky, c.x, c.y])
+def fits_from(g, lines): return next((z / 10 for z in range(80, 141) if not room(g, lines, z / 10).is_empty), None)
+def split(name, n):                                                        # over n lines, as even as it goes
+    words = re.findall(r'[^ /]+/?', name)
+    ways = [[' '.join(words[a:b]).replace('/ ', '/') for a, b in zip((0,) + c, c + (len(words),))] for c in itertools.combinations(range(1, len(words)), n - 1)]
+    return min(ways, key=lambda w: max(map(len, w)), default=None)
+
+on_map = [(f['properties'], shape(f['geometry'])) for f in features if f['properties']['kind'] in ('restricted', 'advisory', 'danger') and not f['properties']['low'] and f['properties']['id'] not in hidden]
+texts = []
+def put_text_inside(p, g, code, more):
+    ways = [[(f"{code} {p['name']}".strip(), 1)] + [(x, SMALL) for x in more]]
+    for name in filter(None, (split(p['name'], n) for n in (1, 2, 3))):
+        for rest in (more, [y for x in more for y in re.split(r', | (?=by NOTAM)', x)]):
+            ways.append([(x, 1) for x in ([code] if code else []) + name] + [(x, SMALL) for x in rest])
+    fits = [(math.ceil(z), z + .15 * len(w), w) for w in ways if (z := fits_from(g, w))]
+    if not fits: return problems.append(f"{code} {p['name']}: no room for its text")
+    full, _, lines = min(fits, key=lambda x: x[:2])
+    others = [h for q, h in on_map if q is not p and q['kind'] != 'danger' and 0 < h.intersection(g).area < .9 * g.area]
+    aim = polylabel(largest(g.difference(unary_union(others))), .001)      # where areas overlap, each text goes to its own side
+    at = nearest_points(room(g, lines, full), aim)[0]; shown = [(lines, full, 99)]
+    start = code and fits_from(g, [(code, 1)])
+    if start and math.ceil(start) < full:
+        start = math.ceil(start); both = room(g, lines, full).intersection(room(g, [(code, 1)], start))
+        if not both.is_empty: at = nearest_points(both, aim)[0]; shown.append(([(code, 1)], start, full))
+    for lines, first, until in shown:
+        small = [t for t, s in lines if s == SMALL]
+        draw(at, k=p['kind'], part='name', text='\n'.join(t for t, s in lines if s == 1), **({'more': '\n'.join(small)} if small else {}), name=p['name'], **{'from': first, 'until': until})
+        texts.append((code or p['name'], at, lines, first, until))
+
+for p, g in on_map:
     draw(g.boundary, k=p['kind'], part='line')
     if p['kind'] != 'danger': draw(g, k=p['kind'], part='area')
     code = p['id'] + ''.join(f'({u})' for u in p.get('use', ''))
@@ -224,11 +288,18 @@ for f in features:
     text = f"{code} {p['name']}".strip() + '\n' + span(None, p['top']) + hours
     if p.get('higher') and p.get('notam'): text = text.replace(' ft, by', f" or {number(p['higher'])}, by")
     elif p.get('higher'): text += f"\n{number(p['higher'])} by NOTAM"
-    put_name(p['kind'], g, text, p['name'])
+    if p['kind'] == 'danger': put_name(p['kind'], g, text, p['name'])
+    else: put_text_inside(p, largest(g), code, text.split('\n')[1:])
+for z in range(8, 15):
+    now = [(n, a, list(boxes(t, z))) for n, a, t, first, until in texts if first <= z < until]
+    for (n, a, t), (m, b, u) in itertools.combinations(now, 2):
+        _, kx, ky = scale(a, z); x, y = (b.x - a.x) * kx, (b.y - a.y) * ky
+        if any(abs(x) < w + v and low < y + top and high > y + bottom for w, low, high in t for v, bottom, top in u): problems.append(f'zoom {z}: no room for both {n} and {m}')
 
 with tempfile.TemporaryDirectory() as folder:
     lines = os.path.join(folder, 'airspace.geojsonl')
     with open(lines, 'w') as f: f.writelines(json.dumps(d, ensure_ascii=False) + '\n' for d in drawn)
     subprocess.run(['tippecanoe', '-q', '-f', '-o', out, '-n', 'Airspace', '-l', 'airspace', '-Z4', '-z12', '-r1', '-pf', '-pk', '-ps', '-A',
                     f'Airspace: Designated Airspace Handbook, <a href="https://www.navcanada.ca">NAV CANADA</a>, {effective}; FAA', lines], check=True)
+print('\n'.join(problems) or 'every arc, border point and text fits')
 print(f"{sum(d['properties']['part'] == 'line' for d in drawn)} areas in {out}, {os.path.getsize(out)/1024:.0f} KB. The credits in Chart.swift need the date {effective}. Next issue: {following}")
