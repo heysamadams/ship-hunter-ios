@@ -76,6 +76,12 @@ struct SettingsView: View {
                 // Not built yet, hidden until it is (Sam): Usual Ship Routes.
                 // Offline Map and Save Area on Screen for Offline Use aren't needed: the whole map is in the app.
                 Section {
+                    Toggle(isOn: $s.showAirspace) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Airspace")
+                            Text("Control Zones, Restricted and Advisory Areas").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle(isOn: $s.showSeamarks) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -87,12 +93,6 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Pilot Stations")
                             Text("NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $s.showAirspace) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Airspace")
-                            Text("Control Zones, Restricted and Advisory Areas").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle("Depth Lines", isOn: $s.showDepth)
