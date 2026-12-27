@@ -87,7 +87,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Flight time is from the up to the last down of a start. The next button to tap is blue. An up that would change the saved one takes two taps.
   Taps on the row don't count within a second of writing, because a hand may be resting on it.
   The log has a line for each landing: up, down, flt, air, landings, hoists (tap + to add one), starts and location, with the day's totals under them, always in local time. A thick line begins a new start.
-  Location fills in by itself: the selected ship if the helicopter is on it, a name typed before for that spot, a known airport or helipad, another big ship, or else the coordinates.
+  Location fills in by itself: a known helipad, the selected ship if the helicopter is on it, a name typed before for that spot (at a helipad too), a known airport, another big ship, or else the coordinates.
   Tap a line to correct or delete it. Arrows go to earlier days, and Share sends the day as a table for Numbers or Excel. The log stays on the iPad; a Demo Flight has its own, which isn't kept.
 - Keep Screen On.
 - Breadcrumbs (Settings › Breadcrumbs, both off by default), only drawn while a ship is selected:
