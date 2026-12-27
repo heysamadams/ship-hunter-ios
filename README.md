@@ -46,7 +46,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Race Rocks South (RSZ) and East (REZ), Tango Alpha (TAZ) and Patos Island (PTS), where helicopters take the pilots off outbound tankers, have no published position. They have 1 nm circles in the middle of the outbound lane.
   TAZ is Sam's own waypoint. The other three sit where the tankers were in 2026. At PTS the marked lane has a gap; it is in the middle of the lane drawn on across it.
   Settings › Map › Pilot Stations hides all of these; NTS stays.
-  Prince Rupert has no charted shipping lanes. A purple line there shows the way the ships really go, from NTS past Triple Island to the container terminal,
+  Prince Rupert has no charted shipping lanes. A dashed purple line, like the lanes, shows the way the ships really go, from NTS past Triple Island to the container terminal,
   averaged from their tracks in 2026. It has a gap at each station's circle.
   Two shorter lines, not connected to it, show the other ways ships take: north of buoy D75 and north of the Kinahan Islands. Settings › Map › Shipping Lanes hides them all too.
   Airspace: control zones with their layers, restricted and advisory areas, with names and heights, from Transport Canada's Designated Airspace
