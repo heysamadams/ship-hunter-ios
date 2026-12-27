@@ -12,11 +12,12 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
 | `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the pilot boarding stations, lighthouse names, more island names around Prince Rupert, and the names of the official ship anchorages | `marks.py`, `coast_guard.py`, `islands.py`, `anchorages.py`, `boarding.py` |
 | `map-airspace.pmtiles` | Airspace: control zones, restricted and advisory areas, with their names and heights. Off until it's switched on in Settings › Map | `airspace.py` |
-| `map-symbols*` | Buoy, light, marina and anchor symbols (our drawings). Light, rock and wreck symbols also come in a light colour for the night map (`-night`), and yellow buoys at double the detail, because they're drawn bigger | `icons.js` |
+| `../waypoints.json` | Aviation waypoints, with `lane` for those within 5 nm of a shipping lane. Off until switched on in Settings › Map | `waypoints.py` |
+| `map-symbols*` | Buoy, light, marina, anchor and waypoint symbols (our drawings). Light, rock and wreck symbols also come in a light colour for the night map (`-night`), and yellow buoys at double the detail, because they're drawn bigger | `icons.js` |
 | `noto_sans_regular-*.pbf` | Letters for the names | tiles.versatiles.org |
 
 `python3 -I preview.py out.png -123.25 49.29 10.5 0 night` draws the map from the app's own files with the same engine, and says
-so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`. Add `airspace` at the end to see the airspace too.
+so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`. Add `airspace`, `waypoints` or `lanewaypoints` at the end to see those too.
 
 ## Where the data comes from
 
@@ -48,6 +49,7 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`. Add `
 | The anchorages' codes (E04, VHA, RRA, P08) | Pacific Pilotage Authority: "PPA Short Code" in [BC Locations' Controlling Depths](https://www.ppa.gc.ca/standard/pilotage/2019-07/Web%20Page%20Controlling%20Depths%20and%20Safe%20Operating%20Parameters%20for%20all%20berths%20July%2024%202019.pdf), 24 July 2019, checked against the [assignments](https://www.ppa.gc.ca/vessel-movement-data) of 2023 to 2025. Constance Bank keeps the names of its notice (CB1); that list has COB1. Sand Heads is only S there | © Pacific Pilotage Authority. Facts only, as above |
 | Airspace in Canada | Transport Canada, [Designated Airspace Handbook](https://www.navcanada.ca/en/dah20261224.pdf), TP 1820, issue 325, in effect from 24 December 2026 | © His Majesty the King in Right of Canada, published by NAV CANADA, whose [terms](https://www.navcanada.ca/en/terms-of-use.aspx) allow free non-commercial use with credit and forbid commercial redistribution |
 | Airspace in the U.S. | FAA, 28-day subscription of 24 December 2026: `https://nfdc.faa.gov/webContent/28DaySub/2026-12-24/class_airspace_shape_files.zip` and `aixm5.0.zip` (in it `SaaSubscriberFile.zip`, in that `Saa_Sub_File.zip`) | Public domain |
+| Aviation waypoints (`vfr_checkpoints.kml`) | Sam's file "Vancouver VFR Checkpoints", 27 December 2026, 132 points. It doesn't say where it comes from, and the positions weren't checked against a published list | |
 | Letters | Noto Sans | SIL Open Font License |
 | Airports and helipads the flight log knows, by code or name (`ShipHunter/Map/landing-places.json`, not on the map) | [OurAirports](https://github.com/davidmegginson/ourairports-data), 26 December 2026 | Public domain. Not checked one by one |
 
@@ -123,6 +125,13 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    The GeoJSON (optional) also has the terminal control areas and
    the areas higher up. Left out of both: the handbook's section 6 (closed to drones only, such as CFB Esquimalt and some prisons), Class E above the ground (transition areas and control area extensions), airways, the interior of B.C.,
    and two U.S. areas far inland (Okanogan B and R-6714H Yakima).
+12. **Aviation waypoints.** For a newer list, replace `vfr_checkpoints.kml`, then
+   ```
+   python3 -I waypoints.py vfr_checkpoints.kml
+   ```
+   It keeps what is over water, on an island, or on the shore: within 0.5 nm of the sea on the mainland or Vancouver Island. Richmond and Sea Island count as mainland.
+   91 Interchange is that close too, but it is a road junction, so it is left out by name (`INLAND`). It prints each distance to the edge of the nearest lane;
+   5.0 nm after rounding to a tenth still counts as near. Run it again when the lanes on the map change.
 
 In `map-marks.pmtiles`, a buoy's `name` is what is painted on it (TA) and `place` is where it is (Roberts Bank). Weather buoys have
 their place as the name. An official anchorage has the pilots' code as its `name`; the others have none. The layers `lightsNight` and `hazardsNight` in `chart-style.json` are copies of `lights` and `hazards` for the night map: change their

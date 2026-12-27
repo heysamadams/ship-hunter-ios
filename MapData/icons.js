@@ -21,6 +21,7 @@ icons['anchor']=wrap(`<g fill="none" stroke="${purple}" stroke-width="1.9" strok
 icons['lane-arrow']=wrap(`<path d="M15 3L20 9.5H17.2V26H12.8V9.5H10Z" fill="none" stroke="#B45CFF" stroke-width="1.6" stroke-linejoin="round"/>`);
 icons['wreck']=wrap(`<path d="M8 15h14M11 12v6M15 10.5v9M19 12v6" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>`);
 icons['rock']=wrap(`<path d="M15 10.5v9M10.5 15h9" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`);
+icons['waypoint']=wrap(`<path d="M15 6.5L23.2 21H6.8Z" fill="#0B9C88" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>`);
 // The dark ones again in a light ink, for the night map (the layers lightsNight and hazardsNight).
 for(const n of ['light','light-major','wreck','rock']) icons[n+'-night']=icons[n].replaceAll('#fff','#1B2836').replaceAll(ink,'#D5DCE4');
 // The yellow buoys of the shipping lanes are drawn larger than their size here (chart-style.json), so they get twice the pixels to stay sharp.

@@ -1,5 +1,5 @@
 """Draws the map the way the app does (same engine, the app's own files), to look at without an iPad.
-python3 -I preview.py <out.png> <lon> <lat> <zoom> [turn] [night] [airspace]      needs: pip install pymgl
+python3 -I preview.py <out.png> <lon> <lat> <zoom> [turn] [night] [airspace] [waypoints | lanewaypoints]      needs: pip install pymgl
 """
 import json,os,re,shutil,sys,tempfile
 from pymgl import Map
@@ -7,7 +7,7 @@ from pymgl import Map
 here = os.path.dirname(os.path.abspath(__file__))
 app = os.path.join(here, '..', 'ShipHunter', 'Map')
 out, lon, lat, zoom = sys.argv[1], *map(float, sys.argv[2:5])
-turn = float(sys.argv[5]) if sys.argv[5:] and sys.argv[5] not in ('night', 'airspace') else 0
+turn = float(sys.argv[5]) if sys.argv[5:] and sys.argv[5] not in ('night', 'airspace', 'waypoints', 'lanewaypoints') else 0
 night = 'night' in sys.argv
 
 # Like in the built app: every file side by side in a folder with a space in its name.
@@ -38,6 +38,8 @@ for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|seamarkLa
 if 'airspace' in sys.argv:   # off to start with
     for name, l in layers.items():
         if name.startswith('airspace'): l['layout']['visibility'] = 'visible'
+if 'waypoints' in sys.argv or 'lanewaypoints' in sys.argv: layers['waypointsLane']['layout']['visibility'] = 'visible'
+if 'waypoints' in sys.argv: layers['waypointsOther']['layout']['visibility'] = 'visible'
 with Map(json.dumps(style), 744, 1133, 2, lon, lat, zoom, provider=None) as m:
     m.setBearing(turn)
     open(out, 'wb').write(m.renderPNG())

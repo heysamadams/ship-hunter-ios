@@ -264,6 +264,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         }
         for id in Chart.pilotStationLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showPilotStations }
         for id in Chart.airspaceLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showAirspace }
+        style.layer(withIdentifier: Chart.laneWaypointLayer)?.isVisible = store.settings.showWaypoints || store.settings.showLaneWaypoints
+        style.layer(withIdentifier: Chart.otherWaypointLayer)?.isVisible = store.settings.showWaypoints
         for id in ["names", "pnames"] { style.layer(withIdentifier: id)?.isVisible = store.settings.showShipNames }
         for id in Chart.depthLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showDepth }
     }

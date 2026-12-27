@@ -18,6 +18,9 @@ final class AppSettings {
     var showPilotStations: Bool { didSet { d.set(showPilotStations, forKey: "pilots") } }
     /// Control zones, restricted and advisory areas. Off until it's switched on (Sam).
     var showAirspace: Bool { didSet { d.set(showAirspace, forKey: "airspace") } }
+    /// Aviation waypoints over water, islands and the shore, or only those within 5 nm of a shipping lane. Both off until switched on (Sam).
+    var showWaypoints: Bool { didSet { d.set(showWaypoints, forKey: "waypts") } }
+    var showLaneWaypoints: Bool { didSet { d.set(showLaneWaypoints, forKey: "lanewaypts") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
     /// The distance rings' tags and the two-finger measure.
@@ -96,7 +99,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "airspace", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "airspace", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -133,6 +136,7 @@ final class AppSettings {
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
+        showWaypoints = fresh.showWaypoints; showLaneWaypoints = fresh.showLaneWaypoints
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
@@ -162,6 +166,8 @@ final class AppSettings {
         showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
         showPilotStations = b("pilots", true)
         showAirspace = b("airspace", false)
+        showWaypoints = b("waypts", false)
+        showLaneWaypoints = b("lanewaypts", false)
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         bigMapText = b("bigtext", false)

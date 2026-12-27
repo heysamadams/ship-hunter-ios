@@ -18,7 +18,7 @@ enum Chart {
         Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The pilot stations \
         RSZ, REZ and PTS, and the lines to Prince Rupert, are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
         Airspace Handbook, published by NAV CANADA, and from FAA data, both of December 24, 2026. It is not an official copy, and \
-        neither endorses it. The map, its depths and its airspace are not for navigation.
+        neither endorses it. The map, its depths, airspace and waypoints are not for navigation.
         """
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
@@ -41,6 +41,8 @@ enum Chart {
     static let airspaceLayers = ["airspaceZones", "airspaceZonesE", "airspaceZoneNames",
                                  "airspaceRestricted", "airspaceRestrictedArea", "airspaceDanger", "airspaceRestrictedNames",
                                  "airspaceAdvisory", "airspaceAdvisoryArea", "airspaceAdvisoryNames"]
+    /// Aviation waypoints near a shipping lane, and the rest. Each has its symbol and its name in one layer.
+    static let laneWaypointLayer = "waypointsLane", otherWaypointLayer = "waypointsOther"
     /// Layers of dark symbols, and their light twins that take over on the night map.
     static let nightSymbols = ["lights": "lightsNight", "hazards": "hazardsNight"]
     static let depthLayers = ["depthLines", "depthNames"]
@@ -74,6 +76,8 @@ enum Chart {
         Paint(layer: "airspaceAdvisory", day: "#B86A00", night: "#F5B04A"),
         Paint(layer: "airspaceAdvisoryArea", day: "#B86A00", night: "#F5B04A"),
         Paint(layer: "airspaceAdvisoryNames", day: "#B86A00", night: "#F5B04A", haloDay: "#EAF2FA", haloNight: "#16202B"),
+        Paint(layer: "waypointsOther", day: "#00695C", night: "#5FE0CC", haloDay: "#EAF2FA", haloNight: "#16202B"),
+        Paint(layer: "waypointsLane", day: "#00695C", night: "#5FE0CC", haloDay: "#EAF2FA", haloNight: "#16202B"),
         Paint(layer: "boarding", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "pilotStations", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "pilotStationNames", day: "#8B4FD0", night: "#C8A2F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
