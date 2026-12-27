@@ -3,7 +3,8 @@ python3 -I places.py <airports.csv>
 The list: https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv (OurAirports, public domain)
 
 The B.C. coast and Fraser Valley, Washington north of Seattle, and the south end of Alaska. Water aerodromes are left out: a helicopter doesn't land there.
-Each place has a name, short enough for the log, and how far from its middle a landing still counts as there, in metres.
+Each place has its official code (CBC7, CYVR), which is what the log shows, a name for where there is none, and how far from its middle a landing still
+counts as there, in metres. Lighthouses go by name, as most have no code.
 """
 import csv, json, os, re, sys
 
@@ -25,6 +26,16 @@ NAMES = {
     'CNH9': 'West Coast Heliport', 'CTK8': 'Teck Heliport', 'CA-0729': 'Squamish Terminals', 'CA-0730': 'Woodfibre Heliport',
 }
 
+def code(a):
+    # Not the source's own numbers (CA-0724), nor the three-character ones it has for a few places in Canada (AN2).
+    if re.search(r'Light', a['name'], re.I) or 'Lighthouse' in short(a['name']): return None
+    known = [a['icao_code'], a['gps_code'], a['ident'], a['local_code']]
+    if a['iso_country'] == 'CA': good = r'C[A-Z]{3}|C[A-Z]{2}\d'
+    else:
+        good = r'[KP][A-Z]{3}|\d{1,2}[A-Z]{2}|\d[A-Z]{2}\d|[A-Z]{2}\d{1,2}|\d{2}[A-Z]|\d[A-Z]\d|[A-Z]\d{2}'
+        if a['ident'] == 'KCA2': return None      # two different ones in the source
+    return next((c for c in known if re.fullmatch(good, c)), None)
+
 def short(name):
     name = re.sub(r'\s*\(Canadian\)', '', name)
     name = re.sub(r'\s*Light ?(station|house)?\s+(Helipad|Heliport)$', ' Lighthouse', name, flags=re.I)
@@ -43,11 +54,14 @@ def main(source):
             if not box or not reach or a['ident'] in SKIP: continue
             lat, lon = float(a['latitude_deg']), float(a['longitude_deg'])
             if not (box[0] <= lat <= box[1] and box[2] <= lon <= box[3]): continue
-            places.append({'name': NAMES.get(a['ident']) or short(a['name']), 'lat': round(lat, 5), 'lon': round(lon, 5), 'reach': reach})
+            c = code(a)
+            places.append({**({'code': c} if c else {}), 'name': NAMES.get(a['ident']) or short(a['name']), 'lat': round(lat, 5), 'lon': round(lon, 5), 'reach': reach})
     places.sort(key=lambda p: p['name'])
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ShipHunter', 'Map', 'landing-places.json')
     with open(out, 'w', encoding='utf8') as f:
         f.write('[\n' + ',\n'.join(json.dumps(p, ensure_ascii=False) for p in places) + '\n]\n')
-    print(len(places), 'places')
+    codes = [p['code'] for p in places if 'code' in p]
+    assert len(codes) == len(set(codes))
+    print(len(places), 'places,', len(codes), 'with a code')
 
 if __name__ == '__main__': main(*sys.argv[1:])

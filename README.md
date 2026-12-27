@@ -75,10 +75,10 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
   Under SOG, beside the true pills: the Station button. It lists the pilot stations within 100 nm of the ship, nearest first (up to 200 nm where there is none that near, as in Kitimat).
   Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"); tap it to pick another or None. The app remembers the pick for the last 100 ships.
+  The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
   To TAZ from Westridge or an anchorage in Vancouver, and on to RSZ, it counts on ships slowing down under the bridges and in the turns: `usual-speeds.json` has the usual minutes for each mile,
   from about 115 tanker trips in 2026 (Open Waters AIS, the credit is in the file). A ship faster or slower than usual right now shifts that by 10% at most. All other stations and ways go by the present speed.
   With TAZ picked, an outbound ship that has passed it switches to RSZ by itself, after a minute. No other station does that.
-  The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
   New stations only need a line in `boarding.json`.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
@@ -88,11 +88,12 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Flight Timer and Log (Settings › Display › Flight Timer and Log, off by default, needs gPad): a row at the bottom of gPad with the local time, an up arrow, a down arrow, Air Time and Cooldown,
   and a switch at gPad's top left from the writing (Write) to the log (Log). It works the way Sam logs: one up per engine start, and a down for every landing. Staying running, only the next down is tapped.
-  Air Time is started and stopped by hand, and its minutes go on that landing's line. Cooldown counts 30 seconds and means shutting down, so an up is next; another tap puts it back to 30 and takes the shutdown back.
-  Flight time is from the up to the last down of a start. The next button to tap is blue. An arrow that would change a saved time, or log a second landing right after one, takes two taps.
+  Air Time is started by hand; a down or another tap pauses it. It rolls on through the day, and each landing's line gets the minutes of its own leg. Cooldown counts 30 seconds and means shutting down, so an up is next; another tap puts it back to 30 and takes the shutdown back.
+  Flight time is from the up to the last down of a start. The next button to tap is blue. An up that would change the saved one takes two taps.
   Taps on the row don't count within a second of writing, because a hand may be resting on it.
   The log has a line for each landing: up, down, flt, air, landings, hoists (tap + to add one), starts and location, with the day's totals under them, always in local time. A thick line begins a new start.
-  Location fills in by itself: the selected ship if the helicopter is on it, a name typed before for that spot, a known airport or helipad, another big ship, or else the coordinates.
+  Location fills in by itself: a known helipad, the selected ship if the helicopter is on it, a name typed before for that spot (at a helipad too), a known airport, another big ship, or else the coordinates.
+  Airports and helipads show their code (CBC7, CYVR), or their name where they have none.
   Tap a line to correct or delete it. Arrows go to earlier days, and Share sends the day as a table for Numbers or Excel. The log stays on the iPad; a Demo Flight has its own, which isn't kept.
 - Keep Screen On.
 - Breadcrumbs (Settings › Breadcrumbs, both off by default):

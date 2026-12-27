@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The buttons at the bottom of gPad: an up and a down arrow, Air Time, which Sam starts and stops, and a 30 second cooldown (Sam, 2026-12-26).
+/// The buttons at the bottom of gPad: an up and a down arrow, Air Time, which Sam starts and a Down pauses, and a 30 second cooldown (Sam, 2026-12-26).
 /// Everything they tap goes into the flight log. It keeps the moments that were tapped and never counts itself, so it stays right
 /// while gPad is closed, the iPad sleeps or the app is restarted. Import and Restore Default Settings leave it alone.
 @MainActor @Observable
@@ -25,24 +25,19 @@ final class FlightTimer {
     enum Next { case up, air, down, none }
     func next(at now: Date) -> Next {
         guard let leg = log.current(at: now).last else { return .up }
-        if leg.down != nil { return log.timing(at: now) != nil ? .air : leg.shutdown != nil ? .up : .none }
+        if leg.down != nil { return leg.shutdown != nil ? .up : .none }
         return leg.airStart == nil && leg.air == nil ? .air : .down
     }
 
     /// In the air an Up is saved already, so changing it takes a second tap. On the ground one tap is enough.
     func upAsks(at now: Date) -> Bool { log.open(at: now) != nil && log.current(at: now).first?.up != nil }
-    /// So does a Down right after a Down, with nothing in between.
-    func downAsks(at now: Date) -> Bool { log.open(at: now) == nil }
     /// Not before the first Up, and not after a shutdown: then an Up comes first.
     func canLand(at now: Date) -> Bool { log.current(at: now).last.map { $0.down == nil || $0.shutdown == nil } ?? false }
 
-    /// "0:41" and ":20" while it runs, then only "0:42": the time it was started and stopped, one taken from the other, as in the log.
+    /// "0:41" and ":20": a rolling timer (Sam). It's paused, never erased, goes on from there on the next leg, and begins at 0:00 on a new day.
     func airTime(at now: Date) -> (time: String, seconds: String) {
-        if let l = log.timing(at: now), let start = l.airStart {
-            let s = max(0, Int(now.timeIntervalSince(start) + 0.05))
-            return (FlightLog.hm((l.air ?? 0) + s / 60), String(format: ":%02d", s % 60))
-        }
-        return (FlightLog.hm(log.current(at: now).last?.air ?? 0), "")
+        let s = log.airTotal(at: now)
+        return (FlightLog.hm(s / 60), s == 0 && log.timing(at: now) == nil ? "" : String(format: ":%02d", s % 60))
     }
 
     // MARK: - Taps

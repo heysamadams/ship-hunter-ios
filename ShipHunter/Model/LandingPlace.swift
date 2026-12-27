@@ -17,8 +17,11 @@ struct LandingPlace {
     }
 
     /// An airport or helipad from `landing-places.json` (made by MapData/places.py), and how far from its middle still counts as there, in metres.
+    /// The log shows its code, CBC7 or CYVR (Sam: "codes are better"), and its name where there is none.
     struct Known: Decodable {
+        var code: String?
         var name: String, lat: Double, lon: Double, reach: Double
+        var label: String { code ?? name }
     }
 
     static let known: [Known] = {
@@ -31,7 +34,7 @@ struct LandingPlace {
         func metres(_ lat: Double, _ lon: Double) -> Double { Nav.distanceNM(here, .init(latitude: lat, longitude: lon)) * 1852 }
 
         let mine = named.map { (name: $0.name, metres: metres($0.lat, $0.lon)) }.sorted { $0.metres < $1.metres }
-        let places = known.map { (name: $0.name, metres: metres($0.lat, $0.lon), reach: $0.reach) }.sorted { $0.metres < $1.metres }
+        let places = known.map { (name: $0.label, metres: metres($0.lat, $0.lon), reach: $0.reach) }.sorted { $0.metres < $1.metres }
         // Only big ships: nobody lands on a small boat, and marinas are full of them. The selected one counts whatever it says it is.
         let decks = ships.filter { $0.id == selected || !$0.isSmallCraft }.compactMap { s -> (id: Int, name: String, metres: Double, length: Double)? in
             guard let r = s.report else { return nil }
@@ -44,13 +47,17 @@ struct LandingPlace {
 
         var out = LandingPlace(coord: here)
         // The antenna is near the stern and the deck to land on can be most of the ship's length away from it.
-        // The selected ship is where the helicopter was going, so it may be a little further off, and goes before everything else.
-        if let s = decks.first(where: { $0.id == selected && $0.metres <= $0.length + 100 }) {
+        // The selected ship is where the helicopter was going, so it may be a little further off, and goes before everything but a helipad:
+        // nobody lands on a ship that close to one (Sam), and the ship can still be selected on the way home.
+        let typed = mine.first.flatMap { $0.metres <= Named.reach ? $0.name : nil }
+        if let p = places.first(where: { $0.reach < 500 && $0.metres <= $0.reach }) {
+            out.name = typed ?? p.name
+        } else if let s = decks.first(where: { $0.id == selected && $0.metres <= $0.length + 100 }) {
             out.name = s.name; out.onShip = true
-        } else if let m = mine.first, m.metres <= Named.reach {
-            out.name = m.name
-        } else if let p = places.first(where: { $0.reach < 500 && $0.metres <= $0.reach }) ?? places.first(where: { $0.metres <= $0.reach }) {
-            out.name = p.name   // a helipad at an airport before the airport
+        } else if let typed {
+            out.name = typed
+        } else if let p = places.first(where: { $0.metres <= $0.reach }) {
+            out.name = p.name
         } else if let s = decks.first(where: { $0.metres <= $0.length + 50 }) {
             out.name = s.name; out.onShip = true
         }
