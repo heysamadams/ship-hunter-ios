@@ -234,4 +234,4 @@ with tempfile.TemporaryDirectory() as folder:
     with open(lines, 'w') as f: f.writelines(json.dumps(d, ensure_ascii=False) + '\n' for d in drawn)
     subprocess.run(['tippecanoe', '-q', '-f', '-o', out, '-n', 'Airspace', '-l', 'airspace', '-Z4', '-z12', '-r1', '-pf', '-pk', '-ps', '-A',
                     f'Airspace: Designated Airspace Handbook, <a href="https://www.navcanada.ca">NAV CANADA</a>, {effective}; FAA', lines], check=True)
-print(f"{sum(d['properties']['part'] == 'line' for d in drawn)} areas in {out}, {os.path.getsize(out)/1024:.0f} KB. In Chart.swift, airspaceEnds is the day of the next issue: {following}")
+print(f"{sum(d['properties']['part'] == 'line' for d in drawn)} areas in {out}, {os.path.getsize(out)/1024:.0f} KB. The credits in Chart.swift need the date {effective}. Next issue: {following}")

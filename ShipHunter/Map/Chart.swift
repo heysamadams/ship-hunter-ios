@@ -21,10 +21,6 @@ enum Chart {
         neither endorses it. The map, its depths and its airspace are not for navigation.
         """
 
-    /// When the next Designated Airspace Handbook replaces the one the map's airspace is from: 0901Z on February 18, 2027. It comes every
-    /// 56 days. A newer one: MapData/README.md, step 11; then change this and the date in the credits.
-    static let airspaceEnds = Date(timeIntervalSince1970: 1_802_941_260)
-
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
     static let styleURL: URL? = {
         guard let source = Bundle.main.url(forResource: "chart-style", withExtension: "json"),
