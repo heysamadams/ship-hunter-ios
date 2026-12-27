@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The row at the bottom of gPad, under the writing and the flight log: local time | up arrow | down arrow | Air Time | Cooldown, and nothing else
-/// (Sam, 2026-12-26; Settings › Display › Flight Timer). The next one to tap is blue. An arrow that would change a saved time, or log a second landing
-/// right after the first, asks for a second tap, like Clear.
+/// (Sam, 2026-12-26; Settings › Display › Flight Timer and Log). The next one to tap is blue. An Up that would change the saved one asks for a second tap,
+/// like Clear. A Down never does (Sam).
 struct FlightTimerRow: View {
     let timer: FlightTimer
     /// True while a hand that writes may be resting on the row: taps don't count then.
@@ -21,7 +21,7 @@ struct FlightTimerRow: View {
         HStack(spacing: 10) {
             localTime
             arrow(.up, asks: timer.upAsks(at: now), next == .up ? .next : .button)
-            arrow(.down, asks: timer.downAsks(at: now), !timer.canLand(at: now) ? .faint : next == .down ? .next : .button)
+            arrow(.down, asks: false, !timer.canLand(at: now) ? .faint : next == .down ? .next : .button)
                 .allowsHitTesting(timer.canLand(at: now))
             airTime(next == .air)
             cooldown
@@ -68,17 +68,17 @@ struct FlightTimerRow: View {
 
     // MARK: - Air time and cooldown
 
-    /// Starts and stops by its own taps, not with Up and Down (Sam).
+    /// Started by its own tap, never by Up. A tap or a Down pauses it, and it goes on from there (Sam).
     private func airTime(_ next: Bool) -> some View {
         Button { if !handResting() { timer.tapAir() } } label: {
             if let start = timer.log.timing(at: .now)?.airStart {
-                TimelineView(.periodic(from: start, by: 1)) { t in airTile(t.date, "stop.fill", SH.red, next) }
+                TimelineView(.periodic(from: start, by: 1)) { t in airTile(t.date, "pause.fill", SH.red, next) }
             } else {
                 airTile(.now, "play.fill", SH.green, next)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityHint(timer.log.timing(at: .now) == nil ? "Starts it" : "Stops it")
+        .accessibilityHint(timer.log.timing(at: .now) == nil ? "Starts it" : "Pauses it")
     }
 
     private func airTile(_ now: Date, _ symbol: String, _ color: Color, _ next: Bool) -> some View {
