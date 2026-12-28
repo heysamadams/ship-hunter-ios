@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// The row at the bottom of gPad, under the writing and the flight log: local time | up arrow | down arrow | Air Time | Cooldown, and nothing else
+/// The row at the bottom of gPad, under the flight log: local time | up arrow | down arrow | Air Time | Cooldown, and nothing else
 /// (Sam, 2026-12-26; Settings › Display › Flight Timer and Log). The next one to tap is blue. An Up that would change the saved one asks for a second tap,
 /// like Clear. A Down never does (Sam).
 struct FlightTimerRow: View {
     let timer: FlightTimer
-    /// True while a hand that writes may be resting on the row: taps don't count then.
-    let handResting: () -> Bool
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
     @State private var armed: Mark?
@@ -60,7 +58,6 @@ struct FlightTimerRow: View {
     }
 
     private func tap(_ mark: Mark, asks: Bool) {
-        guard !handResting() else { return }
         if asks && armed != mark { armed = mark; return }
         armed = nil
         if mark == .up { timer.tapUp() } else { timer.tapDown() }
@@ -70,7 +67,7 @@ struct FlightTimerRow: View {
 
     /// Started by its own tap, never by Up. A tap or a Down pauses it, and it goes on from there (Sam).
     private func airTime(_ next: Bool) -> some View {
-        Button { if !handResting() { timer.tapAir() } } label: {
+        Button { timer.tapAir() } label: {
             if let start = timer.log.timing(at: .now)?.airStart {
                 TimelineView(.periodic(from: start, by: 1)) { t in airTile(t.date, "pause.fill", SH.red, next) }
             } else {
@@ -89,7 +86,7 @@ struct FlightTimerRow: View {
 
     /// Starting it means shutting down (Sam).
     private var cooldown: some View {
-        Button { if !handResting() { timer.tapCooldown() } } label: {
+        Button { timer.tapCooldown() } label: {
             if let start = timer.cooldownStart {
                 TimelineView(.periodic(from: start, by: 1)) { t in
                     let left = timer.cooldownLeft(at: t.date)
