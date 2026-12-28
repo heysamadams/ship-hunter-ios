@@ -18,6 +18,10 @@ struct Leg: Codable, Identifiable, Equatable {
     /// The cooldown was started after this landing: the end of the start (Sam).
     var shutdown: Date?
     var hoists = 0
+    /// nil until it's corrected: a Down is one landing.
+    var landingsSet: Int?
+    /// None without a Down.
+    var landings: Int { down == nil ? 0 : landingsSet ?? 1 }
     var tail: String?
     // Where it landed
     var lat: Double?
@@ -158,6 +162,7 @@ final class FlightLog {
     }
 
     func setHoists(_ id: UUID, _ n: Int) { change(id) { $0.hoists = min(99, max(0, n)) } }
+    func setLandings(_ id: UUID, _ n: Int) { change(id) { $0.landingsSet = min(99, max(0, n)) } }
     func setAir(_ id: UUID, _ minutes: Int) { change(id) { $0.air = min(24 * 60, max(0, minutes)) } }
 
     enum Mark { case up, down }
@@ -324,7 +329,7 @@ final class FlightLog {
         var t = Totals()
         for s in starts(on: day) {
             if s.up != nil { t.starts += 1 }
-            t.landings += s.legs.filter { $0.down != nil }.count
+            t.landings += s.legs.reduce(0) { $0 + $1.landings }
             t.hoists += s.legs.reduce(0) { $0 + $1.hoists }
             t.air += airMinutes(s, at: now) ?? 0
             t.flight += flightMinutes(s, at: now).map(Self.tenths) ?? 0
@@ -345,7 +350,7 @@ final class FlightLog {
             for l in s.legs {
                 lines.append([text(l.up ?? l.down ?? l.made, "yyyy-MM-dd"), l.tail ?? "", text(l.up, "HH:mm"), text(l.down, "HH:mm"),
                               l.id == s.legs.last?.id ? flightMinutes(s, at: now).map(Self.tenths).map(Self.hours) ?? "" : "", airMinutes(l, at: now).map(Self.hm) ?? "",
-                              l.down == nil ? "" : "1", "\(l.hoists)", l.up == nil ? "" : "1",
+                              l.down == nil ? "" : "\(l.landings)", "\(l.hoists)", l.up == nil ? "" : "1",
                               l.place ?? "", l.lat.map { String(format: "%.5f", $0) } ?? "", l.lon.map { String(format: "%.5f", $0) } ?? ""])
             }
         }

@@ -106,7 +106,7 @@ struct FlightLogView: View {
             time(l.down).frame(width: Column.down.width)
             number(last ? log.flightMinutes(s, at: now).map(FlightLog.tenths).map(FlightLog.hours) ?? "–" : "").frame(width: Column.flt.width)
             number(log.airMinutes(l, at: now).map(FlightLog.hm) ?? "–").frame(width: Column.air.width)
-            number(l.down == nil ? "" : "1").frame(width: Column.landings.width)
+            number(l.down == nil ? "" : "\(l.landings)").frame(width: Column.landings.width)
             hoists(l).frame(width: Column.hoists.width)
             number(l.up == nil ? "" : "1").frame(width: Column.starts.width)
             location(l, open: open)
@@ -298,19 +298,20 @@ struct LandingHeader: View {
         }
     }
 
-    /// "Fourth Landing Today", or "In the Air".
+    /// "Fourth Landing Today", "Landings 4 to 6 Today" for a line with more than one, or "In the Air".
     private var title: String {
         let today = log.today(at: .now), shown = day ?? today
         let landings = log.starts(on: shown).flatMap(\.legs).filter { $0.down != nil }
-        guard let n = landings.firstIndex(where: { $0.id == fixing }) else { return fixing == log.open(at: .now)?.id ? "In the Air" : "No Landing Time" }
+        guard let i = landings.firstIndex(where: { $0.id == fixing }) else { return fixing == log.open(at: .now)?.id ? "In the Air" : "No Landing Time" }
         let words = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"]
-        let which = n < words.count ? "\(words[n]) Landing" : "Landing \(n + 1)"
+        let n = landings[..<i].reduce(0) { $0 + $1.landings }, own = landings[i].landings
+        let which = own == 0 ? "No Landing" : own > 1 ? "Landings \(n + 1) to \(n + own)" : n < words.count ? "\(words[n]) Landing" : "Landing \(n + 1)"
         let name = FlightLogHeader.name(shown, today: today)
         return shown == today ? "\(which) Today" : "\(which) · \(name)"
     }
 }
 
-/// Corrects one line of the log: the times by the minute, the place, the hoists, and whether the engine was started for it.
+/// Corrects one line of the log: the times by the minute, the place, the landings, the hoists, and whether the engine was started for it.
 struct LandingPage: View {
     let log: FlightLog
     let leg: Leg
@@ -329,17 +330,17 @@ struct LandingPage: View {
         ScrollView {
             if low {
                 VStack(spacing: 2) {
-                    HStack(spacing: 24) { up; down; places(width - 32 - 2 * (266 + 24)) }
-                    HStack(spacing: 24) { air; hoists; newStart; Spacer(minLength: 0) }
+                    HStack(spacing: 24) { up; flt; down; places(width - 32 - 2 * (266 + 24) - (90 + 24)) }
+                    HStack(spacing: 24) { air; landings; hoists; newStart; Spacer(minLength: 0) }
                 }
                 .padding(.horizontal, 16).padding(.top, 4)
             } else {
                 VStack(spacing: 12) {
-                    HStack(spacing: 0) { up.frame(maxWidth: .infinity); down.frame(maxWidth: .infinity) }
+                    HStack(spacing: 0) { up; Spacer(minLength: 4); flt; Spacer(minLength: 4); down }
                     line
                     places(width - 32)
                     line
-                    HStack(spacing: 0) { air.frame(maxWidth: .infinity); hoists.frame(maxWidth: .infinity); newStart.frame(maxWidth: .infinity) }
+                    HStack(spacing: 0) { air; Spacer(minLength: 4); landings; Spacer(minLength: 4); hoists; Spacer(minLength: 4); newStart }
                 }
                 .padding(.horizontal, 16).padding(.top, 14)
             }
@@ -365,6 +366,19 @@ struct LandingPage: View {
     }
     private var down: some View { mark("DOWN", .down, leg.down) }
 
+    /// The whole start's flight time, as in the log. Only Up and Down change it (Sam), so it has no buttons.
+    private var flt: some View {
+        let start = log.starts.first { s in s.legs.contains { $0.id == leg.id } }
+        return VStack(spacing: 0) {
+            label("FLT")
+            Text(start.flatMap { log.flightMinutes($0, at: now) }.map(FlightLog.tenths).map(FlightLog.hours) ?? "–")
+                .font(.system(size: 38, weight: .heavy).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(width: 90, height: 54)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private func mark(_ name: String, _ mark: FlightLog.Mark, _ t: Date?) -> some View {
         let clock = t.map { Fmt(s: settings).local($0) }
         func by(_ minutes: Int) -> (() -> Void)? {
@@ -380,8 +394,14 @@ struct LandingPage: View {
                        more: running ? nil : { log.setAir(leg.id, (minutes ?? 0) + 1) })
     }
 
+    private var landings: some View {
+        let n = leg.landings, landed = leg.down != nil
+        return stepper("LANDINGS", landed ? "\(n)" : "–", width: 48,
+                       less: n == 0 ? nil : { log.setLandings(leg.id, n - 1) }, more: landed ? { log.setLandings(leg.id, n + 1) } : nil)
+    }
+
     private var hoists: some View {
-        stepper("HOISTS", "\(leg.hoists)", width: 56,
+        stepper("HOISTS", "\(leg.hoists)", width: 48,
                 less: leg.hoists == 0 ? nil : { log.setHoists(leg.id, leg.hoists - 1) }, more: { log.setHoists(leg.id, leg.hoists + 1) })
     }
 
