@@ -29,8 +29,8 @@ final class FlightTimer {
         return leg.airStart == nil && leg.air == nil ? .air : .down
     }
 
-    /// In the air an Up is saved already, so changing it takes a second tap. On the ground one tap is enough.
-    func upAsks(at now: Date) -> Bool { log.open(at: now) != nil && log.current(at: now).first?.up != nil }
+    /// Not again before there is a Down (Sam). An Up tapped by mistake is corrected or deleted on its line in the log.
+    func canLift(at now: Date) -> Bool { log.open(at: now) == nil || log.current(at: now).first?.up == nil }
     /// Not before the first Up, and not after a shutdown: then an Up comes first.
     func canLand(at now: Date) -> Bool { log.current(at: now).last.map { $0.down == nil || $0.shutdown == nil } ?? false }
 
@@ -48,7 +48,10 @@ final class FlightTimer {
 
     // MARK: - Taps
 
-    func tapUp(at now: Date = .now) { newLeg(at: now) { log.up(at: now) } }
+    func tapUp(at now: Date = .now) {
+        guard canLift(at: now) else { return }
+        newLeg(at: now) { log.up(at: now) }
+    }
     func tapDown(at now: Date = .now) {
         guard canLand(at: now) else { return }
         log.down(at: now)

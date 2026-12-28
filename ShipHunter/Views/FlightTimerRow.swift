@@ -1,16 +1,13 @@
 import SwiftUI
 
 /// The row at the bottom of gPad, under the flight log: local time | up arrow | down arrow | Timer | Cooldown, and nothing else
-/// (Sam, 2026-12-26; Settings › Display › Flight Timer and Log). The next one to tap is blue. An Up that would change the saved one asks for a second tap,
-/// like Clear. A Down never does (Sam).
+/// (Sam, 2026-12-26; Settings › Display › Flight Timer and Log). The next one to tap is blue.
 struct FlightTimerRow: View {
     let timer: FlightTimer
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
-    @State private var armed: Mark?
 
-    private enum Mark { case up, down }
-    private enum Look { case plain, faint, button, next, warning, cooling(Double), done }
+    private enum Look { case plain, faint, button, next, cooling(Double), done }
 
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
 
@@ -18,18 +15,12 @@ struct FlightTimerRow: View {
         let now = Date.now, next = timer.next(at: now)
         HStack(spacing: 10) {
             localTime
-            arrow(.up, asks: timer.upAsks(at: now), next == .up ? .next : .button)
-            arrow(.down, asks: false, !timer.canLand(at: now) ? .faint : next == .down ? .next : .button)
-                .allowsHitTesting(timer.canLand(at: now))
+            arrow("Up", "arrow.up", can: timer.canLift(at: now), next: next == .up) { timer.tapUp() }
+            arrow("Down", "arrow.down", can: timer.canLand(at: now), next: next == .down) { timer.tapDown() }
             airTime(next == .air)
             cooldown
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
-        .task(id: armed) {
-            guard armed != nil else { return }
-            try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { armed = nil }
-        }
     }
 
     private var localTime: some View {
@@ -42,25 +33,17 @@ struct FlightTimerRow: View {
 
     // MARK: - Up and Down
 
-    private func arrow(_ mark: Mark, asks: Bool, _ look: Look) -> some View {
-        Button { tap(mark, asks: asks) } label: {
-            face(armed == mark ? .warning : look, maxWidth: 104) {
-                if armed == mark {
-                    Text("Tap\nAgain").font(.system(size: 24, weight: .heavy)).multilineTextAlignment(.center)
-                } else {
-                    Image(systemName: mark == .up ? "arrow.up" : "arrow.down").font(.system(size: 42, weight: .bold))
-                }
+    /// Faint while it can't be tapped: Up before there is a Down (Sam), Down before the first Up.
+    private func arrow(_ name: String, _ symbol: String, can: Bool, next: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            face(!can ? .faint : next ? .next : .button, maxWidth: 104) {
+                Image(systemName: symbol).font(.system(size: 42, weight: .bold))
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(mark == .up ? "Up" : "Down")
-        .accessibilityHint(asks ? "Tap twice to log the time now" : "Logs the time now")
-    }
-
-    private func tap(_ mark: Mark, asks: Bool) {
-        if asks && armed != mark { armed = mark; return }
-        armed = nil
-        if mark == .up { timer.tapUp() } else { timer.tapDown() }
+        .allowsHitTesting(can)
+        .accessibilityLabel(name)
+        .accessibilityHint("Logs the time now")
     }
 
     // MARK: - Timer and cooldown
@@ -136,7 +119,6 @@ struct FlightTimerRow: View {
             case .faint: body.opacity(0.4)
             case .button: body.modifier(PillBody(shape: shape, isButton: true))
             case .next: body.modifier(PillBody(shape: shape, tint: SH.ais, isButton: true))
-            case .warning: body.modifier(PillBody(shape: shape, tint: SH.red, isButton: true))
             case .done: body.modifier(PillBody(shape: shape, tint: SH.cell, isButton: true))
             case .cooling(let part):
                 body
@@ -156,7 +138,7 @@ struct FlightTimerRow: View {
     private func onColor(_ look: Look) -> Bool {
         switch look {
         case .plain, .faint, .button: false
-        case .next, .warning, .cooling, .done: true
+        case .next, .cooling, .done: true
         }
     }
 }

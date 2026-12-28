@@ -96,7 +96,7 @@ final class FlightLog {
     /// The leg the Timer is counting for.
     func timing(at now: Date) -> Leg? { legs.last { $0.airStart != nil && now.timeIntervalSince($0.airStart!) < Self.forgotten } }
 
-    /// Lift-off with a new start. On a leg that has its Up already, it changes that to now.
+    /// Lift-off with a new start, or the Up of a leg that began with the Timer. FlightTimer lets no second one through before a Down.
     func up(at now: Date) {
         if open(at: now) == nil { legs.append(Leg(made: now)) }
         legs[legs.count - 1].up = now
