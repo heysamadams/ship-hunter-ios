@@ -20,6 +20,8 @@ final class AppSettings {
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
     /// The distance rings' tags and the two-finger measure.
     var bigMapText: Bool { didSet { d.set(bigMapText, forKey: "bigtext") } }
+    /// The numbers and pills of the top bars and the ship panel, in bars of the same size. Settings calls it Bigger Numbers: nobody knows what a pill is (Sam).
+    var bigPills: Bool { didSet { d.set(bigPills, forKey: "bigpills") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
     var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }
 
@@ -95,7 +97,7 @@ final class AppSettings {
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
     static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
-                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
+                       "appear", "bigpills", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
@@ -133,6 +135,7 @@ final class AppSettings {
         showPilotStations = fresh.showPilotStations
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
+        bigPills = fresh.bigPills
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
@@ -162,6 +165,7 @@ final class AppSettings {
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         bigMapText = b("bigtext", false)
+        bigPills = b("bigpills", true)     // on to start with (Sam)
         showTrueHeadings = b("northstorm", true)     // on to start with (Sam)
         showShipStatus = b("shipstat", false)
         showShipRoute = b("shipdest", false)

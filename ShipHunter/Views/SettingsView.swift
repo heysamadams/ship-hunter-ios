@@ -98,6 +98,13 @@ struct SettingsView: View {
                             Text("Distance Rings and Measuring").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    // Not on the map, but beside the other bigger ones (Sam).
+                    Toggle(isOn: $s.bigPills) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Bigger Numbers")
+                            Text("Course, Speed, Distance and Time").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
                         ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
