@@ -9,11 +9,11 @@ struct Leg: Codable, Identifiable, Equatable {
     /// Only on the first leg of a start: staying running from one landing to the next has no up (Sam).
     var up: Date?
     var down: Date?
-    /// Minutes in the air, from the Air Time button. nil: not timed.
+    /// Minutes in the air, from the Timer button. nil: not timed.
     var air: Int?
-    /// Set while Air Time runs.
+    /// Set while the Timer runs.
     var airStart: Date?
-    /// What Air Time showed beyond the log's whole minutes when it was paused here. It goes on from there.
+    /// What the Timer showed beyond the log's whole minutes when it was paused here. It goes on from there.
     var airSeconds: Int?
     /// The cooldown was started after this landing: the end of the start (Sam).
     var shutdown: Date?
@@ -32,7 +32,7 @@ struct Leg: Codable, Identifiable, Equatable {
 
 /// The flight log in gPad, the way Sam keeps it (2026-12-26): one Up per start and a Down for every landing. Staying running, only the next Down is
 /// logged. The cooldown means the last Down was the shutdown, and so does a new Up. Flight time is from the Up to the last Down of a start,
-/// air time only what Air Time counted: it rolls on through the day, a Down pauses it, and each leg gets the minutes since the one before.
+/// air time only what the Timer counted: it rolls on through the day, a Down pauses it, and each leg gets the minutes since the one before.
 /// Kept on this iPad, not in a settings file.
 @MainActor @Observable
 final class FlightLog {
@@ -52,7 +52,7 @@ final class FlightLog {
     @ObservationIgnored var here: () -> LandingPlace? = { nil }
     @ObservationIgnored private let file: URL?      // nil: Demo Flight, never saved
 
-    /// A leg still without a Down after this long was forgotten, and so was an Air Time that never stopped.
+    /// A leg still without a Down after this long was forgotten, and so was a Timer that never stopped.
     static let forgotten = 12.0 * 3600
     /// Nobody stays running on the ground this long: what comes after is another start, even if its Up was forgotten.
     static let apart = 6.0 * 3600
@@ -88,7 +88,7 @@ final class FlightLog {
     /// The leg being flown: it has no Down yet.
     func open(at now: Date) -> Leg? { legs.last.flatMap { $0.down == nil && now.timeIntervalSince($0.last) < Self.forgotten ? $0 : nil } }
 
-    /// The leg Air Time is counting for.
+    /// The leg the Timer is counting for.
     func timing(at now: Date) -> Leg? { legs.last { $0.airStart != nil && now.timeIntervalSince($0.airStart!) < Self.forgotten } }
 
     /// Lift-off with a new start. On a leg that has its Up already, it changes that to now.
@@ -99,7 +99,7 @@ final class FlightLog {
         save()
     }
 
-    /// A landing, every time it's tapped (Sam). It pauses Air Time, so this leg has its minutes.
+    /// A landing, every time it's tapped (Sam). It pauses the Timer, so this leg has its minutes.
     func down(at now: Date) {
         if open(at: now) == nil, let d = legs.last?.down, abs(now.timeIntervalSince(d)) < Self.bounce { return }
         pauseAir(at: now)
@@ -122,7 +122,7 @@ final class FlightLog {
         if let l = legs.last, l.shutdown != nil { change(l.id) { $0.shutdown = nil } }
     }
 
-    /// Starts or pauses Air Time. Starting it after a landing opens the next leg, which is how a leg without an Up begins.
+    /// Starts or pauses the Timer. Starting it after a landing opens the next leg, which is how a leg without an Up begins.
     func air(at now: Date) {
         if let t = timing(at: now), let start = t.airStart {
             if now.timeIntervalSince(start) < 5, t.up == nil, t.down == nil, t.air == nil, t.hoists == 0 {
@@ -203,7 +203,7 @@ final class FlightLog {
         change(id) { $0.up = on ? up : nil }
     }
 
-    /// The best guess at an Up that wasn't tapped: when Air Time was started, else its minutes before the Down.
+    /// The best guess at an Up that wasn't tapped: when the Timer was started, else its minutes before the Down.
     private func likelyUp(_ i: Int) -> Date {
         let l = legs[i], up = l.airStart ?? l.down.map { min(l.made, $0 - Double(l.air ?? 0) * 60) } ?? l.made
         return max(up, i > 0 ? legs[i - 1].down ?? .distantPast : .distantPast)
@@ -274,10 +274,10 @@ final class FlightLog {
     static func minutes(_ a: Date, _ b: Date) -> Int { max(0, minute(b) - minute(a)) }
     static func hm(_ min: Int) -> String { String(format: "%d:%02d", min / 60, min % 60) }
 
-    /// The seconds Air Time was paused with, beyond the whole minutes in the log. A new day begins with none.
+    /// The seconds the Timer was paused with, beyond the whole minutes in the log. A new day begins with none.
     private func seconds(at now: Date) -> Int { starts(on: today(at: now)).flatMap(\.legs).last { $0.airSeconds != nil }?.airSeconds ?? 0 }
 
-    /// What Air Time adds to this leg by now: whole minutes for the log, and the seconds left over, which count for the next leg.
+    /// What the Timer adds to this leg by now: whole minutes for the log, and the seconds left over, which count for the next leg.
     /// Those seconds can bring a start a minute or two over its flight time: that waits for the next leg too, as air is never more than flight.
     /// The 0.05: the screen redraws right on the second, which can come out a hair early.
     private func counted(_ l: Leg, at now: Date) -> (minutes: Int, seconds: Int) {
@@ -291,7 +291,7 @@ final class FlightLog {
         return (m, s - m * 60)
     }
 
-    /// What the Air Time button shows, in seconds: all of the day's air time, in the log and still running.
+    /// What the Timer button shows, in seconds: all of the day's air time, in the log and still running.
     func airTotal(at now: Date) -> Int {
         let logged = starts(on: today(at: now)).flatMap(\.legs).reduce(0) { $0 + ($1.air ?? 0) } * 60
         guard let t = timing(at: now) else { return logged + seconds(at: now) }
@@ -299,7 +299,7 @@ final class FlightLog {
         return logged + c.minutes * 60 + c.seconds
     }
 
-    /// Minutes in the air on this leg, with what Air Time has counted so far.
+    /// Minutes in the air on this leg, with what the Timer has counted so far.
     func airMinutes(_ l: Leg, at now: Date) -> Int? {
         timing(at: now)?.id == l.id ? (l.air ?? 0) + counted(l, at: now).minutes : l.air
     }

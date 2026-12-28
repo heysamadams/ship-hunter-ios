@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The buttons at the bottom of gPad: an up and a down arrow, Air Time, which Sam starts and a Down pauses, and a 30 second cooldown (Sam, 2026-12-26).
+/// The buttons at the bottom of gPad: an up and a down arrow, the Timer, which Sam starts and a Down pauses, and a 30 second cooldown (Sam, 2026-12-26).
 /// Everything they tap goes into the flight log. It keeps the moments that were tapped and never counts itself, so it stays right
 /// while gPad is closed, the iPad sleeps or the app is restarted. Import and Restore Default Settings leave it alone.
 @MainActor @Observable
@@ -40,7 +40,7 @@ final class FlightTimer {
         return (FlightLog.hm(s / 60), s == 0 && log.timing(at: now) == nil ? "" : String(format: ":%02d", s % 60))
     }
 
-    /// When the leg that Air Time counts for was started, nil while it's paused.
+    /// When the leg that the Timer counts for was started, nil while it's paused.
     var airStart: Date? { log.timing(at: .now)?.airStart }
 
     // MARK: - Taps

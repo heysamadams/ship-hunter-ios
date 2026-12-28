@@ -579,8 +579,8 @@ struct ScratchpadButton: View {
     }
 }
 
-/// The running air time beside the pencil, on the same glass as the Live badge and without a label. It's only there while Air Time
-/// is counting, and a tap pauses it, like Air Time in gPad (Sam). Small and as high as the Live badge (Sam: "Very subtle").
+/// The running air time beside the pencil, on the same glass as the Live badge and without a label. It's only there while the Timer
+/// is counting, and a tap pauses it, like Timer in gPad (Sam). Small and as high as the Live badge (Sam: "Very subtle").
 struct LiveAirTime: View {
     let timer: FlightTimer
     let start: Date
@@ -599,7 +599,7 @@ struct LiveAirTime: View {
             .contentShape(Rectangle().inset(by: -8))   // easier to hit than it looks
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Air Time")
+        .accessibilityLabel("Timer")
         .accessibilityHint("Pauses it")
     }
 }

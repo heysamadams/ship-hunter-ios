@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The row at the bottom of gPad, under the flight log: local time | up arrow | down arrow | Air Time | Cooldown, and nothing else
+/// The row at the bottom of gPad, under the flight log: local time | up arrow | down arrow | Timer | Cooldown, and nothing else
 /// (Sam, 2026-12-26; Settings › Display › Flight Timer and Log). The next one to tap is blue. An Up that would change the saved one asks for a second tap,
 /// like Clear. A Down never does (Sam).
 struct FlightTimerRow: View {
@@ -63,9 +63,9 @@ struct FlightTimerRow: View {
         if mark == .up { timer.tapUp() } else { timer.tapDown() }
     }
 
-    // MARK: - Air time and cooldown
+    // MARK: - Timer and cooldown
 
-    /// Started by its own tap, never by Up. A tap or a Down pauses it, and it goes on from there (Sam).
+    /// The Timer (Sam: "just rename the airtime timer to timer"): its time goes into the Air column of the log. Started by its own tap, never by Up. A tap or a Down pauses it, and it goes on from there (Sam).
     private func airTime(_ next: Bool) -> some View {
         Button { timer.tapAir() } label: {
             if let start = timer.log.timing(at: .now)?.airStart {
@@ -81,7 +81,7 @@ struct FlightTimerRow: View {
     private func airTile(_ now: Date, _ symbol: String, _ color: Color, _ next: Bool) -> some View {
         let air = timer.airTime(at: now)
         let icon = Text(Image(systemName: symbol)).foregroundStyle(next ? .white : color)
-        return tile(icon + Text(" AIR TIME"), number(air.time, air.seconds), next ? .next : .button)
+        return tile(icon + Text(" TIMER"), number(air.time, air.seconds), next ? .next : .button)
     }
 
     /// Starting it means shutting down (Sam).
