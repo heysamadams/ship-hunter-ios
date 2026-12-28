@@ -136,7 +136,7 @@ struct FlightLogView: View {
     }
 
     private func location(_ l: Leg, open: Bool) -> Text {
-        if l.down != nil, l.place == nil, let spot = l.spot(settings) {
+        if l.down != nil, l.place == nil, let spot = l[.down].coordinates(settings) {
             // North over west: side by side they'd be too small to read.
             let cut = spot.lastIndex(of: " ").map { spot[..<$0] + "\n" + spot[spot.index(after: $0)...] } ?? spot[...]
             return Text(String(cut)).font(.system(size: 17, weight: .semibold))
@@ -194,9 +194,9 @@ struct FlightLogView: View {
     }
 }
 
-extension Leg {
-    /// The coordinates of the landing, in the format picked in Settings.
-    func spot(_ settings: AppSettings) -> String? {
+extension Leg.Spot {
+    /// The coordinates, in the format picked in Settings.
+    func coordinates(_ settings: AppSettings) -> String? {
         guard let lat, let lon else { return nil }
         return Fmt(s: settings).coord(.init(latitude: lat, longitude: lon))
     }
@@ -322,6 +322,11 @@ struct LandingPage: View {
     @Environment(\.colorScheme) private var scheme
     @State private var typing = false
     @State private var typed = ""
+    @State private var picked: FlightLog.Mark?
+
+    /// Whose location shows: the Up's or the Down's. Only an Up that is in the log has one.
+    private var mark: FlightLog.Mark { leg.up == nil ? .down : picked ?? (leg.down == nil ? .up : .down) }
+    private var spot: Leg.Spot { leg[mark] }
 
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
     private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
@@ -349,10 +354,10 @@ struct LandingPage: View {
         .foregroundStyle(ink.value)
         .alert("Location", isPresented: $typing) {
             TextField("Name", text: $typed)
-            Button("Save") { log.setPlace(leg.id, typed, typed: true) }
+            Button("Save") { log.setPlace(leg.id, typed, at: mark, typed: true) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            if leg.lat != nil && !leg.onShip { Text("The next landing at this spot gets the same name.") }
+            if spot.lat != nil && !spot.onShip { Text("The next Up or Down at this spot gets the same name.") }
         }
     }
 
@@ -419,30 +424,36 @@ struct LandingPage: View {
     // MARK: - The place
 
     private func places(_ width: CGFloat) -> some View {
-        VStack(spacing: 6) {
+        let off = mark == .down && leg.down == nil
+        return VStack(spacing: 6) {
             label("LOCATION")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { choices; typeButton }
-                HStack(spacing: 8) { ScrollView(.horizontal) { choices }.scrollIndicators(.hidden); typeButton }
+            HStack(spacing: 8) {
+                if leg.up != nil {
+                    PadSwitch(choices: [("Up", 46), ("Down", 62)], picked: mark == .up ? 0 : 1) { picked = $0 == 0 ? .up : .down }
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { choices; typeButton }
+                    HStack(spacing: 8) { ScrollView(.horizontal) { choices }.scrollIndicators(.hidden); typeButton }
+                }
+                .disabled(off)
+                .opacity(off ? 0.4 : 1)
             }
         }
         .frame(width: width)
-        .disabled(leg.down == nil)
-        .opacity(leg.down == nil ? 0.4 : 1)
     }
 
     /// The name it has, what else is close by, and the coordinates.
     private var choices: some View {
         HStack(spacing: 8) {
-            ForEach([leg.place].compactMap { $0 } + leg.nearby.filter { $0 != leg.place }, id: \.self) { n in
-                choice(n, picked: n == leg.place) { log.setPlace(leg.id, n) }
+            ForEach([spot.place].compactMap { $0 } + spot.nearby.filter { $0 != spot.place }, id: \.self) { n in
+                choice(n, picked: n == spot.place) { log.setPlace(leg.id, n, at: mark) }
             }
-            if let spot = leg.spot(settings) { choice(spot, picked: leg.place == nil) { log.setPlace(leg.id, nil) } }
+            if let c = spot.coordinates(settings) { choice(c, picked: spot.place == nil) { log.setPlace(leg.id, nil, at: mark) } }
         }
     }
 
     private var typeButton: some View {
-        Button { typed = leg.place ?? ""; typing = true } label: { Text("Type…").modifier(PadButtonFace(color: blue, width: 90)) }
+        Button { typed = spot.place ?? ""; typing = true } label: { Text("Type…").modifier(PadButtonFace(color: blue, width: 90)) }
             .buttonStyle(.plain)
     }
 

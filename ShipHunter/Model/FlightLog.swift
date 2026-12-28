@@ -29,6 +29,27 @@ struct Leg: Codable, Identifiable, Equatable {
     var place: String?
     var onShip = false
     var nearby: [String] = []
+    /// Where the Up was tapped (Sam). nil without GPS, and in logs from before build 40.
+    var upSpot: Spot?
+
+    /// A place in the log, by name or only by its coordinates.
+    struct Spot: Codable, Equatable {
+        var lat: Double?
+        var lon: Double?
+        var place: String?
+        var onShip = false
+        var nearby: [String] = []
+    }
+
+    /// Where it landed, or where it lifted off.
+    subscript(mark: FlightLog.Mark) -> Spot {
+        get { mark == .up ? upSpot ?? Spot() : Spot(lat: lat, lon: lon, place: place, onShip: onShip, nearby: nearby) }
+        set {
+            if mark == .up { upSpot = newValue } else {
+                lat = newValue.lat; lon = newValue.lon; place = newValue.place; onShip = newValue.onShip; nearby = newValue.nearby
+            }
+        }
+    }
 
     /// The last thing that happened on this leg.
     var last: Date { [made, up, down, airStart, shutdown].compactMap { $0 }.max()! }
@@ -101,6 +122,7 @@ final class FlightLog {
         if open(at: now) == nil { legs.append(Leg(made: now)) }
         legs[legs.count - 1].up = now
         legs[legs.count - 1].tail = settings.tailNumber.rawValue
+        legs[legs.count - 1].upSpot = spot()
         save()
     }
 
@@ -112,10 +134,12 @@ final class FlightLog {
         let i = legs.count - 1
         legs[i].down = now
         if let s = legs[i].shutdown, now.timeIntervalSince(s) > Self.sameLanding { legs[i].shutdown = nil }   // tapped by mistake in the air
-        let p = here()
-        legs[i].lat = p?.coord.latitude; legs[i].lon = p?.coord.longitude
-        legs[i].place = p?.name; legs[i].onShip = p?.onShip ?? false; legs[i].nearby = p?.nearby ?? []
+        legs[i][.down] = spot() ?? Leg.Spot()
         save()
+    }
+
+    private func spot() -> Leg.Spot? {
+        here().map { .init(lat: $0.coord.latitude, lon: $0.coord.longitude, place: $0.name, onShip: $0.onShip, nearby: $0.nearby) }
     }
 
     /// The cooldown was started: this landing ends the start. Its Down can still follow, if the cooldown came first.
@@ -215,25 +239,25 @@ final class FlightLog {
         return max(up, i > 0 ? legs[i - 1].down ?? .distantPast : .distantPast)
     }
 
-    /// nil: only the coordinates. A name that was typed is used again for the next landing at this spot, unless it was on a ship: those move.
-    func setPlace(_ id: UUID, _ name: String?, typed: Bool = false) {
+    /// nil: only the coordinates. A name that was typed is used again for the next Up or Down at this spot, unless it was on a ship: those move.
+    func setPlace(_ id: UUID, _ name: String?, at mark: Mark = .down, typed: Bool = false) {
         let name = name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
-        if typed, let name, let l = leg(id), !l.onShip, let lat = l.lat, let lon = l.lon {
+        if typed, let name, let l = leg(id)?[mark], !l.onShip, let lat = l.lat, let lon = l.lon {
             named.removeAll { Nav.distanceNM(.init(latitude: $0.lat, longitude: $0.lon), .init(latitude: lat, longitude: lon)) * 1852 <= LandingPlace.Named.reach }
             named.append(.init(name: name, lat: lat, lon: lon))
         }
         change(id) { l in
             // The name it had stays one to pick from.
-            if let old = l.place, old != name, !l.nearby.contains(old) { l.nearby.insert(old, at: 0) }
-            l.place = name
+            if let old = l[mark].place, old != name, !l[mark].nearby.contains(old) { l[mark].nearby.insert(old, at: 0) }
+            l[mark].place = name
         }
     }
 
-    /// When the first leg of a start goes, the next one takes over its Up; when the last one goes, the one before is where it shut down.
+    /// When the first leg of a start goes, the next one takes over its Up and where that was; when the last one goes, the one before is where it shut down.
     func delete(_ id: UUID) {
         guard let i = legs.firstIndex(where: { $0.id == id }) else { return }
         let l = legs[i]
-        if let up = l.up, i + 1 < legs.count, !isFirst(legs[i + 1].id) { legs[i + 1].up = up }
+        if let up = l.up, i + 1 < legs.count, !isFirst(legs[i + 1].id) { legs[i + 1].up = up; legs[i + 1].upSpot = l.upSpot }
         if let s = l.shutdown, i > 0, !isFirst(id) { legs[i - 1].shutdown = s }
         legs.remove(at: i)
         save()
@@ -345,17 +369,20 @@ final class FlightLog {
         f.locale = Locale(identifier: "en_US_POSIX")
         func text(_ t: Date?, _ format: String) -> String { f.dateFormat = format; return t.map(f.string) ?? "" }
         func cell(_ s: String) -> String { s.contains(where: { ",\"\n\r".contains($0) }) ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s }
-        var lines = [["Date", "Tail Number", "Up", "Down", "Flt", "Air", "Landings", "Hoists", "Starts", "Location", "Latitude", "Longitude"]]
+        func degrees(_ d: Double?) -> String { d.map { String(format: "%.5f", $0) } ?? "" }
+        var lines = [["Date", "Tail Number", "Up", "Down", "Flt", "Air", "Landings", "Hoists", "Starts", "Location", "Latitude", "Longitude",
+                      "Up Location", "Up Latitude", "Up Longitude"]]
         for s in starts(on: day) {
             for l in s.legs {
+                let lift = l.up == nil ? Leg.Spot() : l[.up]
+                let spots: [String] = [l.place ?? "", degrees(l.lat), degrees(l.lon), lift.place ?? "", degrees(lift.lat), degrees(lift.lon)]
                 lines.append([text(l.up ?? l.down ?? l.made, "yyyy-MM-dd"), l.tail ?? "", text(l.up, "HH:mm"), text(l.down, "HH:mm"),
                               l.id == s.legs.last?.id ? flightMinutes(s, at: now).map(Self.tenths).map(Self.hours) ?? "" : "", airMinutes(l, at: now).map(Self.hm) ?? "",
-                              l.down == nil ? "" : "\(l.landings)", "\(l.hoists)", l.up == nil ? "" : "1",
-                              l.place ?? "", l.lat.map { String(format: "%.5f", $0) } ?? "", l.lon.map { String(format: "%.5f", $0) } ?? ""])
+                              l.down == nil ? "" : "\(l.landings)", "\(l.hoists)", l.up == nil ? "" : "1"] + spots)
             }
         }
         let t = totals(on: day, at: now)
-        lines.append(["Total", "", "", "", Self.hours(t.flight), Self.hm(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", ""])
+        lines.append(["Total", "", "", "", Self.hours(t.flight), Self.hm(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", "", "", "", ""])
         return lines.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
     }
 

@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-/// Where a Down was tapped, for the flight log: the ship the helicopter is on, a place it knows by name, or just the coordinates.
+/// Where an Up or a Down was tapped, for the flight log: the ship the helicopter is on, a place it knows by name, or just the coordinates.
 struct LandingPlace {
     var coord: CLLocationCoordinate2D
     /// nil: only the coordinates are sure.
@@ -10,7 +10,7 @@ struct LandingPlace {
     /// Other names close by, nearest first, to pick from when the first one is wrong.
     var nearby: [String] = []
 
-    /// A name Sam typed for a spot. It is used again for the next landing there.
+    /// A name Sam typed for a spot. It is used again for the next Up or Down there.
     struct Named: Codable, Equatable {
         var name: String, lat: Double, lon: Double
         static let reach = 150.0   // metres
