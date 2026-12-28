@@ -20,7 +20,7 @@ final class AppSettings {
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
     /// The distance rings' tags and the two-finger measure.
     var bigMapText: Bool { didSet { d.set(bigMapText, forKey: "bigtext") } }
-    /// The numbers and pills of the top bars and the ship panel, in bars of the same size. Settings calls it Bigger Numbers: nobody knows what a pill is (Sam).
+    /// The numbers and pills of the top bars and the ship panel, in bars of the same size. Settings calls it Bigger Badges: nobody knows what a pill is (Sam).
     var bigPills: Bool { didSet { d.set(bigPills, forKey: "bigpills") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
     var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }

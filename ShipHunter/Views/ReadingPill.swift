@@ -4,7 +4,7 @@ import SwiftUI
 /// Designed for the iPad mini in portrait (744 pt wide); narrower windows shrink everything together.
 struct ReadingSize {
     let k: CGFloat
-    /// Settings › Bigger Numbers. The bars and the labels keep their size: the pills take the room from the space around them (Sam).
+    /// Settings › Bigger Badges. The bars and the labels keep their size: the pills take the room from the space around them (Sam).
     let bigger: Bool
     init(width: CGFloat, bigger: Bool) { k = max(0.45, min(1, width / 744)); self.bigger = bigger }
 

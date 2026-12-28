@@ -267,7 +267,7 @@ struct TopStrip: View {
         .padding(.horizontal, size.margin)
         // Nothing on top, because the status bar's own space sits above it. Below the pills 11, within a point of the 12 above and
         // below the ship row's pills (Sam: these should all match). Both bars are as high as they were with the smaller pills.
-        // With Bigger Numbers: 7 below, and 10 above and below the ship row's.
+        // With Bigger Badges: 7 below, and 10 above and below the ship row's.
         .padding(.bottom, 15 - size.pillGrowth)
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }

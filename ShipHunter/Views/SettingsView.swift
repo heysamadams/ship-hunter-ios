@@ -101,8 +101,8 @@ struct SettingsView: View {
                     // Not on the map, but beside the other bigger ones (Sam).
                     Toggle(isOn: $s.bigPills) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Bigger Numbers")
-                            Text("Course, Speed, Distance and Time").font(.footnote).foregroundStyle(.secondary)
+                            Text("Bigger Badges")
+                            Text("Makes the Course, Speed, Distance and Time Numbers Bigger").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
