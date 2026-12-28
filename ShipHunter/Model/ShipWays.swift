@@ -14,12 +14,15 @@ final class ShipWays {   // for the main thread only: it keeps what it has worke
         (try? JSONDecoder().decode([String: [[Double]]].self, from: data)) ?? [:]
     }
 
+    private let all: [String: [[Double]]]
+    private var fewer: [String: ShipWays] = [:]             // what `without` made
     private var points: [CLLocationCoordinate2D] = []       // a point at least every half mile along every way
     private var links: [[(to: Int, nm: Double)]] = []       // the points next to each one
     private var worked: [String: [Double]] = [:]            // what `rest` found for each place
     private var recent: [(here: CLLocationCoordinate2D, near: [(point: Int, nm: Double)])] = []    // what `near` found for the last few places
 
     init(_ ways: [String: [[Double]]]) {
+        all = ways
         var known: [[Double]: Int] = [:]
         func add(_ c: CLLocationCoordinate2D) -> Int {
             points.append(c); links.append([])
@@ -47,6 +50,16 @@ final class ShipWays {   // for the main thread only: it keeps what it has worke
             }
         }
     }
+
+    /// The same ways but one, for ships that never take it.
+    func without(_ name: String) -> ShipWays {
+        if let known = fewer[name] { return known }
+        let rest = ShipWays(all.filter { $0.key != name })
+        fewer[name] = rest
+        return rest
+    }
+
+    func ways(to station: PilotStation) -> ShipWays { station.notBy.map(without) ?? self }
 
     /// How far it is from one position to another for a ship, and the point it heads for first.
     /// The ship goes straight to whichever point of the ways makes the whole trip shortest. It can only pick from the ones around it, so it doesn't cut

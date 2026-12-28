@@ -39,6 +39,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         mv.maximumZoomLevel = Chart.zoomRange.upperBound
         mv.minimumZoomLevel = Chart.zoomRange.lowerBound
         mv.compassView.isHidden = true
+        mv.attributionButton.isHidden = true   // CreditsButton has all credits in one place
         mv.showsScale = false
         mv.automaticallyAdjustsContentInset = false
         mv.isPitchEnabled = false

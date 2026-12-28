@@ -6,7 +6,7 @@ enum Chart {
     /// How far the map zooms in. Lines and names stay sharp all the way.
     static let zoomRange = 4.0...18.0
 
-    /// The map data's licences ask for these credits. The (i) button on the map shows them with links.
+    /// The map data's licences ask for these credits. The info button on the map shows them, with the links in `sources`.
     static let credits = """
         Map © OpenStreetMap contributors. Depths and island names contain information licensed under the Open Government \
         Licence – Canada; U.S. depths from NOAA, U.S. island names from the USGS. Lights and lit buoys contain information \
@@ -16,10 +16,21 @@ enum Chart {
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
         Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
         Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The pilot stations \
-        RSZ, REZ and PTS, and the lines to Prince Rupert, are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
+        RSZ, REZ and PTS, and the lines to Prince Rupert and Kitimat, are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
         Airspace Handbook, published by NAV CANADA, and from FAA data, both of December 24, 2026. It is not an official copy, and \
         neither endorses it. The map, its depths, airspace and waypoints are not for navigation.
         """
+
+    /// The licences behind them, the same as in the map files' own credits.
+    static let sources: [(name: String, url: URL)] = [
+        ("© OpenStreetMap Contributors", "https://www.openstreetmap.org/copyright"),
+        ("Open Government Licence – Canada: Depths, Island Names", "https://open.canada.ca/en/open-government-licence-canada"),
+        ("Canadian Coast Guard Open Information Licence: Lights, Buoys", "https://www.canada.ca/en/canadian-coast-guard/corporate/publications/open-information-licence.html"),
+        ("NOAA: U.S. Depths", "https://www.ncei.noaa.gov/"),
+        ("Terrain Tiles: Mountains", "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"),
+        ("NAV CANADA: Airspace", "https://www.navcanada.ca"),
+        ("Open Waters AIS: Ship Tracks", "https://openwaters.io/ais/"),
+    ].compactMap { name, link in URL(string: link).map { (name, $0) } }
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.
     static let styleURL: URL? = {

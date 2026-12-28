@@ -101,27 +101,16 @@ struct MapScreen: View {
                     Spacer()
                 }
 
-                // Open Waters requires its credit wherever its ship data is shown.
-                // Tap it for each source with its licence link.
-                if settings.cellOn && !store.cellCredits.isEmpty {
-                    VStack {
+                // Above the pencil (Sam), or in the corner when gPad is off.
+                VStack {
+                    Spacer()
+                    HStack {
                         Spacer()
-                        HStack {
-                            Spacer()
-                            Button { store.showDataSources = true } label: {
-                                Text("Ships: " + store.cellCredits.map(DataSourcesView.name).joined(separator: " · ") + " ⓘ")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .liquidGlass(10)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.trailing, 48)   // clear of MapLibre's (i) attribution button
-                        .padding(.bottom, cover(geo) + 6)
+                        CreditsButton()
                     }
                 }
+                .padding(.trailing, 20)   // its middle over the pencil's
+                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 102 : 16))
 
                 // Left button stack rides just above the ship panel
                 VStack {
@@ -147,7 +136,7 @@ struct MapScreen: View {
                         }
                     }
                     .padding(.trailing, 12)
-                    .padding(.bottom, cover(geo) + 30)   // clear of the ship credits
+                    .padding(.bottom, cover(geo) + 30)
                 }
 
                 if let p = store.clearCrumbsAt {
@@ -794,9 +783,46 @@ private struct Crosshair: Shape {
     }
 }
 
+/// The credits of the map and the ships, behind one small button (Sam). The licences allow that: Open Waters asks for a Data Sources page
+/// that opens from the map. OpenStreetMap wants its name on the map when the app opens; after five seconds it may go.
+struct CreditsButton: View {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+    @State private var opening = true
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if opening {
+                Text("© OpenStreetMap" + (settings.cellOn ? " · Open Waters" : ""))
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .liquidGlass(15)
+                    .transition(.opacity)
+            }
+            Button { store.showDataSources = true } label: {
+                Image(systemName: "info").font(.system(size: 18, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .liquidGlass(22)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Data Sources")
+        }
+        .foregroundStyle(scheme == .dark ? .white : Color(hex: "#1C1C1E"))
+        .animation(.easeOut(duration: 0.4), value: opening)
+        .task(id: 0) {
+            try? await Task.sleep(for: .seconds(5))
+            opening = false
+        }
+    }
+}
+
 /// "Data sources": every source behind the CELL ships on screen, each with its licence link.
 struct DataSourcesView: View {
     @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     /// The credit line without its URL, e.g. "AISHub (https://...)" -> "AISHub".
@@ -815,28 +841,33 @@ struct DataSourcesView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(store.cellCredits, id: \.self) { c in
-                        if let u = Self.url(c) {
-                            Link(destination: u) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(Self.name(c)).font(.body.weight(.semibold))
-                                    Text(u.absoluteString).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
-                        } else {
-                            Text(c)
+                if settings.cellOn && !store.cellCredits.isEmpty {
+                    Section {
+                        ForEach(store.cellCredits, id: \.self) { c in
+                            if let u = Self.url(c) { row(Self.name(c), u) } else { Text(c) }
                         }
+                    } header: { Text("CELL Ships On Screen") } footer: {
+                        Text("Internet AIS positions come from Open Waters, which gathers them from these sources. Tap a source to see its licence.")
                     }
-                } header: { Text("CELL Ships On Screen") } footer: {
-                    Text("Internet AIS positions come from Open Waters, which gathers them from these sources. Tap a source to see its licence.")
                 }
+                Section {
+                    ForEach(Chart.sources, id: \.name) { row($0.name, $0.url) }
+                } header: { Text("Map") } footer: { Text(Chart.credits) }
             }
             .navigationTitle("Data Sources")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+    }
+
+    private func row(_ name: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.body.weight(.semibold))
+                Text(url.absoluteString).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
