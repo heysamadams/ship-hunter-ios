@@ -110,7 +110,7 @@ struct MapScreen: View {
                     }
                 }
                 .padding(.trailing, 20)   // its middle over the pencil's
-                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 102 : 16))
+                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 88 : 16))
 
                 // Left button stack rides just above the ship panel
                 VStack {
@@ -136,7 +136,7 @@ struct MapScreen: View {
                         }
                     }
                     .padding(.trailing, 12)
-                    .padding(.bottom, cover(geo) + 30)
+                    .padding(.bottom, cover(geo) + 16)   // level with + and − (Sam)
                 }
 
                 if let p = store.clearCrumbsAt {
