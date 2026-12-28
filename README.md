@@ -62,7 +62,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
   The compass button switches between Track Up and North Up. On a map turned by hand it goes to North Up first.
 - Everything that floats over the map is Apple's Liquid Glass (iPadOS 26; a drawn look before that): the bars, pills, buttons, pop-ups and gPad.
-- Top bar (always there): tail number, COG (°M, then °T), GS and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
+- Top bar (always there): tail number, COG (°M, then °T), GS (whole numbers) and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
 - Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST (whole numbers from 100 up) and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
   Settings › Display › Matt's Magenta (off by default) shows the Direct-To course in the colour of the course line.

@@ -221,7 +221,7 @@ struct TopStrip: View {
     private var helicopterRow: some View {
         let f = Fmt(s: settings)
         let me = store.liveMe
-        let gs = f.speed(me?.groundSpeed ?? 0)
+        let gs = f.groundSpeed(me?.groundSpeed ?? 0)
         let track = me?.track ?? me?.heading
         return HStack(spacing: size.columnGap) {
             // Tap saves the time and position; hold shows the saved times.

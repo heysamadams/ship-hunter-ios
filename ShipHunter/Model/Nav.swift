@@ -88,6 +88,10 @@ struct Fmt {
         let v = kn * s.speedUnit.factor
         return (always || v < 10 ? tenths(v) : String(format: "%.0f", v), s.speedUnit.label)
     }
+    /// The helicopter's ground speed: no decimal at any speed (Sam, 2026-12-28). Ships keep theirs.
+    func groundSpeed(_ kn: Double) -> (String, String) {
+        (String(format: "%.0f", (kn * s.speedUnit.factor).rounded()), s.speedUnit.label)
+    }
     /// Time to target, split into number and small unit.
     func time(hours h: Double?) -> (String, String) {
         guard let h, h.isFinite else { return ("–", "") }
