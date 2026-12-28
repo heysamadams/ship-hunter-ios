@@ -37,7 +37,7 @@ struct FlightTimerRow: View {
     private func arrow(_ name: String, _ symbol: String, can: Bool, next: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             face(!can ? .faint : next ? .next : .button, maxWidth: 104) {
-                Image(systemName: symbol).font(.system(size: 42, weight: .bold))
+                Image(systemName: symbol).font(.system(size: 36, weight: .bold))
             }
         }
         .buttonStyle(.plain)
@@ -76,7 +76,7 @@ struct FlightTimerRow: View {
                     if left > 0 {
                         tile(Text("COOLDOWN"), number(String(format: "0:%02d", left)), .cooling(Double(left) / Double(FlightTimer.cooldownSeconds)))
                     } else {
-                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: 34, weight: .heavy)), .done)
+                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: 31, weight: .heavy)), .done)
                     }
                 }
             } else {
@@ -90,29 +90,29 @@ struct FlightTimerRow: View {
     // MARK: - Drawing
 
     private func number(_ big: String, _ small: String = "") -> Text {
-        Text(big).font(.system(size: 43, weight: .heavy).monospacedDigit())
-            + Text(small).font(.system(size: 24, weight: .bold).monospacedDigit())
+        Text(big).font(.system(size: 38, weight: .heavy).monospacedDigit())
+            + Text(small).font(.system(size: 21, weight: .bold).monospacedDigit())
     }
 
     private func tile(_ label: Text, _ value: Text, _ look: Look) -> some View {
         face(look) {
             VStack(spacing: 0) {
                 label
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(onColor(look) ? .white : ink.label)
                 value
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(height: 48)
+                    .frame(height: 42)
             }
         }
     }
 
     private func face<C: View>(_ look: Look, maxWidth: CGFloat = .infinity, @ViewBuilder _ content: () -> C) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         let body = content()
             .foregroundStyle(onColor(look) ? .white : ink.value)
             .padding(.horizontal, 4)
-            .frame(maxWidth: maxWidth).frame(height: 82)
+            .frame(maxWidth: maxWidth).frame(height: 70)
         return Group {
             switch look {
             case .plain: body
