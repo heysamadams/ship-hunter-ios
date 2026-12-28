@@ -220,16 +220,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let dark = store.isDark
         if styleDark == dark { return }
         styleDark = dark
-        // Prototype night chart: tiles get invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6).
-        // Swapping MapLibre's brightness min/max inverts lightness but keeps hue (= invert + hue-rotate 180),
-        // and the .85 brightness and .9 contrast fold into the end points: 0.9·0.85·(1−v) + 0.05. The sea has its own (Chart.reliefNight).
+        // At night the sea and mountain pictures are dimmed, not inverted, so the map keeps the look of the day one (Sam).
         for id in Chart.reliefLayers {
             guard let l = style.layer(withIdentifier: id) as? MLNRasterStyleLayer, let night = Chart.reliefNight[id] else { continue }
-            l.minimumRasterBrightness = NSExpression(forConstantValue: dark ? night.min : 0)
-            l.maximumRasterBrightness = NSExpression(forConstantValue: dark ? night.max : 1)
+            l.maximumRasterBrightness = NSExpression(forConstantValue: dark ? night.brightness : 1)
             l.rasterSaturation = NSExpression(forConstantValue: dark ? night.saturation : 0)
-            // MapLibre's swapped brightness inverts each RGB channel (blue sea turns brown), so turn the hue back by 180°.
-            l.rasterHueRotation = NSExpression(forConstantValue: dark ? 180 : 0)
         }
         for p in Chart.paints {
             let color = NSExpression(forConstantValue: UIColor(hex: dark ? p.night : p.day))

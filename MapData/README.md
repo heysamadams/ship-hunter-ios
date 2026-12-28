@@ -11,6 +11,7 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-depth.pmtiles` | Depth lines: 5, 10, 20, 30, 50, 100, 150, 200, 300, 400 m, then every 500 m to 3,000 m | `depth_lines.py`, `deep_lines.py`, `line_zooms.py` |
 | `map-shade.pmtiles` | Areas shallower than 50 m and than 20 m, for the see-through depth shading | `depth_areas.py` |
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
+| `map-towns.pmtiles` | Towns and industrial areas, grey on the night map only, zoom 5–11 | tile-join, from Protomaps' OpenStreetMap tiles |
 | `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the pilot boarding stations, lighthouse names, more island names around Prince Rupert, and the names of the official ship anchorages | `marks.py`, `coast_guard.py`, `islands.py`, `anchorages.py`, `boarding.py` |
 | `map-airspace.pmtiles` | Airspace: control zones, restricted and advisory areas, with their names and heights. Off until it's switched on in Settings › Map | `airspace.py` |
 | `../waypoints.json` | Aviation waypoints, with `lane` for those within 1.5 nm of a shipping lane. Off until switched on in Settings › Map | `waypoints.py` |
@@ -87,6 +88,11 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
 5. **Coast, roads and names.** Cut the coast and the wider view out of a Protomaps build with `pmtiles extract`
    (`--bbox=-136,46.5,-122,57 --maxzoom=13` and `--bbox=-175,28,-95,72 --maxzoom=6`). Keep the layers earth, water, roads and places, with
    `tile-join -J base_filter.json -y kind -y kind_detail -y name -y name:en -y min_zoom -y population_rank`, and join the two at zoom 7.
+   The towns for the night map come from the same build (cut on 27 December 2026):
+   ```
+   pmtiles extract https://build.protomaps.com/20261227.pmtiles bc.pmtiles --bbox=-136,46.5,-122,57 --minzoom=5 --maxzoom=11
+   tile-join -q -f -pk -o map-towns.pmtiles -n Towns -A '<credit>' -l landuse -J towns_filter.json -X bc.pmtiles
+   ```
 6. **Lanes and buoys.** Stream the planet through osmium, so the 97 GB file never touches the disk:
    ```
    python3 -I download.py <planet.osm.pbf> - | osmium extract -s simple -b -136,46.5,-122,57 -F pbf - -o bc.osm.pbf
