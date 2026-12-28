@@ -76,13 +76,14 @@ struct FlightLogView: View {
                                 ForEach(s.legs) { l in
                                     row(l, s, now)
                                         .overlay(alignment: .top) { divider(first: l.id == s.id, top: s.id == starts.first?.id) }
-                                        .id(l.id)
                                 }
+                                if s.legs.count > 1 { flightTotal(s, now) }
                             }
+                            Color.clear.frame(height: 0).id("end")
                         }
                     }
-                    .onAppear { if let id = starts.last?.legs.last?.id { scroll.scrollTo(id, anchor: .bottom) } }
-                    .onChange(of: starts.last?.legs.last?.id) { _, id in if let id { scroll.scrollTo(id, anchor: .bottom) } }
+                    .onAppear { scroll.scrollTo("end", anchor: .bottom) }
+                    .onChange(of: starts.last?.legs.last?.id) { scroll.scrollTo("end", anchor: .bottom) }
                 }
             }
         }
@@ -104,25 +105,52 @@ struct FlightLogView: View {
         return HStack(spacing: 0) {
             time(l.up, blank: !first).frame(width: Column.up.width)
             time(l.down).frame(width: Column.down.width)
-            number(last ? log.flightMinutes(s, at: now).map(FlightLog.tenths).map(FlightLog.hours) ?? "–" : "").frame(width: Column.flt.width)
+            number(s.legs.count == 1 ? tenths(log.flightMinutes(s, at: now)) : "").frame(width: Column.flt.width)
             number(log.airMinutes(l, at: now).map(FlightLog.hm) ?? "–").frame(width: Column.air.width)
             number(l.down == nil ? "" : "\(l.landings)").frame(width: Column.landings.width)
             hoists(l).frame(width: Column.hoists.width)
             number(l.up == nil ? "" : "1").frame(width: Column.starts.width)
             location(l, open: open)
-                .lineLimit(2).minimumScaleFactor(0.7)
                 .padding(.leading, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(ink.value)
         .padding(.horizontal, 16)
-        .frame(height: 50)
+        .frame(minHeight: 50)
+        .overlay(alignment: .leading) {
+            if s.legs.count > 1 {
+                FlightLine(first: first, last: last)
+                    .stroke(ink.label, lineWidth: 2.5)
+                    .frame(width: Column.flt.width)
+                    .padding(.leading, 16 + Column.up.width + Column.down.width)
+                    .allowsHitTesting(false)
+            }
+        }
         .background(open ? SH.ais.opacity(0.22) : .clear)
         .contentShape(Rectangle())
         .onTapGesture { fixing = l.id }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens the page to correct it")
     }
+
+    /// Under a start with more than one landing: a rule, and what it adds up to, Flt and Air in tenths (Sam's sketch, 2026-12-27).
+    private func flightTotal(_ s: FlightLog.Start, _ now: Date) -> some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: Column.up.width + Column.down.width, height: 1)
+            number(tenths(log.flightMinutes(s, at: now))).frame(width: Column.flt.width)
+            number(tenths(log.airMinutes(s, at: now))).frame(width: Column.air.width)
+            number("\(s.legs.reduce(0) { $0 + $1.landings })").frame(width: Column.landings.width)
+            number("\(s.legs.reduce(0) { $0 + $1.hoists })").frame(width: Column.hoists.width)
+            number(s.up == nil ? "" : "1").frame(width: Column.starts.width)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(ink.value)
+        .padding(.horizontal, 16)
+        .frame(height: 46)
+        .overlay(alignment: .top) { Rectangle().fill(ink.label).frame(height: 2).padding(.leading, 16 + Column.up.width) }
+    }
+
+    private func tenths(_ minutes: Int?) -> String { minutes.map(FlightLog.tenths).map(FlightLog.hours) ?? "–" }
 
     private func number(_ s: String, _ small: String = "") -> some View {
         (Text(s).font(.system(size: 26, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 14, weight: .bold)))
@@ -135,13 +163,33 @@ struct FlightLogView: View {
         return number(clock?.time ?? (blank ? "" : "–"), clock?.half ?? "")
     }
 
-    private func location(_ l: Leg, open: Bool) -> Text {
-        if l.down != nil, l.place == nil, let spot = l[.down].coordinates(settings) {
-            // North over west: side by side they'd be too small to read.
-            let cut = spot.lastIndex(of: " ").map { spot[..<$0] + "\n" + spot[spot.index(after: $0)...] } ?? spot[...]
-            return Text(String(cut)).font(.system(size: 17, weight: .semibold))
+    /// Where it landed. On the first line of a start, where it lifted off goes above that, with the arrows of the buttons.
+    @ViewBuilder private func location(_ l: Leg, open: Bool) -> some View {
+        let landed = l.down == nil ? nil : l[.down], other = open ? "In the Air" : "–"
+        if l.up != nil, let lift = l.upSpot {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) { arrow("arrow.up"); place(lift, "", size: 18.5) }
+                HStack(spacing: 4) { arrow("arrow.down"); place(landed, other, size: 18.5) }
+            }
+            .padding(.vertical, 3)
+        } else {
+            place(landed, other, size: 20.5)
         }
-        return Text(l.down == nil ? (open ? "In the Air" : "–") : l.place ?? "No GPS").font(.system(size: 20.5, weight: .semibold))
+    }
+
+    private func arrow(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 14, weight: .heavy)).foregroundStyle(ink.label).frame(width: 16)
+            .accessibilityLabel(symbol == "arrow.up" ? "Up" : "Down")
+    }
+
+    private func place(_ spot: Leg.Spot?, _ other: String, size: CGFloat) -> some View {
+        var text = spot.map { $0.place ?? "No GPS" } ?? other, small = false
+        if let spot, spot.place == nil, let c = spot.coordinates(settings) {
+            // North over west: side by side they'd be too small to read.
+            text = c.lastIndex(of: " ").map { c[..<$0] + "\n" + c[c.index(after: $0)...] } ?? c
+            small = true
+        }
+        return Text(text).font(.system(size: small ? 17 : size, weight: .semibold)).lineLimit(small || size > 20 ? 2 : 1).minimumScaleFactor(0.7)
     }
 
     /// The number and the + are one button.
@@ -165,7 +213,7 @@ struct FlightLogView: View {
 
     private func totals(_ now: Date) -> [(column: Column, value: String)] {
         let t = log.totals(on: day ?? log.today(at: now), at: now)
-        return [(.flt, FlightLog.hours(t.flight)), (.air, FlightLog.hm(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
+        return [(.flt, FlightLog.hours(t.flight)), (.air, FlightLog.hours(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
     }
 
     private func totalLine(_ now: Date) -> some View {
@@ -191,6 +239,20 @@ struct FlightLogView: View {
         }
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// In the Flt column of a start with more than one landing: a line from its first Down to its last, with a small circle at each end (Sam's sketch).
+struct FlightLine: Shape {
+    let first: Bool, last: Bool
+
+    func path(in r: CGRect) -> Path {
+        let c: CGFloat = 5.5, y = r.midY
+        return Path { p in
+            if first || last { p.addEllipse(in: CGRect(x: r.midX - c, y: y - c, width: 2 * c, height: 2 * c)) }
+            p.move(to: CGPoint(x: r.midX, y: first ? y + c : r.minY))
+            p.addLine(to: CGPoint(x: r.midX, y: last ? y - c : r.maxY))
+        }
     }
 }
 

@@ -68,7 +68,7 @@ final class FlightLog {
         var up: Date? { legs[0].up }
         var first: Date { legs[0].up ?? min(legs[0].made, legs[0].down ?? legs[0].made) }
     }
-    /// Air is in minutes, flight in tenths of an hour: the tenths the log shows, added up.
+    /// Air and flight are in tenths of an hour: those of each start, added up.
     struct Totals: Equatable { var starts = 0, landings = 0, hoists = 0, air = 0, flight = 0 }
 
     private(set) var legs: [Leg] = []
@@ -355,7 +355,7 @@ final class FlightLog {
             if s.up != nil { t.starts += 1 }
             t.landings += s.legs.reduce(0) { $0 + $1.landings }
             t.hoists += s.legs.reduce(0) { $0 + $1.hoists }
-            t.air += airMinutes(s, at: now) ?? 0
+            t.air += airMinutes(s, at: now).map(Self.tenths) ?? 0
             t.flight += flightMinutes(s, at: now).map(Self.tenths) ?? 0
         }
         return t
@@ -382,7 +382,7 @@ final class FlightLog {
             }
         }
         let t = totals(on: day, at: now)
-        lines.append(["Total", "", "", "", Self.hours(t.flight), Self.hm(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", "", "", "", ""])
+        lines.append(["Total", "", "", "", Self.hours(t.flight), Self.hours(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", "", "", "", ""])
         return lines.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
     }
 
