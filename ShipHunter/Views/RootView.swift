@@ -274,7 +274,7 @@ struct TopStrip: View {
         .padding(.horizontal, size.margin)
         // Nothing on top, because the status bar's own space sits above it. Below the pills 11, within a point of the 12 above and
         // below the ship row's pills (Sam: these should all match). Both bars are as high as they were with the smaller pills.
-        // With Bigger Numbers: 7 below, and 10 above and below the ship row's.
+        // With Bigger Badges: 7 below, and 10 above and below the ship row's.
         .padding(.bottom, 15 - size.pillGrowth)
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
@@ -938,6 +938,9 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showSeamarks) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showPilotStations) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showAirspace) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showWaypoints) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showLaneWaypoints) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.bigShipNames) { _, _ in store.map.shipNameSizeChanged() }
             .onChange(of: settings.bigMapText) { _, _ in store.map.mapTextSizeChanged() }

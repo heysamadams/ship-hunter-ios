@@ -46,6 +46,15 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Race Rocks South (RSZ) and East (REZ), Tango Alpha (TAZ) and Patos Island (PTS), where helicopters take the pilots off outbound tankers, have no published position. They have 1 nm circles in the middle of the outbound lane.
   TAZ is Sam's own waypoint. The other three sit where the tankers were in 2026. At PTS the marked lane has a gap; it is in the middle of the lane drawn on across it.
   Settings › Map › Pilot Stations hides all of these; NTS stays.
+  Prince Rupert has no charted shipping lanes. A purple line there shows the way the ships really go, from NTS past Triple Island to the container terminal,
+  averaged from their tracks in 2026. It has a gap at each station's circle.
+  Two shorter lines, not connected to it, show the other ways ships take: north of buoy D75 and north of the Kinahan Islands. Settings › Map › Shipping Lanes hides them all too.
+  Airspace: control zones with their layers, restricted and advisory areas, with names and heights, from Transport Canada's Designated Airspace
+  Handbook and the FAA. Settings › Map › Airspace, off by default. It is for reference only (Sam), so the app doesn't
+  say when a newer handbook is out. Putting one in is step 11 of [MapData/README.md](MapData/README.md).
+  Aviation waypoints: small teal dashed circles from zoom 9, like the buoys, with names from 10 in the buoys' text size and codes from 12, picked from Sam's list of VFR checkpoints. 80 are over water, islands or the shore;
+  the 52 inland ones are left out. Settings › Map › Aviation Waypoints shows them all, Shipping Lane Waypoints Only just the 25 within 1.5 nm of the edge of a lane.
+  Both are off by default. Step 12 of [MapData/README.md](MapData/README.md) says how they are picked.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
 - The map opens where the iPad is: where iOS last knew it to be, then the first GPS position, or over YVR when there is neither. Moving the map or picking a ship before that keeps it there.
@@ -67,7 +76,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Small boats sitting still are hidden below zoom 12; big ships never are. The selected ship always shows, also when its type is switched off.
   Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
   Settings › Map › Bigger Map Text (off by default) draws the distance rings' tags at 18 pt instead of 12 and the two-finger measure at 19 instead of 13, on two lines; the tags then sit at about half past one.
-  Settings › Map › Bigger Numbers (on by default) draws the numbers in the top bars and the ship panel at 40 pt instead of 36, in pills 50 high instead of 46. The bars and the labels keep their size.
+  Settings › Map › Bigger Badges (on by default) draws the numbers in the top bars and the ship panel at 40 pt instead of 36, in pills 50 high instead of 46. The bars and the labels keep their size.
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
   Settings › Display › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
