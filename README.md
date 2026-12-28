@@ -74,7 +74,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   From and To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
   Under SOG, beside the true pills: the Station button. It lists the pilot stations within 100 nm of the ship, nearest first (up to 200 nm where there is none that near, as in Kitimat).
-  Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"); tap it to pick another or None. The app remembers the pick for the last 100 ships.
+  Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"), with the button's two arrows beside the code; tap it to pick another or None. The app remembers the pick for the last 100 ships.
   The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
   To TAZ from Westridge or an anchorage in Vancouver, and on to RSZ, it counts on ships slowing down under the bridges and in the turns: `usual-speeds.json` has the usual minutes for each mile,
   from about 115 tanker trips in 2026 (Open Waters AIS, the credit is in the file). A ship faster or slower than usual right now shifts that by 10% at most. All other stations and ways go by the present speed.

@@ -94,12 +94,12 @@ struct ShipPanel: View {
     /// Only beside the T pills, where it takes no extra room (Sam). No button where there are no stations.
     private var stationShows: Bool { showTrue && (picked != nil || !stations.isEmpty) }
 
-    /// The Station button, or once a station is picked, its code and how long until the ship is there. A tap on that opens the list again.
+    /// The Station button, or once a station is picked, its code with the same arrows, and how long until the ship is there. A tap on that opens the list again.
     @ViewBuilder private func station(_ f: Fmt, _ size: ReadingSize, _ ink: ReadingInk) -> some View {
         if let picked {
             let time = f.toStation(hours: ship.report.flatMap { StationAhead.to(picked, from: $0.coord) }?.hours(for: ship))
             Button { store.showStations.toggle() } label: {
-                LabeledReading(label: picked.code, size: size) {
+                LabeledReading(label: picked.code, size: size, opensList: true) {
                     ReadingPill(value: time.0, cap: .unit(time.1), size: size)
                 }
                 .contentShape(Rectangle())

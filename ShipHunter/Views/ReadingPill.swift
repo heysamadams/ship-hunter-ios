@@ -137,16 +137,27 @@ struct LabeledReading<Pills: View>: View {
     let size: ReadingSize
     var labelWidth: CGFloat? = nil
     var directTo = false        // the Direct-To symbol instead of the word, which VoiceOver still reads
+    var opensList = false       // the Station button's arrows after the word, both as bright as on that button: a tap changes it (Sam)
     @ViewBuilder let pills: () -> Pills
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(alignment: .top, spacing: size.labelGap) {
             Group {
-                if directTo { DirectToIcon(label: size.label).accessibilityLabel(label) } else { Text(label) }
+                if directTo {
+                    DirectToIcon(label: size.label).accessibilityLabel(label)
+                } else if opensList {
+                    HStack(spacing: 4 * size.k) {
+                        Text(label)
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 13 * size.k, weight: .bold)).accessibilityHidden(true)
+                    }
+                    .padding(.leading, -16 * size.k)   // hangs out into the free space on the left, so the other pills stay where they are
+                } else {
+                    Text(label)
+                }
             }
                 .font(.system(size: size.label, weight: .bold))
-                .foregroundStyle(ReadingInk(dark: scheme == .dark).label)
+                .foregroundStyle(opensList ? ReadingInk(dark: scheme == .dark).value : ReadingInk(dark: scheme == .dark).label)
                 .fixedSize()
                 .frame(width: labelWidth, height: size.pillHeight, alignment: .trailing)
             VStack(spacing: size.gap, content: pills)
