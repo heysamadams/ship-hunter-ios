@@ -7,6 +7,7 @@ struct PilotStation {
     let place: String   // "Race Rocks South"
     let note: String?   // The months it is in use, "May 1 to Oct 1"
     let coord: CLLocationCoordinate2D
+    var notBy: String? = nil    // A way in `ship-ways.json` that its ships never take. The gas carriers that go by NTS don't use Grenville Channel.
 
     static let all: [PilotStation] = {
         guard let file = Bundle.main.url(forResource: "boarding", withExtension: "json"), let data = try? Data(contentsOf: file) else { return [] }
@@ -14,12 +15,12 @@ struct PilotStation {
     }()
 
     static func read(_ data: Data) -> [PilotStation] {
-        struct Entry: Decodable { let place: String, position: String, season: String? }
+        struct Entry: Decodable { let place: String, position: String, season: String?, notBy: String? }
         let entries = (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
         return entries.compactMap { code, e in
             Nav.coordinate(printed: e.position).map {
                 PilotStation(code: code, place: e.place.replacingOccurrences(of: ", helicopter", with: ""),
-                             note: e.season, coord: $0)
+                             note: e.season, coord: $0, notBy: e.notBy)
             }
         }
     }
@@ -45,7 +46,7 @@ struct StationAhead {
     /// The way from a position to one station, or nil when it's too far to matter.
     static func to(_ station: PilotStation, from here: CLLocationCoordinate2D, ways: ShipWays = .shared) -> StationAhead? {
         guard Nav.distanceNM(here, station.coord) <= 2 * area else { return nil }   // the way is never shorter than the straight line
-        let way = ways.way(from: here, to: station.coord)
+        let way = ways.ways(to: station).way(from: here, to: station.coord)
         return StationAhead(station: station, nm: way.nm, next: way.next)
     }
 

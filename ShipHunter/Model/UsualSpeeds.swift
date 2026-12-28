@@ -36,6 +36,7 @@ struct UsualSpeeds {
     /// before the bridges to TAZ it was 7 minutes off, and 90.
     static func hours(to station: PilotStation, nm: Double, from here: CLLocationCoordinate2D, sog: Double, ways: ShipWays, speeds: [String: UsualSpeeds]) -> Double? {
         guard let s = speeds[station.code] else { return nil }
+        let ways = ways.ways(to: station)
         let whole = ways.way(from: s.from, to: station.coord).nm, back = ways.way(from: here, to: s.from).nm
         if back + nm < whole + 3 {      // between the two
             let usual = s.kn[min(Int(nm), s.kn.count - 1)]
