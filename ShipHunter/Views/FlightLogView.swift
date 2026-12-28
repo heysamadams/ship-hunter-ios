@@ -133,12 +133,13 @@ struct FlightLogView: View {
         .accessibilityHint("Opens the page to correct it")
     }
 
-    /// Under a start with more than one landing: a rule, and what it adds up to, Flt and Air in tenths (Sam's sketch, 2026-12-27).
+    /// Under a start with more than one landing: a rule, and what it adds up to (Sam's sketch, 2026-12-27).
+    /// Flt is in tenths, Air in minutes: only the day's is in tenths (Sam).
     private func flightTotal(_ s: FlightLog.Start, _ now: Date) -> some View {
         HStack(spacing: 0) {
             Color.clear.frame(width: Column.up.width + Column.down.width, height: 1)
             number(tenths(log.flightMinutes(s, at: now))).frame(width: Column.flt.width)
-            number(tenths(log.airMinutes(s, at: now))).frame(width: Column.air.width)
+            number(log.airMinutes(s, at: now).map(FlightLog.hm) ?? "–").frame(width: Column.air.width)
             number("\(s.legs.reduce(0) { $0 + $1.landings })").frame(width: Column.landings.width)
             number("\(s.legs.reduce(0) { $0 + $1.hoists })").frame(width: Column.hoists.width)
             number(s.up == nil ? "" : "1").frame(width: Column.starts.width)
