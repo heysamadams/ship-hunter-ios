@@ -16,7 +16,7 @@ struct ShipPanel: View {
     var body: some View {
         let f = Fmt(s: settings)
         let r = ship.report
-        let size = ReadingSize(width: width, bigger: settings.bigPills)
+        let size = ReadingSize(width: width)
         let ink = ReadingInk(dark: scheme == .dark)
         let _ = store.tick  // redraw every second for the age
 
@@ -42,7 +42,7 @@ struct ShipPanel: View {
                 closeButton(size, ink)
             }
             .frame(height: size.shipIcon)
-            .padding(.bottom, 14 - size.extra)
+            .padding(.bottom, 14 - 4 * size.k)
 
             // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
             HStack(alignment: .top, spacing: 0) {
@@ -64,7 +64,7 @@ struct ShipPanel: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, bottom(size))   // 132 pt in all, 186 with true, whatever the size of the pills (Sam)
+        .padding(.bottom, bottom(size))   // 132 pt in all, 186 with true, as with the smaller pills before (Sam)
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
@@ -89,8 +89,8 @@ struct ShipPanel: View {
         .onDisappear { store.showStations = false }
     }
 
-    /// Two rows of the bigger pills take a little of the space under them, so the panel keeps its height.
-    private func bottom(_ size: ReadingSize) -> CGFloat { showTrue ? 16 - size.extra / 2 : 16 }
+    /// Two rows of pills take a little of the space under them, so the panel keeps its height.
+    private func bottom(_ size: ReadingSize) -> CGFloat { showTrue ? 16 - 2 * size.k : 16 }
 
     private var stations: [StationAhead] { StationAhead.around(ship) }
     private var picked: PilotStation? { store.pickedStation(for: ship.id) }

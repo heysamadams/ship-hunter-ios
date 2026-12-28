@@ -4,33 +4,31 @@ import SwiftUI
 /// Designed for the iPad mini in portrait (744 pt wide); narrower windows shrink everything together.
 struct ReadingSize {
     let k: CGFloat
-    /// Settings › Bigger Badges. The bars and the labels keep their size: the pills take the room from the space around them (Sam).
-    let bigger: Bool
-    init(width: CGFloat, bigger: Bool) { k = max(0.45, min(1, width / 744)); self.bigger = bigger }
+    init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
 
-    var pillWidth: CGFloat { (bigger ? 134 : 129) * k }
+    var pillWidth: CGFloat { 134 * k }
     /// GS and ETE: never more than "180" or "60+" (Sam, 2026-12-25).
-    var shortPillWidth: CGFloat { (bigger ? 116 : 111) * k }
-    var pillHeight: CGFloat { (bigger ? 50 : 46) * k }
-    var cap: CGFloat { (bigger ? 34 : 36) * k }
+    var shortPillWidth: CGFloat { 116 * k }
+    var pillHeight: CGFloat { 50 * k }
+    var cap: CGFloat { 34 * k }
     var radius: CGFloat { 13 * k }
-    /// The biggest at which every reading fits, so all numbers are the same size (Sam). The fullest are "138" in the short pill (73 of 75 pt, bigger 81 of 82)
-    /// and "213°" in the long one (84 of 87, bigger 93 of 94). Apple's heavy digits are 0.68 of their size wide, a decimal point 0.27.
-    var digits: CGFloat { (bigger ? 40 : 36) * k }
-    /// The pills were 42 high until Sam asked for bigger ones in top bars of the same size. The bars take this back from the space around them.
-    var pillGrowth: CGFloat { 4 * k + extra }
-    var extra: CGFloat { bigger ? 4 * k : 0 }   // how much higher the bigger pills are
+    /// The biggest at which every reading fits, so all numbers are the same size (Sam). The fullest are "138" in the short pill (81 of 82 pt)
+    /// and "213°" in the long one (93 of 94). Apple's heavy digits are 0.68 of their size wide, a decimal point 0.27.
+    var digits: CGFloat { 40 * k }
+    /// Under the pills of the helicopter's row, and above and below those of the ship's: always the same (Sam). At 9 both rows together stay
+    /// as high as they were with smaller pills (Sam).
+    let barSpace: CGFloat = 9
     var shipIcon: CGFloat { 42 * k }    // the ship panel's first line
     var label: CGFloat { 18 * k }
-    var margin: CGFloat { (bigger ? 12 : 16) * k }
-    var gap: CGFloat { (bigger ? 6 : 8) * k }
+    var margin: CGFloat { 12 * k }
+    var gap: CGFloat { 6 * k }
 
     // The columns shared by both rows of the top menu, so their pills line up (Sam, 2026-12-25):
     // COG over DCT, true COG over DST, GS over ETE. The ship panel has its own even spacing.
     // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
     var name: CGFloat { 122 * k }       // just the tail number, so the columns start close to it
-    var columnGap: CGFloat { (bigger ? 6.5 : 8) * k }  // from one pill to the next label
-    var labelGap: CGFloat { (bigger ? 4 : 5) * k }     // from a label to its own pill
+    var columnGap: CGFloat { 6.5 * k }  // from one pill to the next label
+    var labelGap: CGFloat { 4 * k }     // from a label to its own pill
     var label1: CGFloat { 42 * k }
     var label2: CGFloat { 42 * k }
     var label3: CGFloat { 36 * k }

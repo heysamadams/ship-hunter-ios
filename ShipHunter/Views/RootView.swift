@@ -206,7 +206,7 @@ struct TopStrip: View {
 
     private var dark: Bool { scheme == .dark }
     private var ink: ReadingInk { ReadingInk(dark: dark) }
-    private var size: ReadingSize { ReadingSize(width: width, bigger: settings.bigPills) }
+    private var size: ReadingSize { ReadingSize(width: width) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -257,10 +257,7 @@ struct TopStrip: View {
             }
         }
         .padding(.horizontal, size.margin)
-        // Nothing on top, because the status bar's own space sits above it. Below the pills 11, within a point of the 12 above and
-        // below the ship row's pills (Sam: these should all match). Both bars are as high as they were with the smaller pills.
-        // With Bigger Badges: 7 below, and 10 above and below the ship row's.
-        .padding(.bottom, 15 - size.pillGrowth)
+        .padding(.bottom, size.barSpace)     // nothing on top, because the status bar's own space sits above it
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
@@ -306,7 +303,7 @@ struct TopStrip: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, size.margin)
-        .padding(.vertical, 14 - size.pillGrowth / 2)   // the same above and below the pills (Sam)
+        .padding(.vertical, size.barSpace)   // the same above and below the pills (Sam)
         .frame(maxWidth: .infinity)
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22, style: .continuous))
