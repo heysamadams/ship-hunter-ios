@@ -48,7 +48,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Settings › Map › Pilot Stations hides all of these; NTS stays.
   Prince Rupert has no charted shipping lanes. A purple line there shows the way the ships really go, from NTS past Triple Island to the container terminal,
   averaged from their tracks in 2026. It has a gap at each station's circle.
-  Two shorter lines, not connected to it, show the other ways ships take: north of buoy D75 and north of the Kinahan Islands. Settings › Map › Shipping Lanes hides them all too.
+  Two shorter lines, not connected to it, show the other ways ships take: north of buoy D75 and north of the Kinahan Islands. One more goes from NTS down Hecate Strait and through Principe Channel to Kitimat, the way the gas carriers go. Settings › Map › Shipping Lanes hides them all too.
   Airspace: control zones with their layers, restricted and advisory areas, with names and heights, from Transport Canada's Designated Airspace
   Handbook and the FAA. Settings › Map › Airspace, off by default. It is for reference only (Sam), so the app doesn't
   say when a newer handbook is out. Putting one in is step 11 of [MapData/README.md](MapData/README.md).
@@ -87,7 +87,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"), with the button's two arrows beside the code; tap it to pick another or None. The app remembers the pick for the last 100 ships.
   The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
   To TAZ from Westridge or an anchorage in Vancouver, and on to RSZ, it counts on ships slowing down under the bridges and in the turns: `usual-speeds.json` has the usual minutes for each mile,
-  from about 115 tanker trips in 2026 (Open Waters AIS, the credit is in the file). A ship faster or slower than usual right now shifts that by 10% at most. All other stations and ways go by the present speed.
+  from about 115 tanker trips in 2026 (Open Waters AIS, the credit is in the file). A ship faster or slower than usual right now shifts that by 10% at most. From Kitimat to NTS it does the same, from 29 trips of gas carriers by Principe Channel; to TPL ships go by Grenville Channel. All other stations and ways go by the present speed.
   With TAZ picked, an outbound ship that has passed it switches to RSZ by itself, after a minute. No other station does that.
   New stations only need a line in `boarding.json`.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
