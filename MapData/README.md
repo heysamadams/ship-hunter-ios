@@ -9,6 +9,7 @@ those files; none of it goes into the app. How the map looks (colours, line widt
 | `map-sea.pmtiles` | Seabed shading, zoom 3–10 | `relief.py`, `join_relief.py` |
 | `map-land.pmtiles` | Mountain shading, zoom 3–10 | the same two |
 | `map-depth.pmtiles` | Depth lines: 5, 10, 20, 30, 50, 100, 150, 200, 300, 400 m, then every 500 m to 3,000 m | `depth_lines.py`, `deep_lines.py`, `line_zooms.py` |
+| `map-shade.pmtiles` | Areas shallower than 50 m and than 20 m, for the see-through depth shading | `depth_areas.py` |
 | `map-base.pmtiles` | Coastline, lakes, roads, ferries, names | tile-join, from Protomaps' OpenStreetMap tiles |
 | `map-marks.pmtiles` | Shipping lanes, buoys, lights, marinas, anchorages, rocks, wrecks, the pilot boarding stations, lighthouse names, more island names around Prince Rupert, and the names of the official ship anchorages | `marks.py`, `coast_guard.py`, `islands.py`, `anchorages.py`, `boarding.py` |
 | `map-airspace.pmtiles` | Airspace: control zones, restricted and advisory areas, with their names and heights. Off until it's switched on in Settings › Map | `airspace.py` |
@@ -75,6 +76,13 @@ contourpy, shapely, pyproj, requests and Pillow. The scripts work in `/tmp/dem`,
    python3 -I line_zooms.py /tmp/lines/fine.geojsonl /tmp/lines/deep.geojsonl > /tmp/lines/all.geojsonl
    tippecanoe -q -f -o /tmp/out/depth.pmtiles -n "Depth lines" -A '<credit>' -l depth -Z5 -z12 -S3 -pS -pf -pk -J depth_filter.json /tmp/lines/all.geojsonl
    ```
+   The depth shading comes from the same grid (about 8 minutes):
+   ```
+   python3 -I depth_areas.py /tmp/dem/all.vrt /tmp/lines/areas.geojsonl
+   tippecanoe -q -f -o /tmp/out/map-shade.pmtiles -n "Depth areas" -A '<credit>' -l shade -Z4 -z12 -S4 -pS -pf -pk /tmp/lines/areas.geojsonl
+   ```
+   Small shoals under 20 m are shaded from 1,500 m2 up, also where the depth lines leave out so short a ring. Water without a depth
+   survey, and rivers, have no shading.
    The zoom each line starts at goes in as `mz` and through `depth_filter.json`. tippecanoe's own per-line `minzoom` lost most lines.
 5. **Coast, roads and names.** Cut the coast and the wider view out of a Protomaps build with `pmtiles extract`
    (`--bbox=-136,46.5,-122,57 --maxzoom=13` and `--bbox=-175,28,-95,72 --maxzoom=6`). Keep the layers earth, water, roads and places, with

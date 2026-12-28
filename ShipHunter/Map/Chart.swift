@@ -1,6 +1,6 @@
 import Foundation
 
-/// The map itself: our own chart of the BC coast in six files inside the app, so it needs no internet.
+/// The map itself: our own chart of the BC coast in seven files inside the app, so it needs no internet.
 /// `chart-style.json` says how they are drawn. How the files are made: MapData/README.md.
 enum Chart {
     /// How far the map zooms in. Lines and names stay sharp all the way.
@@ -45,14 +45,22 @@ enum Chart {
     static let laneWaypointLayer = "waypointsLane", otherWaypointLayer = "waypointsOther"
     /// Layers of dark symbols, and their light twins that take over on the night map.
     static let nightSymbols = ["lights": "lightsNight", "hazards": "hazardsNight"]
-    static let depthLayers = ["depthLines", "depthNames"]
+    static let depthLayers = ["depthShade50", "depthShade20", "depthLines", "depthNames"]
+    /// How strong the shading of water under 50 m and under 20 m is; the seabed shading below it shows through.
+    /// The 20 m one lies on top of the 50 m one. Deeper water has none (Sam).
+    static let shadeOpacity: [String: (day: Double, night: Double)] = ["depthShade50": (day: 0.23, night: 0.52),
+                                                                      "depthShade20": (day: 0.26, night: 0.64)]
     static let reliefLayers = ["sea", "landRelief"]
+    /// The night look of the two pictures (see `MapController.applyAppearance`). The sea is bluer and a little lighter than
+    /// the land, so the darker shades of shallow water stand out from it (Sam).
+    static let reliefNight: [String: (min: Double, max: Double, saturation: Double)] = ["sea": (min: 0.825, max: 0.085, saturation: 0.35),
+                                                                                       "landRelief": (min: 0.815, max: 0.05, saturation: -0.4)]
 
     /// Day and night colour of each layer; `halo` is the soft edge around names. The night ones are the day ones put
     /// through the same change as the sea and mountain pictures (see `MapController.applyAppearance`).
     struct Paint { var layer, day, night: String; var haloDay = "", haloNight = "" }
     static let paints: [Paint] = [
-        Paint(layer: "bg", day: "#BAD4EF", night: "#212D3A"),
+        Paint(layer: "bg", day: "#BAD4EF", night: "#1C3553"),
         Paint(layer: "earth", day: "#F1EDE1", night: "#201E18"),
         Paint(layer: "lakes", day: "#C7DFF4", night: "#1B2630"),
         Paint(layer: "coast", day: "#8FAAC0", night: "#5B6C7A"),
@@ -61,6 +69,8 @@ enum Chart {
         Paint(layer: "major", day: "#F3DDCF", night: "#33281F"),
         Paint(layer: "streets", day: "#F3DDCF", night: "#33281F"),
         Paint(layer: "highways", day: "#F6CDBE", night: "#46302A"),
+        Paint(layer: "depthShade50", day: "#0060E0", night: "#021A40"),
+        Paint(layer: "depthShade20", day: "#003CC0", night: "#010A1C"),
         Paint(layer: "depthLines", day: "#2F6EA8", night: "#8EC3F0"),
         Paint(layer: "depthNames", day: "#2F6EA8", night: "#8EC3F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),

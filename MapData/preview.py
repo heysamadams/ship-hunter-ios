@@ -22,14 +22,17 @@ style = json.loads(open(os.path.join(bundle, 'chart-style.json'), encoding='utf8
 layers = {l['id']: l for l in style['layers']}
 swift = open(os.path.join(app, 'Chart.swift'), encoding='utf8').read()
 if night:   # what MapController.applyAppearance does
-    for k in ('sea', 'landRelief'):
-        layers[k]['paint'].update({'raster-brightness-min': .815, 'raster-brightness-max': .05, 'raster-saturation': -.4, 'raster-hue-rotate': 180})
+    for k, lo, hi, sat in re.findall(r'"(\w+)": \(min: ([\d.]+), max: ([\d.]+), saturation: ([-\d.]+)\)', swift):
+        layers[k]['paint'].update({'raster-brightness-min': float(lo), 'raster-brightness-max': float(hi), 'raster-saturation': float(sat), 'raster-hue-rotate': 180})
 for name, day, dark, halo in re.findall(r'Paint\(layer: "(\w+)", day: "(#\w+)", night: "(#\w+)"(.*)\)', swift):
     l = layers[name]; p = l['paint']; halos = re.findall(r'#\w+', halo)
     key = {'symbol': 'text-color', 'line': 'line-color', 'fill': 'fill-color', 'background': 'background-color'}[l['type']]
     if p[key].upper() != day.upper(): print('day colour differs from chart-style.json:', name, p[key], day)
     p[key] = dark if night else day
     if halos: p['text-halo-color'] = halos[night]
+for name, d, n in re.findall(r'"(\w+)": \(day: ([\d.]+), night: ([\d.]+)\)', swift):
+    if layers[name]['paint']['fill-opacity'] != float(d): print('day opacity differs from chart-style.json:', name)
+    layers[name]['paint']['fill-opacity'] = float(n if night else d)
 twins = dict(re.findall(r'"(\w+)": "(\w+)"', re.search(r'nightSymbols = \[([^\]]*)\]', swift)[1]))
 for dark, light in twins.items():
     layers[dark]['layout']['visibility'], layers[light]['layout']['visibility'] = ('none', 'visible') if night else ('visible', 'none')
