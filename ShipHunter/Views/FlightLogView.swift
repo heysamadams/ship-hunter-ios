@@ -553,8 +553,9 @@ struct LandingPage: View {
         .accessibilityLabel(name.capitalized)
     }
 
+    /// Narrower in gPad beside the map, with the iPad on its side.
     private func step(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
-        Button { action?() } label: { Image(systemName: symbol).font(.system(size: 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: 58)) }
+        Button { action?() } label: { Image(systemName: symbol).font(.system(size: 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: width < 740 ? 46 : 58)) }
             .buttonStyle(.plain)
             .buttonRepeatBehavior(.enabled)
             .disabled(action == nil)

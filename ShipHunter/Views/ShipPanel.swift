@@ -5,17 +5,18 @@ import SwiftUI
 /// With them, under SOG, comes the Station button: pick a pilot station, and how long until the ship is there takes its place (Sam).
 /// The ship's status, over a smaller line with where it comes from and goes to or the anchorage it's in, can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).
+/// With the iPad on its side everything is on one line, so the panel takes less of the map's height (Sam, 2026-12-28).
 struct ShipPanel: View {
     let ship: Ship
     let showTrue: Bool
     let width: CGFloat
+    var sideways = false
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let f = Fmt(s: settings)
-        let r = ship.report
         let size = ReadingSize(width: width)
         let ink = ReadingInk(dark: scheme == .dark)
         let _ = store.tick  // redraw every second for the age
@@ -25,41 +26,42 @@ struct ShipPanel: View {
                 .frame(width: 40, height: 5)
                 .padding(.top, 4).padding(.bottom, 5)   // the pull-down row's grab bar, mirrored
 
-            HStack(spacing: 11 * size.k) {
-                ShipBadge(ship: ship, size: size.shipIcon)
-                    .overlay(Circle().strokeBorder(.white.opacity(ship.isOld ? 0.45 : 1), lineWidth: 2.5 * size.k))
-                    .overlay {
-                        if ship.isOld {   // the same dashed ring as on the map and in the ship list
-                            Circle().strokeBorder(Color(hex: "#D9480F"), style: StrokeStyle(lineWidth: 2.5 * size.k, dash: [5 * size.k, 4 * size.k]))
-                                .frame(width: 48 * size.k, height: 48 * size.k)
+            if sideways {
+                HStack(alignment: .top, spacing: 20) {
+                    HStack(spacing: 11) {
+                        badge(size)
+                        VStack(alignment: .leading, spacing: 2) {
+                            name(size, ink)
+                            voyage(size, ink, .leading)
                         }
                     }
-                Text(ship.displayName)
-                    .font(.system(size: 29 * size.k, weight: .heavy)).foregroundStyle(ink.value)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                voyage(size, ink)
-                closeButton(size, ink)
-            }
-            .frame(height: size.shipIcon)
-            .padding(.bottom, 14 - 4 * size.k)
+                    .frame(minHeight: size.pillHeight)
+                    age(f, size)
+                    direction("HDG", ship.report?.heading, ship.report, size)
+                    direction("COG", ship.report?.cog, ship.report, size)
+                    speed(f, size, ink)
+                    closeButton(size, ink)
+                        .frame(height: size.pillHeight)
+                }
+            } else {
+                HStack(spacing: 11 * size.k) {
+                    badge(size)
+                    name(size, ink)
+                    voyage(size, ink, .trailing)
+                    closeButton(size, ink)
+                }
+                .frame(height: size.shipIcon)
+                .padding(.bottom, 14 - 4 * size.k)
 
-            // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
-            HStack(alignment: .top, spacing: 0) {
-                let age = f.age(ship.age)
-                // Where the position comes from, AIS (our receiver) or CELL (the internet), and how old it is; orange once it counts as old.
-                ReadingPill(value: age.0, cap: .source(ship.source), size: size, suffix: age.1, tint: ship.isOld ? Color(hex: "#D9480F") : nil)
-                Spacer(minLength: size.gap)
-                direction("HDG", r?.heading, r, size)
-                Spacer(minLength: size.gap)
-                direction("COG", r?.cog, r, size)
-                Spacer(minLength: size.gap)
-                let sp = f.speed(r?.sog ?? 0, tenths: true)
-                VStack(alignment: .trailing, spacing: size.gap) {
-                    LabeledReading(label: "SOG", size: size) {
-                        ReadingPill(value: r == nil ? "–" : sp.0, cap: .unit(sp.1), size: size)
-                    }
-                    if stationShows { station(f, size, ink).transition(.opacity) }
+                // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
+                HStack(alignment: .top, spacing: 0) {
+                    age(f, size)
+                    Spacer(minLength: size.gap)
+                    direction("HDG", ship.report?.heading, ship.report, size)
+                    Spacer(minLength: size.gap)
+                    direction("COG", ship.report?.cog, ship.report, size)
+                    Spacer(minLength: size.gap)
+                    speed(f, size, ink)
                 }
             }
         }
@@ -78,7 +80,7 @@ struct ShipPanel: View {
                     store.showStations = false
                 }
                 .fixedSize()
-                .padding(.trailing, size.margin)
+                .padding(.trailing, size.margin + (sideways ? 44 + 20 : 0))   // on its side the X stands beside the button
                 .padding(.bottom, bottom(size) + size.pillHeight + size.gap)
                 .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomTrailing)))
             }
@@ -87,6 +89,40 @@ struct ShipPanel: View {
         .animation(.snappy(duration: 0.28), value: picked?.code)
         .onChange(of: showTrue) { _, _ in store.showStations = false }
         .onDisappear { store.showStations = false }
+    }
+
+    private func badge(_ size: ReadingSize) -> some View {
+        ShipBadge(ship: ship, size: size.shipIcon)
+            .overlay(Circle().strokeBorder(.white.opacity(ship.isOld ? 0.45 : 1), lineWidth: 2.5 * size.k))
+            .overlay {
+                if ship.isOld {   // the same dashed ring as on the map and in the ship list
+                    Circle().strokeBorder(Color(hex: "#D9480F"), style: StrokeStyle(lineWidth: 2.5 * size.k, dash: [5 * size.k, 4 * size.k]))
+                        .frame(width: 48 * size.k, height: 48 * size.k)
+                }
+            }
+    }
+
+    private func name(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
+        Text(ship.displayName)
+            .font(.system(size: 29 * size.k, weight: .heavy)).foregroundStyle(ink.value)
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Where the position comes from, AIS (our receiver) or CELL (the internet), and how old it is; orange once it counts as old.
+    private func age(_ f: Fmt, _ size: ReadingSize) -> some View {
+        let age = f.age(ship.age)
+        return ReadingPill(value: age.0, cap: .source(ship.source), size: size, suffix: age.1, tint: ship.isOld ? Color(hex: "#D9480F") : nil)
+    }
+
+    private func speed(_ f: Fmt, _ size: ReadingSize, _ ink: ReadingInk) -> some View {
+        let sp = f.speed(ship.report?.sog ?? 0, tenths: true)
+        return VStack(alignment: .trailing, spacing: size.gap) {
+            LabeledReading(label: "SOG", size: size) {
+                ReadingPill(value: ship.report == nil ? "–" : sp.0, cap: .unit(sp.1), size: size)
+            }
+            if stationShows { station(f, size, ink).transition(.opacity) }
+        }
     }
 
     /// Two rows of pills take a little of the space under them, so the panel keeps its height.
@@ -120,13 +156,13 @@ struct ShipPanel: View {
         }
     }
 
-    /// Status over a smaller from – to line, against the X. At anchor, the anchorage takes the place of from – to, if it's clear which one it is (Sam).
+    /// Status over a smaller from – to line, against the X, or under the name with the iPad on its side. At anchor, the anchorage takes the place of from – to, if it's clear which one it is (Sam).
     /// They take the room they need first; a long name shrinks to fit the rest.
-    @ViewBuilder private func voyage(_ size: ReadingSize, _ ink: ReadingInk) -> some View {
+    @ViewBuilder private func voyage(_ size: ReadingSize, _ ink: ReadingInk, _ side: HorizontalAlignment) -> some View {
         let status = settings.showShipStatus ? ship.statusText : nil
         let voyage = settings.showShipRoute ? Anchorage.of(ship)?.name ?? ship.routeText : nil
         if status != nil || voyage != nil {
-            VStack(alignment: .trailing, spacing: 1) {
+            VStack(alignment: side, spacing: 1) {
                 if let status { Text(status).font(.system(size: 17 * size.k, weight: .bold)) }
                 if let voyage { Text(voyage).font(.system(size: 14 * size.k, weight: .semibold)) }
             }

@@ -27,6 +27,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var holdsNorth = false                  // following a ship in North Up, until the map is turned by hand
     private var dragging: Bool { pan?.state == .began || pan?.state == .changed }
     var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
+    var rightInset: CGFloat = 0 { didSet { if oldValue != rightInset { ownShipMoved() } } }   // gPad, with the iPad on its side
     var topInset: CGFloat = 0        // how much of the map the top bars cover
     var markToShow: SavedTime?
     var opensHere = true             // the map still has to go to where the iPad is
@@ -362,7 +363,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.followMe, let me = store.me {
             let forward = store.trackUp && store.settings.locateMode == .forward
             let top = forward ? max(0, (size.height - bottomInset) * 0.64) : 0
-            let inset = UIEdgeInsets(top: top, left: 0, bottom: bottomInset, right: 0)
+            let inset = UIEdgeInsets(top: top, left: 0, bottom: bottomInset, right: rightInset)
             if mv.contentInset != inset { mv.contentInset = inset }
             if !dragging {   // a finger is pulling the map: wait for it to let go
                 ignoreRegionChange = true
@@ -370,8 +371,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
                 ignoreRegionChange = false
             }
         } else if let id = store.followShipID, let r = store.ships[id]?.report {
-            if mv.contentInset != UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0) {
-                mv.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
+            if mv.contentInset != UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: rightInset) {
+                mv.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: rightInset)
             }
             if animated && !store.trackUp { holdsNorth = true }   // the compass was tapped
             ignoreRegionChange = true
@@ -467,7 +468,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private func autoRings(_ mv: MLNMapView) -> [Double] {
         let sets: [[Double]] = [[2, 4, 10], [3, 6, 15], [5, 10, 25], [10, 20, 50]]
         let lat = store?.me?.coord.latitude ?? mv.centerCoordinate.latitude
-        let halfPts = min(mv.bounds.width, mv.bounds.height - bottomInset) / 2 * 0.92
+        let halfPts = min(mv.bounds.width - rightInset, mv.bounds.height - bottomInset) / 2 * 0.92
         let fitNM = Double(halfPts) * mv.metersPerPoint(atLatitude: lat) / 1852
         return sets.last { $0[2] <= fitNM } ?? sets[0]
     }
@@ -489,12 +490,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         mv.setZoomLevel(min(Chart.zoomRange.upperBound, max(Chart.zoomRange.lowerBound, mv.zoomLevel + d)), animated: true)
     }
 
-    /// Moves the map up (or back down) when something covers its lower part, so the middle stays in view.
-    /// While following, `bottomInset` already does this.
-    func shiftUp(by pts: CGFloat) {
+    /// Moves the map up and to the left (or back) when something covers its lower or right part, so the middle stays in view.
+    /// While following, `bottomInset` and `rightInset` already do this.
+    func shift(left: CGFloat, up: CGFloat) {
         guard let mv = mapView, let store, !store.followMe, store.followShipID == nil else { return }
         let c = mv.convert(mv.centerCoordinate, toPointTo: mv)
-        mv.setCenter(mv.convert(CGPoint(x: c.x, y: c.y + pts), toCoordinateFrom: mv), animated: true)
+        mv.setCenter(mv.convert(CGPoint(x: c.x + left, y: c.y + up), toCoordinateFrom: mv), animated: true)
     }
 
     /// Brings a place to the middle of the open part of the map, between the top bars and the ship panel.
@@ -507,8 +508,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             // MapLibre centres inside its own inset, which locate mode leaves low on the screen. Aim past the place by the difference.
             let open = (self.topInset + mv.bounds.height - self.bottomInset) / 2
             let middle = (mv.contentInset.top + mv.bounds.height - mv.contentInset.bottom) / 2
-            let metres = Double(open - middle) * mv.metersPerPoint(atLatitude: coord.latitude) * pow(2, mv.zoomLevel - zoom)
-            mv.setCenter(Nav.destination(coord, nm: metres / 1852, bearing: mv.direction), zoomLevel: zoom, animated: true)
+            let openX = (mv.bounds.width - self.rightInset) / 2
+            let middleX = (mv.contentInset.left + mv.bounds.width - mv.contentInset.right) / 2
+            let metres = mv.metersPerPoint(atLatitude: coord.latitude) * pow(2, mv.zoomLevel - zoom)
+            let ahead = Nav.destination(coord, nm: Double(open - middle) * metres / 1852, bearing: mv.direction)
+            let centre = openX == middleX ? ahead : Nav.destination(ahead, nm: Double(middleX - openX) * metres / 1852, bearing: mv.direction + 90)
+            mv.setCenter(centre, zoomLevel: zoom, animated: true)
         }
     }
 

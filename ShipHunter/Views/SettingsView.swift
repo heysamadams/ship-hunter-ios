@@ -2,6 +2,24 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
+private struct PageMarginKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+
+extension EnvironmentValues {
+    /// Free space left and right of a Settings page with the iPad on its side; nil when it's upright.
+    var pageMargin: CGFloat? {
+        get { self[PageMarginKey.self] }
+        set { self[PageMarginKey.self] = newValue }
+    }
+}
+
+/// Keeps a Settings page as wide as with the iPad upright, in the middle, so a switch stays close to its name.
+private struct PageWidth: ViewModifier {
+    @Environment(\.pageMargin) private var margin
+    func body(content: Content) -> some View {
+        content.contentMargins(margin == nil ? [] : .horizontal, margin ?? 0, for: .scrollContent)
+    }
+}
+
 /// Settings, laid out like the prototype (same groups, order, labels and defaults),
 /// in the style of the iOS Settings app (grey values with a chevron, right-aligned).
 struct SettingsView: View {
@@ -15,9 +33,15 @@ struct SettingsView: View {
     @State private var importResult: String?
 
     var body: some View {
+        GeometryReader { geo in
+            page.environment(\.pageMargin, ReadingSize.sideways(geo) ? (geo.size.width - 744) / 2 + 20 : nil)
+        }
+    }
+
+    private var page: some View {
         @Bindable var s = settings
         let f = Fmt(s: settings)
-        NavigationStack {
+        return NavigationStack {
             Form {
                 Section {
                     ForEach(ShipType.allCases) { t in
@@ -333,6 +357,7 @@ struct SettingsView: View {
                 } header: { Text("About") } footer: { Text(Chart.credits) }
             }
             .navigationTitle("Settings")
+            .modifier(PageWidth())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -476,6 +501,7 @@ struct ConnectionView: View {
             }
         }
         .navigationTitle("Ship Hunter Connection")
+        .modifier(PageWidth())
         .onAppear { host = s.rxHost; port = String(s.rxPort) }
         .onDisappear {
             if isIPv4(host) { s.rxHost = host }
@@ -534,6 +560,7 @@ struct CellSourceView: View {
             }
         }
         .navigationTitle("Cellular AIS Connection")
+        .modifier(PageWidth())
         .onAppear { tokenAtOpen = settings.cellToken }
         .onDisappear { if settings.cellToken != tokenAtOpen { store.restartCell() } }   // reconnect with the new token
     }
@@ -576,6 +603,7 @@ struct DiagnosticsView: View {
             }
         }
         .navigationTitle("Messages Received")
+        .modifier(PageWidth())
     }
 }
 
@@ -622,6 +650,7 @@ struct CellDiagnosticsView: View {
             }
         }
         .navigationTitle("Diagnostics")
+        .modifier(PageWidth())
     }
 
     private func row(_ title: String, _ value: String, sub: String? = nil) -> some View {
@@ -702,6 +731,7 @@ struct ReceiverDiagnosticsView: View {
             }
         }
         .navigationTitle("Diagnostics")
+        .modifier(PageWidth())
     }
 
     private var status: String {

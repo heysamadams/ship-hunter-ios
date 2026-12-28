@@ -4,7 +4,21 @@ import SwiftUI
 /// Designed for the iPad mini in portrait (744 pt wide); narrower windows shrink everything together.
 struct ReadingSize {
     let k: CGFloat
-    init(width: CGFloat) { k = max(0.45, min(1, width / 744)) }
+    /// Extra room between the columns of the top bars: 0, except on an iPad on its side.
+    private let extraGap: CGFloat
+    let sideways: Bool
+    init(width: CGFloat, sideways: Bool = false) {
+        k = max(0.45, min(1, width / 744))
+        self.sideways = sideways
+        // The names' column, three readings and the locate button take 880; the four gaps between them share the rest.
+        extraGap = sideways ? max(0, (width - 880) / 4 - 6.5) : 0
+    }
+
+    /// An iPad on its side with the app over the whole screen, or nearly (iPad mini: 1133 x 744). A smaller window keeps the upright layout.
+    /// Measured over the whole window: the keyboard makes the open part low, and that is not the iPad on its side.
+    static func sideways(_ geo: GeometryProxy) -> Bool {
+        geo.size.width >= 1000 && geo.size.width > geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
+    }
 
     var pillWidth: CGFloat { 134 * k }
     /// GS and ETE: never more than "180" or "60+" (Sam, 2026-12-25).
@@ -25,8 +39,9 @@ struct ReadingSize {
     // The columns shared by both rows of the top menu, so their pills line up (Sam, 2026-12-25):
     // COG over DCT, true COG over DST, GS over ETE. The ship panel has its own even spacing.
     // On the iPad mini in portrait they fill the top bar exactly, with the locate button at the right edge.
-    var name: CGFloat { 122 * k }       // just the tail number, so the columns start close to it
-    var columnGap: CGFloat { 6.5 * k }  // from one pill to the next label
+    // On its side the names' column is wide enough for a ship's name on one line, and the columns spread over the whole bar (Sam, 2026-12-28).
+    var name: CGFloat { sideways ? 290 : 122 * k }       // upright just the tail number, so the columns start close to it
+    var columnGap: CGFloat { 6.5 * k + extraGap }  // from one pill to the next label
     var labelGap: CGFloat { 4 * k }     // from a label to its own pill
     var label1: CGFloat { 42 * k }
     var label2: CGFloat { 42 * k }

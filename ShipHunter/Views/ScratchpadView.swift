@@ -99,11 +99,12 @@ final class Scratchpad {
     }
 }
 
-/// Blank pad over the bottom half of the map. Swipe down on its top bar to close it;
+/// Blank pad over the bottom half of the map, or over its right side with the iPad on its side. Swipe down on its top bar to close it;
 /// the writing area only ever writes. With the flight timer on, a switch at the top left goes between the writing and the flight log.
 struct ScratchpadPanel: View {
     let pad: Scratchpad
     var timer: FlightTimer?      // nil while it is switched off in Settings
+    var tight = false            // on the right of an iPad on its side: narrower than upright, so the buttons above the writing are too
     let close: () -> Void
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
@@ -160,7 +161,7 @@ struct ScratchpadPanel: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: tight && !showsLog ? 6 : 10) {
             if let timer, showsLog, timer.log.leg(fixing) != nil {
                 LandingHeader(log: timer.log, day: day, fixing: $fixing)
             } else {
@@ -201,7 +202,7 @@ struct ScratchpadPanel: View {
 
     /// Top left: + adds a page; with more than one page, arrows turn them.
     private var pageControls: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: tight ? 6 : 10) {
             if pad.pages.count > 1 {
                 iconButton("chevron.left", "Previous Page", enabled: pad.index > 0) { pad.turn(-1) }
                 Text("\(pad.index + 1) of \(pad.pages.count)")
@@ -217,7 +218,7 @@ struct ScratchpadPanel: View {
     private var eraseButton: some View {
         let blue = dark ? SH.blueNight : Color(hex: "#007AFF")
         return Button { erasing.toggle() } label: {
-            label(Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: 96, tint: erasing ? blue : nil)
+            label(Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: tight ? 84 : 96, tint: erasing ? blue : nil)
         }
         .buttonStyle(.plain)
         .disabled(pad.isEmpty)
@@ -232,7 +233,7 @@ struct ScratchpadPanel: View {
             if clearArmed { pad.clear() }
             clearArmed.toggle()
         } label: {
-            label(Text(clearArmed ? "Tap Again" : "Clear"), clearArmed ? .white : red, width: 116,
+            label(Text(clearArmed ? "Tap Again" : "Clear"), clearArmed ? .white : red, width: tight ? 104 : 116,
                   tint: clearArmed ? SH.red : nil)
         }
         .buttonStyle(.plain)
@@ -254,7 +255,7 @@ struct ScratchpadPanel: View {
 
     private func iconButton(_ symbol: String, _ name: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: 54)
+            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: tight ? 46 : 54)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
