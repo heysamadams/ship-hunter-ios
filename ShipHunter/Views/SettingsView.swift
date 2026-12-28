@@ -76,6 +76,26 @@ struct SettingsView: View {
                 // Not built yet, hidden until it is (Sam): Usual Ship Routes.
                 // Offline Map and Save Area on Screen for Offline Use aren't needed: the whole map is in the app.
                 Section {
+                    Toggle(isOn: $s.showAirspace) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Airspace")
+                            Text("Control Zones, Restricted and Advisory Areas").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showWaypoints) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Aviation Waypoints")
+                            Text("Over Water, Islands and the Shore").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    // With all of them on, these show already.
+                    Toggle(isOn: $s.showLaneWaypoints) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Shipping Lane Waypoints Only")
+                            Text("Within 1.5 nm of a Shipping Lane").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(s.showWaypoints)
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle(isOn: $s.showSeamarks) {
                         VStack(alignment: .leading, spacing: 2) {
