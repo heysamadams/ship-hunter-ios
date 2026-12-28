@@ -138,8 +138,11 @@ struct MapScreen: View {
                 if settings.scratchpadOn {
                     VStack {
                         Spacer()
-                        HStack {
+                        HStack(spacing: 10) {
                             Spacer()
+                            if settings.flightTimerOn, let start = store.flightTimer.airStart {
+                                LiveAirTime(timer: store.flightTimer, start: start).transition(.opacity)
+                            }
                             ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
                         }
                     }
@@ -190,6 +193,7 @@ struct MapScreen: View {
             .animation(.snappy(duration: 0.25), value: store.selectedID)
             .animation(.snappy(duration: 0.25), value: store.noPosition)
             .animation(.snappy(duration: 0.2), value: store.clearCrumbsAt)
+            .animation(.snappy(duration: 0.2), value: settings.flightTimerOn && store.flightTimer.airStart != nil)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
             .onChange(of: store.selectedID) { _, _ in showTrue = false }
             .onChange(of: topHeight) { _, _ in updateMapInset(geo) }
@@ -582,6 +586,30 @@ struct ScratchpadButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(open ? "Close gPad" : "gPad")
+    }
+}
+
+/// The running air time beside the pencil, on the same glass as the Live badge and without a label. It's only there while Air Time
+/// is counting, and a tap pauses it, like Air Time in gPad (Sam).
+struct LiveAirTime: View {
+    let timer: FlightTimer
+    let start: Date
+
+    var body: some View {
+        Button { timer.pauseAir() } label: {
+            TimelineView(.periodic(from: start, by: 1)) { t in
+                let air = timer.airTime(at: t.date)
+                Text(air.time + air.seconds)
+                    .font(.system(size: 40, weight: .bold).monospacedDigit())
+                    .fixedSize()
+            }
+            .padding(.horizontal, 19)
+            .frame(height: 50)
+            .liquidGlass(30)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Air Time")
+        .accessibilityHint("Pauses it")
     }
 }
 
