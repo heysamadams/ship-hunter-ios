@@ -15,6 +15,7 @@ from shapely.geometry import Point, box, shape
 
 NM = 1852
 LANE = 1.5          # nm from the edge of a shipping lane (Sam)
+LANE_TOO = {'TERRA-NOVA', 'GARRY_POINT'}     # further from a lane, but wanted with those near one (Sam)
 SHORE = 0.5         # nm from the sea: on the mainland or Vancouver Island a waypoint this close still counts as on the shore
 BIG_LAND = 100      # square nm: a smaller piece of land is an island, where every waypoint counts. Salt Spring Island has 54.
 INLAND = {'91_INTERCHANGE'}     # a highway junction that happens to be next to Mud Bay
@@ -71,7 +72,7 @@ def main(kml):
             dropped.append(name)
             continue
         away = spot.distance(lanes) / NM
-        kept.append({'type': 'Feature', 'properties': {'name': name.replace('_', ' '), 'code': code, 'lane': round(away, 1) <= LANE},
+        kept.append({'type': 'Feature', 'properties': {'name': name.replace('_', ' '), 'code': code, 'lane': round(away, 1) <= LANE or name in LANE_TOO},
                      'geometry': {'type': 'Point', 'coordinates': [round(lon, 5), round(lat, 5)]}})
         print(f'{name:18}{away:6.2f} nm from a lane', '  shore' if ground and shore <= SHORE and ground.area > BIG_LAND * NM ** 2 else '')
     with open(os.path.join(app, 'waypoints.json'), 'w', encoding='utf8') as f:
