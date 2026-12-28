@@ -104,7 +104,7 @@ struct FlightLogView: View {
         return HStack(spacing: 0) {
             time(l.up, blank: !first).frame(width: Column.up.width)
             time(l.down).frame(width: Column.down.width)
-            number(last ? log.flightMinutes(s, at: now).map(FlightLog.hm) ?? "–" : "").frame(width: Column.flt.width)
+            number(last ? log.flightMinutes(s, at: now).map(FlightLog.tenths).map(FlightLog.hours) ?? "–" : "").frame(width: Column.flt.width)
             number(log.airMinutes(l, at: now).map(FlightLog.hm) ?? "–").frame(width: Column.air.width)
             number(l.down == nil ? "" : "1").frame(width: Column.landings.width)
             hoists(l).frame(width: Column.hoists.width)
@@ -165,7 +165,7 @@ struct FlightLogView: View {
 
     private func totals(_ now: Date) -> [(column: Column, value: String)] {
         let t = log.totals(on: day ?? log.today(at: now), at: now)
-        return [(.flt, FlightLog.hm(t.flight)), (.air, FlightLog.hm(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
+        return [(.flt, FlightLog.hours(t.flight)), (.air, FlightLog.hm(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
     }
 
     private func totalLine(_ now: Date) -> some View {
