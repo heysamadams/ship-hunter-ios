@@ -49,34 +49,34 @@ enum Chart {
     /// How strong the shading of water under 50 m and under 20 m is; the seabed shading below it shows through.
     /// The 20 m one lies on top of the 50 m one. Deeper water has none (Sam). The land is green with grey towns at night
     /// only, over the mountain shading; by day those two layers are clear.
-    static let shadeOpacity: [String: (day: Double, night: Double)] = ["depthShade50": (day: 0.23, night: 0.38),
-                                                                      "depthShade20": (day: 0.26, night: 0.76),
+    static let shadeOpacity: [String: (day: Double, night: Double)] = ["depthShade50": (day: 0.23, night: 0.46),
+                                                                      "depthShade20": (day: 0.26, night: 0.82),
                                                                       "landGreen": (day: 0, night: 0.6),
                                                                       "landTowns": (day: 0, night: 0.85)]
     static let reliefLayers = ["sea", "landRelief"]
     /// The night look of the two pictures: the day ones dimmed, with a little more colour, so the blues keep their order
     /// and the seabed is lit from the same side as by day (Sam).
-    static let reliefNight: [String: (brightness: Double, saturation: Double)] = ["sea": (brightness: 0.288, saturation: 0.734),
+    static let reliefNight: [String: (brightness: Double, saturation: Double)] = ["sea": (brightness: 0.237, saturation: 0.734),
                                                                                  "landRelief": (brightness: 0.195, saturation: 0.684)]
 
     /// Day and night colour of each layer; `halo` is the soft edge around names. The water's night ones are the
     /// day ones dimmed like the sea picture (`reliefNight`).
     struct Paint { var layer, day, night: String; var haloDay = "", haloNight = "" }
     static let paints: [Paint] = [
-        Paint(layer: "bg", day: "#BAD4EF", night: "#243C5A"),
+        Paint(layer: "bg", day: "#BAD4EF", night: "#1D3349"),
         Paint(layer: "earth", day: "#F1EDE1", night: "#322F28"),
         Paint(layer: "landGreen", day: "#0C4B43", night: "#0C4B43"),
         Paint(layer: "landTowns", day: "#383B4C", night: "#383B4C"),
-        Paint(layer: "lakes", day: "#C7DFF4", night: "#243C5A"),
+        Paint(layer: "lakes", day: "#C7DFF4", night: "#1D3349"),
         Paint(layer: "coast", day: "#8FAAC0", night: "#5B6C7A"),
         Paint(layer: "piers", day: "#D9D4C8", night: "#465265"),
         Paint(layer: "ferries", day: "#7E93A6", night: "#576069"),
         Paint(layer: "major", day: "#F3DDCF", night: "#465265"),
         Paint(layer: "streets", day: "#F3DDCF", night: "#465265"),
         Paint(layer: "highways", day: "#F6CDBE", night: "#5A6980"),
-        Paint(layer: "depthShade50", day: "#0060E0", night: "#010939"),
-        Paint(layer: "depthShade20", day: "#003CC0", night: "#010B2E"),
-        Paint(layer: "depthLines", day: "#2F6EA8", night: "#54769B"),
+        Paint(layer: "depthShade50", day: "#0060E0", night: "#010A2F"),
+        Paint(layer: "depthShade20", day: "#003CC0", night: "#00061C"),
+        Paint(layer: "depthLines", day: "#2F6EA8", night: "#466484"),
         Paint(layer: "depthNames", day: "#2F6EA8", night: "#8EC3F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
         Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
