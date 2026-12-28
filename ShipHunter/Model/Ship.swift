@@ -104,8 +104,8 @@ struct Ship: Identifiable {
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
     /// Seconds without a signal before a ship is marked as old. Kept in step with Settings › Map by `AppSettings`.
     static var oldAfter: TimeInterval = 600
-    /// Nobody listens for a held ship, so it's marked right away, however fresh its last position is.
-    var isOld: Bool { held || age >= Self.oldAfter }
+    /// Goes by the last report alone, for a held ship too (Sam).
+    var isOld: Bool { age >= Self.oldAfter }
     var isWarn: Bool { age >= 60 && !isOld }
     var displayName: String { (name?.isEmpty == false) ? name! : "MMSI \(id)" }
     /// What the ship itself reports. Ships that report nothing (most small boats), and ones clearly moving with an old

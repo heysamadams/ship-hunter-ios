@@ -278,7 +278,7 @@ struct ShipListView: View {
                     if s.isOld {
                         Circle().strokeBorder(Color(hex: "#D9480F"), style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
                             .frame(width: 58, height: 58)
-                        Text(s.age < 60 ? "< 1 min" : "\(Int(s.age / 60)) min")
+                        Text("\(Int(s.age / 60)) min")
                             .font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
                             .frame(width: 44).padding(.vertical, 1)
                             .background(Color(hex: "#D9480F"), in: RoundedRectangle(cornerRadius: 7, style: .continuous))

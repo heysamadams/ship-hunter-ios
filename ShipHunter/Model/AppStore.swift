@@ -419,7 +419,7 @@ final class AppStore {
         map.refreshTrails()
     }
 
-    /// The map moved away from these ships. They stay at their last known position, marked as old, for 5 minutes, so they're there
+    /// The map moved away from these ships. They stay at their last known position for 5 minutes, so they're there
     /// when the map comes back (Sam). They used to be dropped at once.
     private func holdShipsLeftBehind() {
         guard let a = lastArea else { return }
