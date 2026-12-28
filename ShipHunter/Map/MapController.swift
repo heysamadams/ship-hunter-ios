@@ -23,6 +23,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var ignoreRegionChange = false
     private weak var pan: UIPanGestureRecognizer?   // MapLibre's own one-finger drag
     private var lockedDrag = CGPoint.zero           // how far the map has been pulled while locating
+    private var turnsNorth = false                  // Pan Mode North Up: turn the map once the drag is over
+    private var holdsNorth = false                  // following a ship in North Up, until the map is turned by hand
     private var dragging: Bool { pan?.state == .began || pan?.state == .changed }
     var bottomInset: CGFloat = 0 { didSet { if oldValue != bottomInset { ownShipMoved() } } }
     var topInset: CGFloat = 0        // how much of the map the top bars cover
@@ -371,8 +373,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             if mv.contentInset != UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0) {
                 mv.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
             }
+            if animated && !store.trackUp { holdsNorth = true }   // the compass was tapped
             ignoreRegionChange = true
-            mv.setCenter(r.coord, zoomLevel: mv.zoomLevel, direction: mv.direction, animated: animated)
+            mv.setCenter(r.coord, zoomLevel: mv.zoomLevel, direction: holdsNorth && !store.trackUp ? 0 : mv.direction, animated: animated)
             ignoreRegionChange = false
         } else if animated && !store.trackUp && mv.direction != 0 {
             mv.setDirection(0, animated: true)
@@ -541,6 +544,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     /// The map moves with the finger from the start, but stays locked until the drag is longer than `leaveLocateDrag`.
     @objc(mapView:shouldChangeFromCamera:toCamera:reason:)
     func mapView(_ mapView: MLNMapView, shouldChangeFrom oldCamera: MLNMapCamera, to newCamera: MLNMapCamera, reason: MLNCameraChangeReason) -> Bool {
+        if reason.contains(.gestureRotate) { holdsNorth = false }
         guard let store, store.followMe, reason.contains(.gesturePan), let pan else { return true }
         // A pinch or a twist is never a pan, even if one finger touched first or lifts last.
         if pinching(mapView) { return true }
@@ -551,6 +555,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         lockedDrag.x += step.x; lockedDrag.y += step.y
         if hypot(lockedDrag.x, lockedDrag.y) > Self.leaveLocateDrag {
             store.userPanned()
+            turnsNorth = !store.trackUp
             mapView.anchorRotateOrZoomGesturesToCenterCoordinate = false
         }
         return true
@@ -594,6 +599,17 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store?.measure != nil { store?.mapTick &+= 1 }
         store?.mapMoved()
         refreshOverlays()
+        turnNorthAfterDrag()
+    }
+
+    /// Pan Mode North Up: the drag that left locate mode also turns the map to north, once the finger is off and the map stands still.
+    private func turnNorthAfterDrag() {
+        guard turnsNorth, let mv = mapView, !dragging, !pinching(mv) else { return }
+        turnsNorth = false
+        DispatchQueue.main.async { [weak self] in     // MapLibre is still finishing the drag here
+            guard let self, let store = self.store, !store.followMe, !store.trackUp else { return }
+            self.ownShipMoved(animated: true)
+        }
     }
 
     @objc private func measureHold(_ g: UILongPressGestureRecognizer) {

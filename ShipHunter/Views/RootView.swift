@@ -504,7 +504,7 @@ private struct LiveDot: View {
 }
 
 /// Prototype #orfab: 60 pt round glass button. Track up = red/grey needle pointing north;
-/// North up = red triangle over "N".
+/// North up = red triangle over "N", only while north really is at the top: a map turned by hand shows the needle too.
 struct OrientationButton: View {
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
@@ -513,7 +513,7 @@ struct OrientationButton: View {
     var body: some View {
         Button { store.toggleOrientation() } label: {
             ZStack {
-                if store.trackUp {
+                if store.trackUp || store.mapTurned {
                     Canvas { ctx, size in
                         let k = size.width / 22, c = CGPoint(x: size.width / 2, y: size.height / 2)
                         func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: c.x + x * k, y: c.y + y * k) }
@@ -547,7 +547,7 @@ struct OrientationButton: View {
             withTransaction(still) { needle = -store.mapBearing }
         }
         .onChange(of: store.mapBearing) { _, b in needle += Nav.norm(-b - needle + 180) - 180 }
-        .accessibilityLabel(store.trackUp ? "Track Up. Tap for North Up" : "North Up. Tap for Track Up")
+        .accessibilityLabel(store.trackUp ? "Track Up. Tap for North Up" : store.mapTurned ? "Map Turned. Tap for North Up" : "North Up. Tap for Track Up")
     }
 }
 

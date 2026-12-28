@@ -68,6 +68,8 @@ final class AppStore {
     var followMe = false
     var trackUp = false
     var mapBearing: Double = 0
+    /// North isn't at the top of the screen.
+    var mapTurned: Bool { abs(Nav.norm(mapBearing + 180) - 180) > 0.5 }
     var toast: String?
     var showMarks = false
     var showStyleMenu = false     // the Day/Night menu on the map
@@ -686,8 +688,9 @@ final class AppStore {
         map.ownShipMoved(animated: true)
     }
 
+    /// Compass button. A map that was turned by hand goes to North Up first, like the button shows (Sam).
     func toggleOrientation() {
-        trackUp.toggle()
+        trackUp = !trackUp && !mapTurned
         showToast(trackUp ? "Track Up" : "North Up")
         map.ownShipMoved(animated: true)
     }
