@@ -19,9 +19,6 @@ final class Scratchpad {
     /// Each page's earlier drawings since the app opened, for Undo. Not saved.
     private var history: [UUID: [PKDrawing]] = [:]
 
-    /// The flight log instead of the writing. The pencil button opens gPad on the one that comes first in its switch.
-    var showsLog = false
-
     private struct Saved: Codable { var pages: [Page]; var index: Int }
     /// Before pages (December 2026): one drawing.
     private struct SavedOnePage: Codable { var ink: PKDrawing; var cleared: PKDrawing? }
@@ -108,16 +105,16 @@ struct ScratchpadPanel: View {
     let pad: Scratchpad
     var timer: FlightTimer?      // nil while it is switched off in Settings
     let close: () -> Void
+    @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
     @State private var drag: CGFloat = 0
     @State private var clearArmed = false
     @State private var erasing = false
-    @State private var lifting = false     // Write or Log is being dragged to the other's place
     @State private var day: Date?          // the day the log shows; nil = today
     @State private var fixing: UUID?       // the line of the log being corrected
 
     private var dark: Bool { scheme == .dark }
-    private var showsLog: Bool { timer != nil && pad.showsLog }
+    private var showsLog: Bool { timer != nil && settings.padShowsLog }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -168,7 +165,7 @@ struct ScratchpadPanel: View {
                 LandingHeader(log: timer.log, day: day, fixing: $fixing)
             } else {
                 if timer != nil {
-                    SideSwitch(showsLog: showsLog, lifting: $lifting) { pad.showsLog = $0; erasing = false; clearArmed = false }
+                    PadSwitch(choices: [("Log", 52), ("Write", 62)], picked: showsLog ? 0 : 1) { settings.padShowsLog = $0 == 0; erasing = false; clearArmed = false }
                 }
                 if let timer, showsLog {
                     FlightLogHeader(log: timer.log, day: $day)
@@ -190,9 +187,9 @@ struct ScratchpadPanel: View {
         // Measured on the screen: the pad moves with the finger, so its own coordinates would jitter.
         .gesture(
             DragGesture(minimumDistance: 10, coordinateSpace: .global)
-                .onChanged { v in if !lifting { drag = max(0, v.translation.height) } }
+                .onChanged { v in drag = max(0, v.translation.height) }
                 .onEnded { v in
-                    if !lifting, v.translation.height > 90 || v.predictedEndTranslation.height > 220 { close() }
+                    if v.translation.height > 90 || v.predictedEndTranslation.height > 220 { close() }
                     else { withAnimation(.snappy(duration: 0.28)) { drag = 0 } }
                 }
         )
@@ -263,72 +260,6 @@ struct ScratchpadPanel: View {
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(name)
-    }
-}
-
-/// Write and Log at gPad's top left. Hold one and drag it onto the other, and they change places (Sam): gPad opens on the first.
-private struct SideSwitch: View {
-    let showsLog: Bool
-    @Binding var lifting: Bool      // true while one is held
-    let show: (_ log: Bool) -> Void
-    @Environment(AppSettings.self) private var settings
-    /// The one being held, and how far the finger has moved. It clears itself, also when iPadOS takes the touch away.
-    @GestureState(resetTransaction: Transaction(animation: Self.move)) private var held: Held? = nil
-
-    private enum Side: String {
-        case write = "Write", log = "Log"
-        var width: CGFloat { self == .write ? 62 : 52 }
-        var other: Side { self == .write ? .log : .write }
-    }
-    private struct Held { var side: Side; var x: CGFloat }
-    private static let move = Animation.snappy(duration: 0.25)
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(settings.padLogFirst ? [Side.log, .write] : [.write, .log], id: \.self) { side in
-                let lifted = held?.side == side, picked = (side == .log) == showsLog
-                // A real button, with the hold beside it: as one gesture with the hold going first, a tap didn't get through (build 39).
-                Button { show(side == .log) } label: { PadSwitchLabel(name: side.rawValue, width: side.width, raised: picked || lifted) }
-                    .buttonStyle(.plain)
-                    .simultaneousGesture(hold(side))
-                    .scaleEffect(lifted ? 1.12 : 1)
-                    .animation(Self.move, value: lifted)
-                    .offset(x: shift(side))
-                    .animation(lifted ? nil : Self.move, value: shift(side))     // the held one stays under the finger
-                    .zIndex(lifted ? 1 : 0)
-                    .accessibilityAddTraits(picked ? .isSelected : [])
-                    .accessibilityAction(named: "Move First") { if !isFirst(side) { settings.padLogFirst.toggle() } }
-            }
-        }
-        .modifier(PadSwitchBack())
-        .onChange(of: held != nil) { _, on in lifting = on }
-    }
-
-    private func isFirst(_ side: Side) -> Bool { (side == .log) == settings.padLogFirst }
-
-    /// The held one goes no further than the other's place, and changes places with it from halfway.
-    private func travel(_ h: Held) -> CGFloat { isFirst(h.side) ? min(max(0, h.x), h.side.other.width) : max(min(0, h.x), -h.side.other.width) }
-    private func swaps(_ h: Held) -> Bool { abs(travel(h)) > h.side.other.width / 2 }
-
-    private func shift(_ side: Side) -> CGFloat {
-        guard let h = held else { return 0 }
-        if h.side == side { return travel(h) }
-        return swaps(h) ? (isFirst(side) ? h.side.width : -h.side.width) : 0
-    }
-
-    /// Moving before it's lifted is still a swipe on the pad's top bar, which closes it. The one that changes places is also shown,
-    /// because letting go of it can count as a tap on its button.
-    private func hold(_ side: Side) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .updating($held) { value, held, _ in
-                if case .second(true, let drag) = value { held = Held(side: side, x: drag?.translation.width ?? 0) }
-            }
-            .onEnded { value in
-                guard case .second(true, let drag?) = value, swaps(Held(side: side, x: drag.translation.width)) else { return }
-                withAnimation(Self.move) { settings.padLogFirst.toggle() }
-                show(side == .log)
-            }
     }
 }
 

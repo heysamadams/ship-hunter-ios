@@ -57,43 +57,24 @@ struct PadSwitch: View {
     let choices: [(name: String, width: CGFloat)]
     let picked: Int
     let pick: (Int) -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(choices.indices, id: \.self) { i in
-                Button { pick(i) } label: { PadSwitchLabel(name: choices[i].name, width: choices[i].width, raised: i == picked) }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(i == picked ? .isSelected : [])
+                let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+                Button { pick(i) } label: {
+                    let name = Text(choices[i].name).font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(scheme == .dark ? .white : Color(hex: "#0B2545"))
+                        .frame(width: choices[i].width, height: 46)
+                    if i == picked { name.modifier(PillBody(shape: shape, isButton: true)) } else { name.contentShape(shape) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(i == picked ? .isSelected : [])
             }
         }
-        .modifier(PadSwitchBack())
-    }
-}
-
-/// One choice of a switch in gPad. The picked one is raised.
-struct PadSwitchLabel: View {
-    let name: String
-    let width: CGFloat
-    let raised: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let label = Text(name).font(.system(size: 18, weight: .bold))
-            .foregroundStyle(scheme == .dark ? .white : Color(hex: "#0B2545"))
-            .frame(width: width, height: 46)
-        ZStack {
-            if raised { label.modifier(PillBody(shape: shape, isButton: true)) } else { label }
-        }
-        .contentShape(shape)
-    }
-}
-
-struct PadSwitchBack: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(4)
-            .background(Color.gray.opacity(0.24), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(4)
+        .background(Color.gray.opacity(0.24), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

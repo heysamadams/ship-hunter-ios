@@ -60,8 +60,9 @@ final class AppSettings {
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
     /// The timer row and the flight log in gPad. What was logged is in FlightLog.
     var flightTimerOn: Bool { didSet { d.set(flightTimerOn, forKey: "ftimer") } }
-    /// The flight log comes before the writing in gPad's switch, and gPad opens on it. Changed by dragging them there, not in Settings (Sam).
-    var padLogFirst: Bool { didSet { d.set(padLogFirst, forKey: "padlogfirst") } }
+    /// gPad shows the flight log instead of the writing, and opens on the one used last, also after a restart (Sam). Not a choice in
+    /// Settings, so it isn't in `keys`. Without the flight log gPad only has the writing.
+    var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
     /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
@@ -105,7 +106,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "airspace", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "bigpills", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer", "padlogfirst"]
+                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -149,7 +150,7 @@ final class AppSettings {
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; padLogFirst = fresh.padLogFirst; mattsMagenta = fresh.mattsMagenta
+        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
@@ -201,8 +202,8 @@ final class AppSettings {
         clockZulu = b("clkz", false)
         scratchpadOn = b("pad", false)
         flightTimerOn = b("ftimer", false)
-        padLogFirst = b("padlogfirst", true)     // the log first to start with (Sam)
-        d.removeObject(forKey: "padlog")   // gPad used to open on the side it was left on
+        padShowsLog = b("padlog", true)
+        d.removeObject(forKey: "padlogfirst")   // build 39: the order of Write and Log could be changed
         mattsMagenta = b("mattmag", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
