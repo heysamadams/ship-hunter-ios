@@ -15,9 +15,8 @@ struct ReadingSize {
     /// The biggest at which every reading fits, so all numbers are the same size (Sam). The fullest are "138" in the short pill (81 of 82 pt)
     /// and "213°" in the long one (93 of 94). Apple's heavy digits are 0.68 of their size wide, a decimal point 0.27.
     var digits: CGFloat { 40 * k }
-    /// Under the pills of the helicopter's row, and above and below those of the ship's: always the same (Sam). At 9 both rows together stay
-    /// as high as they were with smaller pills (Sam).
-    let barSpace: CGFloat = 9
+    /// Under the pills of the helicopter's row, and above and below those of the ship's: always the same, 8 (Sam).
+    let barSpace: CGFloat = 8
     var shipIcon: CGFloat { 42 * k }    // the ship panel's first line
     var label: CGFloat { 18 * k }
     var margin: CGFloat { 12 * k }
