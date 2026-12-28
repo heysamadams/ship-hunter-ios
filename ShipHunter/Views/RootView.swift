@@ -128,9 +128,7 @@ struct MapScreen: View {
                         Spacer()
                         HStack(spacing: 10) {
                             Spacer()
-                            if settings.flightTimerOn, let start = store.flightTimer.airStart {
-                                LiveAirTime(timer: store.flightTimer, start: start).transition(.opacity)
-                            }
+                            if settings.flightTimerOn { LiveAirTime(timer: store.flightTimer) }
                             ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
                         }
                     }
@@ -181,7 +179,6 @@ struct MapScreen: View {
             .animation(.snappy(duration: 0.25), value: store.selectedID)
             .animation(.snappy(duration: 0.25), value: store.noPosition)
             .animation(.snappy(duration: 0.2), value: store.clearCrumbsAt)
-            .animation(.snappy(duration: 0.2), value: settings.flightTimerOn && store.flightTimer.airStart != nil)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
             .onChange(of: store.selectedID) { _, _ in showTrue = false }
             .onChange(of: topHeight) { _, _ in updateMapInset(geo) }
@@ -578,28 +575,32 @@ struct ScratchpadButton: View {
     }
 }
 
-/// The running air time beside the pencil, on the same glass as the Live badge and without a label. It's only there while the Timer
-/// is counting, and a tap pauses it, like Timer in gPad (Sam). Small and as high as the Live badge (Sam: "Very subtle").
+/// The air time beside the pencil, on the same glass as the Live badge and without a label. A tap pauses it and the next one starts it
+/// again, like Timer in gPad. Paused it stays, fainter; at 0 it isn't there (Sam). Small and as high as the Live badge (Sam: "Very subtle").
 struct LiveAirTime: View {
     let timer: FlightTimer
-    let start: Date
 
     var body: some View {
-        Button { timer.pauseAir() } label: {
-            TimelineView(.periodic(from: start, by: 1)) { t in
+        let start = timer.airStart
+        // Paused, once a minute is enough: a new day begins at 0.
+        TimelineView(.periodic(from: start ?? .now, by: start == nil ? 60 : 1)) { t in
+            if timer.showsOnMap(at: t.date) {
                 let air = timer.airTime(at: t.date)
-                Text(air.time + air.seconds)
-                    .font(.system(size: 24, weight: .semibold).monospacedDigit())
-                    .fixedSize()
+                Button { timer.tapAir() } label: {
+                    Text(air.time + air.seconds)
+                        .font(.system(size: 24, weight: .semibold).monospacedDigit())
+                        .opacity(start == nil ? 0.5 : 1)
+                        .fixedSize()
+                        .padding(.horizontal, 16)
+                        .frame(height: 40)
+                        .liquidGlass(30)
+                        .contentShape(Rectangle().inset(by: -8))   // easier to hit than it looks
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Timer")
+                .accessibilityHint(start == nil ? "Starts it" : "Pauses it")
             }
-            .padding(.horizontal, 16)
-            .frame(height: 40)
-            .liquidGlass(30)
-            .contentShape(Rectangle().inset(by: -8))   // easier to hit than it looks
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Timer")
-        .accessibilityHint("Pauses it")
     }
 }
 

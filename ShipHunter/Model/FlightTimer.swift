@@ -43,6 +43,9 @@ final class FlightTimer {
     /// When the leg that the Timer counts for was started, nil while it's paused.
     var airStart: Date? { log.timing(at: .now)?.airStart }
 
+    /// Beside the pencil it's there while it counts and while it's paused, but not at 0 (Sam).
+    func showsOnMap(at now: Date) -> Bool { log.timing(at: now) != nil || log.airTotal(at: now) > 0 }
+
     // MARK: - Taps
 
     func tapUp(at now: Date = .now) { newLeg(at: now) { log.up(at: now) } }
@@ -52,9 +55,6 @@ final class FlightTimer {
         if let c = cooldownStart, now.timeIntervalSince(c) > FlightLog.sameLanding { cooldownStart = nil; save() }   // tapped by mistake in the air
     }
     func tapAir(at now: Date = .now) { newLeg(at: now) { log.air(at: now) } }
-
-    /// The badge beside the pencil only pauses: a second quick tap on it must not start the timer again.
-    func pauseAir(at now: Date = .now) { if log.timing(at: now) != nil { tapAir(at: now) } }
 
     /// The cooldown is back at 30 seconds when the next leg begins.
     private func newLeg(at now: Date, _ tap: () -> Void) {
