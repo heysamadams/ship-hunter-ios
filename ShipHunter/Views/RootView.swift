@@ -970,8 +970,7 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.showSeamarks) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showPilotStations) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showAirspace) { _, _ in store.map.applyLayerToggles() }
-            .onChange(of: settings.showWaypoints) { _, _ in store.map.applyLayerToggles() }
-            .onChange(of: settings.showLaneWaypoints) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.waypoints) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.bigShipNames) { _, _ in store.map.shipNameSizeChanged() }
             .onChange(of: settings.bigMapText) { _, _ in store.map.mapTextSizeChanged() }

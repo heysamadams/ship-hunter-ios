@@ -18,9 +18,8 @@ final class AppSettings {
     var showPilotStations: Bool { didSet { d.set(showPilotStations, forKey: "pilots") } }
     /// Control zones, restricted and advisory areas. Off until it's switched on (Sam).
     var showAirspace: Bool { didSet { d.set(showAirspace, forKey: "airspace") } }
-    /// Aviation waypoints over water, islands and the shore, or only those within 1.5 nm of a shipping lane. Both off until switched on (Sam).
-    var showWaypoints: Bool { didSet { d.set(showWaypoints, forKey: "waypts") } }
-    var showLaneWaypoints: Bool { didSet { d.set(showLaneWaypoints, forKey: "lanewaypts") } }
+    /// Aviation waypoints: none, only those within 1.5 nm of a shipping lane, or all over water, islands and the shore. Off to start with (Sam).
+    var waypoints: WaypointChoice { didSet { d.set(waypoints.rawValue, forKey: "wayptset") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
     /// The distance rings' tags and the two-finger measure.
@@ -103,7 +102,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "airspace", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "bigpills", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer", "padlogfirst"]
 
@@ -140,7 +139,7 @@ final class AppSettings {
         let fresh = AppSettings()
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
-        showWaypoints = fresh.showWaypoints; showLaneWaypoints = fresh.showLaneWaypoints
+        waypoints = fresh.waypoints
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         bigPills = fresh.bigPills
@@ -171,8 +170,8 @@ final class AppSettings {
         showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
         showPilotStations = b("pilots", true)
         showAirspace = b("airspace", false)
-        showWaypoints = b("waypts", false)
-        showLaneWaypoints = b("lanewaypts", false)
+        // Build 39 had two switches. What they were set to carries over, also from a settings file.
+        waypoints = WaypointChoice(rawValue: s("wayptset", "")) ?? (b("waypts", false) ? .all : b("lanewaypts", false) ? .lanes : .off)
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         bigMapText = b("bigtext", false)
@@ -236,6 +235,11 @@ final class AppSettings {
 enum TailNumber: String, CaseIterable, Identifiable {
     case gtvv = "C-GTVV", gtvd = "C-GTVD"
     var id: String { rawValue }
+}
+enum WaypointChoice: String, CaseIterable, Identifiable {
+    case off, lanes, all
+    var id: String { rawValue }
+    var title: String { switch self { case .off: "Off"; case .lanes: "Shipping Lanes"; case .all: "All" } }
 }
 enum LocateMode: String, CaseIterable, Identifiable {
     case forward, centred
