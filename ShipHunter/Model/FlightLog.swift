@@ -43,6 +43,7 @@ final class FlightLog {
         var up: Date? { legs[0].up }
         var first: Date { legs[0].up ?? min(legs[0].made, legs[0].down ?? legs[0].made) }
     }
+    /// Air is in minutes, flight in tenths of an hour: the tenths the log shows, added up.
     struct Totals: Equatable { var starts = 0, landings = 0, hoists = 0, air = 0, flight = 0 }
 
     private(set) var legs: [Leg] = []
@@ -272,6 +273,9 @@ final class FlightLog {
     /// Whole minutes since 1970, so 14:05 to 14:47 is always 0:42, whatever the seconds were.
     private static func minute(_ t: Date) -> Int { Int((t.timeIntervalSince1970 / 60).rounded(.down)) }
     static func minutes(_ a: Date, _ b: Date) -> Int { max(0, minute(b) - minute(a)) }
+    /// Flight time in tenths of an hour, by the table in Sam's logbook: 3 to 8 minutes are 0.1, 9 to 14 are 0.2, 57 to 62 are 1.0 and so on.
+    static func tenths(_ min: Int) -> Int { (min + 3) / 6 }
+    static func hours(_ tenths: Int) -> String { "\(tenths / 10).\(tenths % 10)" }
     static func hm(_ min: Int) -> String { String(format: "%d:%02d", min / 60, min % 60) }
 
     /// The seconds the Timer was paused with, beyond the whole minutes in the log. A new day begins with none.
@@ -323,7 +327,7 @@ final class FlightLog {
             t.landings += s.legs.filter { $0.down != nil }.count
             t.hoists += s.legs.reduce(0) { $0 + $1.hoists }
             t.air += airMinutes(s, at: now) ?? 0
-            t.flight += flightMinutes(s, at: now) ?? 0
+            t.flight += flightMinutes(s, at: now).map(Self.tenths) ?? 0
         }
         return t
     }
@@ -340,13 +344,13 @@ final class FlightLog {
         for s in starts(on: day) {
             for l in s.legs {
                 lines.append([text(l.up ?? l.down ?? l.made, "yyyy-MM-dd"), l.tail ?? "", text(l.up, "HH:mm"), text(l.down, "HH:mm"),
-                              l.id == s.legs.last?.id ? flightMinutes(s, at: now).map(Self.hm) ?? "" : "", airMinutes(l, at: now).map(Self.hm) ?? "",
+                              l.id == s.legs.last?.id ? flightMinutes(s, at: now).map(Self.tenths).map(Self.hours) ?? "" : "", airMinutes(l, at: now).map(Self.hm) ?? "",
                               l.down == nil ? "" : "1", "\(l.hoists)", l.up == nil ? "" : "1",
                               l.place ?? "", l.lat.map { String(format: "%.5f", $0) } ?? "", l.lon.map { String(format: "%.5f", $0) } ?? ""])
             }
         }
         let t = totals(on: day, at: now)
-        lines.append(["Total", "", "", "", Self.hm(t.flight), Self.hm(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", ""])
+        lines.append(["Total", "", "", "", Self.hours(t.flight), Self.hm(t.air), "\(t.landings)", "\(t.hoists)", "\(t.starts)", "", "", ""])
         return lines.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
     }
 
