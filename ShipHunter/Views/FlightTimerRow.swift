@@ -37,7 +37,7 @@ struct FlightTimerRow: View {
     private func arrow(_ name: String, _ symbol: String, can: Bool, next: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             face(!can ? .faint : next ? .next : .button, maxWidth: 104) {
-                Image(systemName: symbol).font(.system(size: 36, weight: .bold))
+                Image(systemName: symbol).font(.system(size: 30, weight: .bold))
             }
         }
         .buttonStyle(.plain)
@@ -76,7 +76,7 @@ struct FlightTimerRow: View {
                     if left > 0 {
                         tile(Text("COOLDOWN"), number(String(format: "0:%02d", left)), .cooling(Double(left) / Double(FlightTimer.cooldownSeconds)))
                     } else {
-                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: 31, weight: .heavy)), .done)
+                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: 27, weight: .heavy)), .done)
                     }
                 }
             } else {
@@ -90,19 +90,19 @@ struct FlightTimerRow: View {
     // MARK: - Drawing
 
     private func number(_ big: String, _ small: String = "") -> Text {
-        Text(big).font(.system(size: 38, weight: .heavy).monospacedDigit())
-            + Text(small).font(.system(size: 21, weight: .bold).monospacedDigit())
+        Text(big).font(.system(size: 33, weight: .heavy).monospacedDigit())
+            + Text(small).font(.system(size: 18, weight: .bold).monospacedDigit())
     }
 
     private func tile(_ label: Text, _ value: Text, _ look: Look) -> some View {
         face(look) {
             VStack(spacing: 0) {
                 label
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(onColor(look) ? .white : ink.label)
                 value
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(height: 42)
+                    .frame(height: 36)
             }
         }
     }
@@ -112,7 +112,7 @@ struct FlightTimerRow: View {
         let body = content()
             .foregroundStyle(onColor(look) ? .white : ink.value)
             .padding(.horizontal, 4)
-            .frame(maxWidth: maxWidth).frame(height: 70)
+            .frame(maxWidth: maxWidth).frame(height: 60)
         return Group {
             switch look {
             case .plain: body
