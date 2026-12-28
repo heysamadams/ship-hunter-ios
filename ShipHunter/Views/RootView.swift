@@ -109,7 +109,7 @@ struct MapScreen: View {
                     }
                 }
                 .padding(.trailing, 20)   // its middle over the pencil's
-                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 102 : 16))
+                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 88 : 16))
 
                 // Left button stack rides just above the ship panel
                 VStack {
@@ -135,7 +135,7 @@ struct MapScreen: View {
                         }
                     }
                     .padding(.trailing, 12)
-                    .padding(.bottom, cover(geo) + 30)
+                    .padding(.bottom, cover(geo) + 16)   // level with + and − (Sam)
                 }
 
                 if let p = store.clearCrumbsAt {
@@ -969,8 +969,7 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.showSeamarks) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showPilotStations) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showAirspace) { _, _ in store.map.applyLayerToggles() }
-            .onChange(of: settings.showWaypoints) { _, _ in store.map.applyLayerToggles() }
-            .onChange(of: settings.showLaneWaypoints) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.waypoints) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showShipNames) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.bigShipNames) { _, _ in store.map.shipNameSizeChanged() }
             .onChange(of: settings.bigMapText) { _, _ in store.map.mapTextSizeChanged() }

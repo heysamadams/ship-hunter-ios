@@ -82,20 +82,19 @@ struct SettingsView: View {
                             Text("Control Zones, Restricted and Advisory Areas").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.showWaypoints) {
+                    LabeledContent {
+                        Picker("Aviation Waypoints", selection: $s.waypoints) {
+                            ForEach(WaypointChoice.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 360)
+                    } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Aviation Waypoints")
-                            Text("Over Water, Islands and the Shore").font(.footnote).foregroundStyle(.secondary)
+                            Text(s.waypoints == .lanes ? "Within 1.5 nm of a Shipping Lane" : "Over Water, Islands and the Shore")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    // With all of them on, these show already.
-                    Toggle(isOn: $s.showLaneWaypoints) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Shipping Lane Waypoints Only")
-                            Text("Within 1.5 nm of a Shipping Lane").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    .disabled(s.showWaypoints)
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
                     Toggle(isOn: $s.showSeamarks) {
                         VStack(alignment: .leading, spacing: 2) {

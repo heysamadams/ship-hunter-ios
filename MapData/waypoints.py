@@ -3,7 +3,7 @@ python3 -I waypoints.py vfr_checkpoints.kml
 needs: pip install pmtiles mapbox-vector-tile shapely pyproj
 
 Writes ../ShipHunter/Map/waypoints.json. The coast and the shipping lanes come from the app's own map, so what it counts as water
-and as a lane is what the map shows. `lane` marks the waypoints for the switch Shipping Lane Waypoints.
+and as a lane is what the map shows. `lane` marks the waypoints for the choice Shipping Lanes.
 """
 import gzip, json, math, os, sys
 import xml.etree.ElementTree as ET
