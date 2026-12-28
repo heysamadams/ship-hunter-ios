@@ -369,7 +369,8 @@ final class AppStore {
         moveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            await self?.refreshCellArea()
+            // On its own, so the next move can't cut off a download: the area counts as fetched from here on.
+            Task { [weak self] in await self?.refreshCellArea() }
         }
     }
 
@@ -404,9 +405,10 @@ final class AppStore {
         cellDiag = cellStream.diag
         // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"; big ships at anchor stay longer
         let cellMaxAge = Double(settings.cellMaxAgeMin) * 60
+        holdShipsLeftBehind()
         ships = ships.filter { k, s in
             if k == selectedID { return true }
-            if s.direct == nil, let c = s.cell, let a = lastArea, !a.keeps(c.coord) { return false }
+            if let t = s.heldSince, tick.timeIntervalSince(t) >= Ship.holdFor { return false }
             return s.age < max(s.direct == nil ? cellMaxAge : 1800, s.staysFor)
         }
         if shipTrails.count > ships.count { shipTrails = shipTrails.filter { ships[$0.key] != nil } }
@@ -415,6 +417,20 @@ final class AppStore {
         if gpsLost != gpsWasLost { gpsWasLost = gpsLost; map.refreshOverlays() }
         map.refreshShips()
         map.refreshTrails()
+    }
+
+    /// The map moved away from these ships. They stay at their last known position, marked as old, for 5 minutes, so they're there
+    /// when the map comes back (Sam). They used to be dropped at once.
+    private func holdShipsLeftBehind() {
+        guard let a = lastArea else { return }
+        for (k, s) in ships where !s.held && s.source == .cell {
+            if let c = s.cell, !a.keeps(c.coord) { ships[k]?.heldSince = tick }
+        }
+        // They count under "Most Ships Shown" too, but only small boats give way, the longest unheard first. Never a big ship (Sam).
+        let held = ships.values.filter(\.held)
+        let over = held.isEmpty ? 0 : ships.values.filter { $0.cell != nil }.count - settings.cellMaxShips
+        guard over > 0 else { return }
+        for s in held.filter({ $0.isSmallCraft && $0.id != selectedID }).sorted(by: { $0.age > $1.age }).prefix(over) { ships[s.id] = nil }
     }
 
     // MARK: - Receiver
@@ -427,6 +443,7 @@ final class AppStore {
         case let .position(mmsi, coord, sog, cog, heading, nav):
             var s = ships[mmsi] ?? remembered(Ship(id: mmsi))
             s.direct = Report(coord: coord, cog: cog, sog: sog ?? 0, heading: heading, time: Date())
+            s.heldSince = nil
             if let nav { s.navStatus = nav }
             ships[mmsi] = s
             recordTrail(mmsi, s.direct)
@@ -472,7 +489,7 @@ final class AppStore {
         guard !pendingCell.isEmpty else { return }
         let batch = pendingCell
         pendingCell.removeAll()
-        var cellCount = ships.values.filter { $0.cell != nil }.count
+        var cellCount = ships.values.filter { $0.cell != nil && !$0.held }.count
         for e in batch where CellLicence.allowed(e.sourceKind) {
             if let a = e.attribution, cellCreditByKind[e.sourceKind] == nil {
                 cellCreditByKind[e.sourceKind] = CellLicence.complete(a)
@@ -495,6 +512,7 @@ final class AppStore {
                 if e.isPosition { r.cog = e.cog; r.sog = e.sog ?? 0; r.heading = e.heading }
                 if s.cell == nil { cellCount += 1 }
                 s.cell = r
+                s.heldSince = nil
                 s.cellSource = e.sourceKind
                 if e.isPosition { recordTrail(e.mmsi, r) }
                 addLog(.cell, s, r, raw: "{\"mmsi\":\(e.mmsi),\"source\":\"\(e.sourceKind)\",\"msg\":\"\(e.msgType)\",\"lat\":\(lat),\"lon\":\(lon),\"sog\":\(r.sog),\"cog\":\(r.cog ?? -1)}")
@@ -529,6 +547,7 @@ final class AppStore {
             if v.mmsi != selectedID, ships[v.mmsi]?.direct == nil, let a = lastArea, !a.keeps(v.report.coord) { continue }
             var s = ships[v.mmsi] ?? remembered(Ship(id: v.mmsi))
             let changed = s.cell?.time != v.report.time
+            s.heldSince = nil      // its last position is the newest there is
             // Never replace a newer streamed position with an older snapshot one.
             if let old = s.cell, old.time > v.report.time { ships[v.mmsi] = s; continue }
             s.cell = v.report
@@ -634,6 +653,7 @@ final class AppStore {
         selectedID = id
         if let id {
             map.opensHere = false
+            if ships[id]?.held == true { mapMoved() }     // listen for it right away
             recent.removeAll { $0 == id }
             recent.insert(id, at: 0)
             if recent.count > 20 { recent.removeLast() }
@@ -775,7 +795,7 @@ final class AppStore {
     var liveCount: Int {
         let hunter = link == .hunter
         let cutoff = tick.addingTimeInterval(hunter ? -180 : -Double(settings.cellMaxAgeMin) * 60)
-        return ships.values.filter { ((hunter ? $0.direct : $0.cell)?.time ?? .distantPast) > cutoff }.count
+        return ships.values.filter { (hunter || !$0.held) && ((hunter ? $0.direct : $0.cell)?.time ?? .distantPast) > cutoff }.count
     }
 
     func distanceNM(to s: Ship) -> Double? {
@@ -795,8 +815,7 @@ final class AppStore {
 
 /// What the CELL stream watches: everything within `radiusNM` of the MAP CENTRE, like SEAiq
 /// (Sam, 2026-12-21; was 100 nm around the helicopter), plus a box around the selected ship when it's outside.
-/// The stream only takes boxes, so it subscribes to the box around the circle and the app keeps just the
-/// ships inside the circle. About 4 square degrees at 49°N for 50 nm.
+/// The stream only takes boxes, so it subscribes to the box around that circle, and the app keeps every ship in it. About 4 square degrees at 49°N for 50 nm.
 struct CellArea: Equatable {
     var centre: [Double]        // lat, lon (snapped)
     var heli: [Double]          // s, w, n, e: the box around the circle
@@ -855,12 +874,9 @@ struct CellArea: Equatable {
     var boxes: [[Double]] { [heli] + (view.map { [$0] } ?? []) + (selBox.map { [$0] } ?? []) }
     var mmsi: [Int] { selected.map { [$0] } ?? [] }
 
-    /// Inside the circle around the map centre.
-    func keeps(_ p: CLLocationCoordinate2D) -> Bool {
-        if Nav.distanceNM(CLLocationCoordinate2D(latitude: centre[0], longitude: centre[1]), p) <= Self.radiusNM { return true }
-        if let v = view, CellArea.box(v, has: p) { return true }
-        return false
-    }
+    /// Inside what the stream and the snapshots cover. The boxes, corners and all: a move fetches only what the new box adds to the old one,
+    /// so a ship left out of a corner would be missing until its next report.
+    func keeps(_ p: CLLocationCoordinate2D) -> Bool { boxes.contains { CellArea.box($0, has: p) } }
 
     /// True while the new area is still mostly the old one (no new snapshot needed).
     func heliBoxCovers(_ o: CellArea) -> Bool {

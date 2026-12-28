@@ -70,9 +70,11 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   into a dash, and the helicopter fades without its rings and lines. "Location Off" there opens the iPad's Settings.
 - Magnetic headings use the World Magnetic Model 2025 (`WMM.swift`), good until the end of 2029.
 - Ships: the newest position wins. Our receiver (AIS, blue chip) has priority unless Cellular AIS (CELL, green chip) is more than 30 seconds fresher.
-  Big ships at anchor or stopped stay for at least an hour after they were last heard.
+  Big ships at anchor or stopped stay for at least 30 minutes after they were last heard.
   A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
   (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
+  When the map moves more than about 50 nm away, the CELL ships left behind stay at their last known position for 5 minutes, marked as old right away
+  because nothing updates them. Coming back fetches the newest positions.
   Small boats sitting still are hidden below zoom 12; big ships never are. The selected ship always shows, also when its type is switched off.
   Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
   Settings › Map › Bigger Map Text (off by default) draws the distance rings' tags at 18 pt instead of 12 and the two-finger measure at 19 instead of 13, on two lines; the tags then sit at about half past one.

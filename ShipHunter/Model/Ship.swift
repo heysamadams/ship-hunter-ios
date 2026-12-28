@@ -87,6 +87,11 @@ struct Ship: Identifiable {
     var cell: Report?     // from the internet feed
     var cellSource: String?  // Open Waters source kind of that report (kept per record, for the credit)
     var nameSource: String?  // the same for a name that came from the internet; nil once the ship itself told us
+    /// When the map moved away and the CELL area with it. The ship is then held at its last known position until it's heard again (Sam).
+    var heldSince: Date?
+    var held: Bool { heldSince != nil }
+    /// How long a held ship stays: 5 minutes, big ships at anchor too (Sam).
+    static let holdFor: TimeInterval = 300
 
     /// The newest position wins. Ours counts as the newest until the internet's is half a minute fresher, so a ship
     /// both can hear doesn't jump back and forth between the two.
@@ -99,7 +104,8 @@ struct Ship: Identifiable {
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
     /// Seconds without a signal before a ship is marked as old. Kept in step with Settings › Map by `AppSettings`.
     static var oldAfter: TimeInterval = 600
-    var isOld: Bool { age >= Self.oldAfter }
+    /// Nobody listens for a held ship, so it's marked right away, however fresh its last position is.
+    var isOld: Bool { held || age >= Self.oldAfter }
     var isWarn: Bool { age >= 60 && !isOld }
     var displayName: String { (name?.isEmpty == false) ? name! : "MMSI \(id)" }
     /// What the ship itself reports. Ships that report nothing (most small boats), and ones clearly moving with an old
@@ -130,11 +136,11 @@ struct Ship: Identifiable {
         if let n = navStatus { return n == 1 || n == 5 }
         return (report?.sog ?? 0) < 0.5
     }
-    /// How long the ship stays on the map after it was last heard, at least. A big ship at anchor gets an hour: it reports only
+    /// How long the ship stays on the map after it was last heard, at least. A big ship at anchor gets 30 minutes (Sam): it reports only
     /// every 3 minutes, hills block many of those, and its last position is still good.
     var staysFor: TimeInterval {
         let sog = report?.sog ?? 0
-        return !isSmallCraft && (sog < 0.5 || (isParked && sog < 3)) ? 3600 : 0
+        return !isSmallCraft && (sog < 0.5 || (isParked && sog < 3)) ? 1800 : 0
     }
     /// Small craft (marina clutter): pleasure or sailing boats, or anything AIS says is under 30 m long.
     /// A ship with no type and no length counts as big, so it's never held back.

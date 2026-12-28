@@ -528,7 +528,7 @@ struct CellSourceView: View {
                 ForEach([200, 400, 800, 2000], id: \.self) { Text($0.formatted()).tag($0) }
             }
             LabeledContent("Area", value: "\(Int(CellArea.radiusNM)) nm Around the Map Centre")
-            LabeledContent("Big Ships at Anchor", value: "Shown for at Least 1 Hour")
+            LabeledContent("Big Ships at Anchor", value: "Shown for at Least 30 Minutes")
             Section {
                 LabeledContent("Plan", value: "Open Waters Region")
                 LabeledContent("This iPad Uses", value: "1 Stream of \(store.cellStreamLimit > 0 ? "\(store.cellStreamLimit)" : "10")")
