@@ -201,7 +201,7 @@ final class AppSettings {
         clockZulu = b("clkz", false)
         scratchpadOn = b("pad", false)
         flightTimerOn = b("ftimer", false)
-        padLogFirst = b("padlogfirst", false)
+        padLogFirst = b("padlogfirst", true)     // the log first to start with (Sam)
         d.removeObject(forKey: "padlog")   // gPad used to open on the side it was left on
         mattsMagenta = b("mattmag", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
