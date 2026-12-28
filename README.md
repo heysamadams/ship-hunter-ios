@@ -149,8 +149,8 @@ Region plan (commercial use, 2,500 square degrees, 10 streams). The app follows 
 
 | Rule | How the app meets it |
 |---|---|
-| Credit each source used in the view, with its licence link | Each Open Waters answer names its sources and credit lines; each raw sentence names its station in its TAG block (`s:`). The app keeps the `source` with every ship (`Ship.cellSource`) and credits only the sources of CELL ships being shown: a line beside the map (bottom right) and under the ship list. Tapping it opens **Data Sources**, one row per source with its licence link. |
-| Screenshots keep the credit | The credit is drawn on the map itself whenever CELL ships are shown. |
+| Credit each source used in the view, with its licence link | Each Open Waters answer names its sources and credit lines; each raw sentence names its station in its TAG block (`s:`). The app keeps the `source` with every ship (`Ship.cellSource`) and credits only the sources of CELL ships being shown: the info button on the map (above the pencil) and a line under the ship list open **Data Sources**, one row per source with its licence link. Open Waters' licence page allows a labelled Data sources panel that opens from the view. |
+| Screenshots keep the credit | The names show on the map for five seconds when the app opens (OpenStreetMap asks for that too), then only the info button does. Put "Ships: Open Waters AIS, map © OpenStreetMap contributors" in the caption of a screenshot that is published. |
 | BarentsWatch (NLOD 2.0) must credit both BarentsWatch and the Norwegian Coastal Administration | `CellLicence.complete` adds the Norwegian Coastal Administration if a BarentsWatch credit lacks it. |
 | Digitraffic (CC BY 4.0), volunteer receivers (ODbL 1.0) | Credited as above. The app builds no public derivative database, so ODbL share-alike doesn't apply. |
 | AISHub: display with credit only, no passing on of messages, positions or tracks | The app only displays ships. It has no export, share, feed or API for ship data (Export Settings holds settings only). |

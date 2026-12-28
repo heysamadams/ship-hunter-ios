@@ -55,7 +55,7 @@ so if a colour or layer in `Chart.swift` doesn't match `chart-style.json`. Add `
 | Letters | Noto Sans | SIL Open Font License |
 | Airports and helipads the flight log knows, by code or name (`ShipHunter/Map/landing-places.json`, not on the map) | [OurAirports](https://github.com/davidmegginson/ourairports-data), 26 December 2026 | Public domain. Not checked one by one |
 
-The credits are inside the map files, so the (i) button on the map lists them, and Settings › About repeats them.
+The credits are inside the map files, and in `Chart.swift` (`credits` and `sources`), which the info button on the map and Settings › About show. Change both.
 
 Canadian depths are measured from chart datum. The U.S. ones are measured from NAVD88, about a metre away from it, and aren't
 corrected, so U.S. lines sit a little off. The app isn't a navigation chart, and the 5 m line least of all.
