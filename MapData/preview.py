@@ -22,8 +22,8 @@ style = json.loads(open(os.path.join(bundle, 'chart-style.json'), encoding='utf8
 layers = {l['id']: l for l in style['layers']}
 swift = open(os.path.join(app, 'Chart.swift'), encoding='utf8').read()
 if night:   # what MapController.applyAppearance does
-    for k, lo, hi, sat in re.findall(r'"(\w+)": \(min: ([\d.]+), max: ([\d.]+), saturation: ([-\d.]+)\)', swift):
-        layers[k]['paint'].update({'raster-brightness-min': float(lo), 'raster-brightness-max': float(hi), 'raster-saturation': float(sat), 'raster-hue-rotate': 180})
+    for k in ('sea', 'landRelief'):
+        layers[k]['paint'].update({'raster-brightness-min': .815, 'raster-brightness-max': .05, 'raster-saturation': -.4, 'raster-hue-rotate': 180})
 for name, day, dark, halo in re.findall(r'Paint\(layer: "(\w+)", day: "(#\w+)", night: "(#\w+)"(.*)\)', swift):
     l = layers[name]; p = l['paint']; halos = re.findall(r'#\w+', halo)
     key = {'symbol': 'text-color', 'line': 'line-color', 'fill': 'fill-color', 'background': 'background-color'}[l['type']]
