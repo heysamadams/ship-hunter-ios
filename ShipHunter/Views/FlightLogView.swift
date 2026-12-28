@@ -213,7 +213,7 @@ struct FlightLogView: View {
 
     private func totals(_ now: Date) -> [(column: Column, value: String)] {
         let t = log.totals(on: day ?? log.today(at: now), at: now)
-        return [(.flt, FlightLog.hours(t.flight)), (.air, FlightLog.hours(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
+        return [(.flt, FlightLog.hours(t.flight)), (.air, tenths(t.air)), (.landings, "\(t.landings)"), (.hoists, "\(t.hoists)"), (.starts, "\(t.starts)")]
     }
 
     private func totalLine(_ now: Date) -> some View {
