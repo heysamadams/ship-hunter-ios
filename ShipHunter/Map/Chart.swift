@@ -16,7 +16,7 @@ enum Chart {
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
         Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
         Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The pilot stations \
-        marked Approx. are estimates from ship tracks by Open Waters AIS. The map and its depths are not for navigation.
+        RSZ, REZ and PTS are estimates from ship tracks by Open Waters AIS. The map and its depths are not for navigation.
         """
 
     /// MapLibre needs full addresses for the files, and they change with every install, so fill them in at launch.

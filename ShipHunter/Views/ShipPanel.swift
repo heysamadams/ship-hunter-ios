@@ -16,7 +16,7 @@ struct ShipPanel: View {
     var body: some View {
         let f = Fmt(s: settings)
         let r = ship.report
-        let size = ReadingSize(width: width)
+        let size = ReadingSize(width: width, bigger: settings.bigPills)
         let ink = ReadingInk(dark: scheme == .dark)
         let _ = store.tick  // redraw every second for the age
 
@@ -42,7 +42,7 @@ struct ShipPanel: View {
                 closeButton(size, ink)
             }
             .frame(height: size.shipIcon)
-            .padding(.bottom, 14)
+            .padding(.bottom, 14 - size.extra)
 
             // Four pills of the same width, evenly spaced from edge to edge. They don't follow the top menu's columns (Sam, 2026-12-25).
             HStack(alignment: .top, spacing: 0) {
@@ -64,7 +64,7 @@ struct ShipPanel: View {
             }
         }
         .padding(.horizontal, size.margin)
-        .padding(.bottom, 16)   // like the side margins; 132 pt in all, 186 with true
+        .padding(.bottom, bottom(size))   // 132 pt in all, 186 with true, whatever the size of the pills (Sam)
         .background {
             PanelGlass(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 .ignoresSafeArea(edges: .bottom)
@@ -79,7 +79,7 @@ struct ShipPanel: View {
                 }
                 .fixedSize()
                 .padding(.trailing, size.margin)
-                .padding(.bottom, 16 + size.pillHeight + size.gap)
+                .padding(.bottom, bottom(size) + size.pillHeight + size.gap)
                 .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomTrailing)))
             }
         }
@@ -89,17 +89,20 @@ struct ShipPanel: View {
         .onDisappear { store.showStations = false }
     }
 
+    /// Two rows of the bigger pills take a little of the space under them, so the panel keeps its height.
+    private func bottom(_ size: ReadingSize) -> CGFloat { showTrue ? 16 - size.extra / 2 : 16 }
+
     private var stations: [StationAhead] { StationAhead.around(ship) }
     private var picked: PilotStation? { store.pickedStation(for: ship.id) }
     /// Only beside the T pills, where it takes no extra room (Sam). No button where there are no stations.
     private var stationShows: Bool { showTrue && (picked != nil || !stations.isEmpty) }
 
-    /// The Station button, or once a station is picked, its code and how long until the ship is there. A tap on that opens the list again.
+    /// The Station button, or once a station is picked, its code with the same arrows, and how long until the ship is there. A tap on that opens the list again.
     @ViewBuilder private func station(_ f: Fmt, _ size: ReadingSize, _ ink: ReadingInk) -> some View {
         if let picked {
             let time = f.toStation(hours: ship.report.flatMap { StationAhead.to(picked, from: $0.coord) }?.hours(for: ship))
             Button { store.showStations.toggle() } label: {
-                LabeledReading(label: picked.code, size: size) {
+                LabeledReading(label: picked.code, size: size, opensList: true) {
                     ReadingPill(value: time.0, cap: .unit(time.1), size: size)
                 }
                 .contentShape(Rectangle())

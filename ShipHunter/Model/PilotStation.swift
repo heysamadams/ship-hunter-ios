@@ -5,7 +5,7 @@ import CoreLocation
 struct PilotStation {
     let code: String    // "RSZ"
     let place: String   // "Race Rocks South"
-    let note: String?   // "Approx.", or the months it is in use
+    let note: String?   // The months it is in use, "May 1 to Oct 1"
     let coord: CLLocationCoordinate2D
 
     static let all: [PilotStation] = {
@@ -14,12 +14,12 @@ struct PilotStation {
     }()
 
     static func read(_ data: Data) -> [PilotStation] {
-        struct Entry: Decodable { let place: String, position: String, approximate: Bool?, season: String? }
+        struct Entry: Decodable { let place: String, position: String, season: String? }
         let entries = (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
         return entries.compactMap { code, e in
             Nav.coordinate(printed: e.position).map {
                 PilotStation(code: code, place: e.place.replacingOccurrences(of: ", helicopter", with: ""),
-                             note: e.approximate == true ? "Approx." : e.season, coord: $0)
+                             note: e.season, coord: $0)
             }
         }
     }

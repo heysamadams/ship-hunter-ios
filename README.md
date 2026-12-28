@@ -44,7 +44,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The five stations where a pilot boat meets the ships (Brotchie Ledge BRO, Sand Heads SHD, Cape Beale CBL, Pine Island PIN, Triple Island TPL) are the same with a radius of 0.5 nm,
   from zoom 8. The pilots' code comes on at 10, "Pilot Boarding" at 11, and Pine Island's season (May 1 to October 1) at 12.
   Race Rocks South (RSZ) and East (REZ), Tango Alpha (TAZ) and Patos Island (PTS), where helicopters take the pilots off outbound tankers, have no published position. They have 1 nm circles in the middle of the outbound lane.
-  TAZ is Sam's own waypoint. The other three say "Approx.": they sit where the tankers were in 2026. At PTS the marked lane has a gap; it is in the middle of the lane drawn on across it.
+  TAZ is Sam's own waypoint. The other three sit where the tankers were in 2026. At PTS the marked lane has a gap; it is in the middle of the lane drawn on across it.
   Settings › Map › Pilot Stations hides all of these; NTS stays.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
@@ -67,6 +67,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Small boats sitting still are hidden below zoom 12; big ships never are. The selected ship always shows, also when its type is switched off.
   Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
   Settings › Map › Bigger Map Text (off by default) draws the distance rings' tags at 18 pt instead of 12 and the two-finger measure at 19 instead of 13, on two lines; the tags then sit at about half past one.
+  Settings › Map › Bigger Numbers (on by default) draws the numbers in the top bars and the ship panel at 40 pt instead of 36, in pills 50 high instead of 46. The bars and the labels keep their size.
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
   Settings › Display › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
@@ -74,7 +75,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   From and To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
   Under SOG, beside the true pills: the Station button. It lists the pilot stations within 100 nm of the ship, nearest first (up to 200 nm where there is none that near, as in Kitimat).
-  Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"); tap it to pick another or None. The app remembers the pick for the last 100 ships.
+  Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"), with the button's two arrows beside the code; tap it to pick another or None. The app remembers the pick for the last 100 ships.
   The time is the distance along the ways ships really go around the islands (`ship-ways.json`) at the speed the ship is doing now. A dash means it lies still or is heading somewhere else.
   To TAZ from Westridge or an anchorage in Vancouver, and on to RSZ, it counts on ships slowing down under the bridges and in the turns: `usual-speeds.json` has the usual minutes for each mile,
   from about 115 tanker trips in 2026 (Open Waters AIS, the credit is in the file). A ship faster or slower than usual right now shifts that by 10% at most. All other stations and ways go by the present speed.
