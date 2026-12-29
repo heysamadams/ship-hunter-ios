@@ -34,7 +34,8 @@ final class FlightTimer {
     /// Not before the first Up, and not after a shutdown: then an Up comes first.
     func canLand(at now: Date) -> Bool { log.current(at: now).last.map { $0.down == nil || $0.shutdown == nil } ?? false }
 
-    /// "0:41" and ":20": a rolling timer (Sam). It's paused, never erased, goes on from there on the next leg, and begins at 0:00 on a new day.
+    /// "0:41" and ":20": a rolling timer (Sam). It's paused, goes on from there on the next leg, and begins at 0:00 on a new day,
+    /// or when Sam clears it between flights.
     func airTime(at now: Date) -> (time: String, seconds: String) {
         let s = log.airTotal(at: now)
         return (FlightLog.hm(s / 60), s == 0 && log.timing(at: now) == nil ? "" : String(format: ":%02d", s % 60))
@@ -58,6 +59,9 @@ final class FlightTimer {
         if let c = cooldownStart, now.timeIntervalSince(c) > FlightLog.sameLanding { cooldownStart = nil; save() }   // tapped by mistake in the air
     }
     func tapAir(at now: Date = .now) { newLeg(at: now) { log.air(at: now) } }
+
+    func canClear(at now: Date = .now) -> Bool { log.canClear(at: now) }
+    func clear(at now: Date = .now) { log.clearAir(at: now) }
 
     /// The cooldown is back at 30 seconds when the next leg begins.
     private func newLeg(at now: Date, _ tap: () -> Void) {

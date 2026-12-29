@@ -143,11 +143,11 @@ struct FlightLogView: View {
             number("\(s.legs.reduce(0) { $0 + $1.landings })").frame(width: Column.landings.width)
             number("\(s.legs.reduce(0) { $0 + $1.hoists })").frame(width: Column.hoists.width)
             number(s.up == nil ? "" : "1").frame(width: Column.starts.width)
-            Spacer(minLength: 0)
+            route(s).padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(ink.value)
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(minHeight: 46)
         .overlay(alignment: .top) { Rectangle().fill(ink.label).frame(height: 2).padding(.leading, 16 + Column.up.width) }
     }
 
@@ -181,9 +181,22 @@ struct FlightLogView: View {
         }
     }
 
+    /// The whole flight: where it lifted off first, an arrow, and its last landing (Sam).
+    @ViewBuilder private func route(_ s: FlightLog.Start) -> some View {
+        if s.up != nil, let lift = s.legs[0].upSpot, let end = s.legs.last(where: { $0.down != nil }) {
+            let from = HStack(spacing: 6) { place(lift, "", lines: 1); arrow("arrow.right") }
+            let to = place(end[.down], "", lines: 1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { from; to }
+                VStack(alignment: .leading, spacing: 1) { from; to }
+            }
+            .padding(.vertical, 3)
+        }
+    }
+
     private func arrow(_ symbol: String) -> some View {
         Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(ink.label).frame(width: 14)
-            .accessibilityLabel(symbol == "arrow.up" ? "Up" : "Down")
+            .accessibilityLabel(symbol == "arrow.up" ? "Up" : symbol == "arrow.down" ? "Down" : "To")
     }
 
     /// Smaller than the numbers (Sam).

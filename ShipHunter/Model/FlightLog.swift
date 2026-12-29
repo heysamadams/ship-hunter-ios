@@ -73,6 +73,8 @@ final class FlightLog {
 
     private(set) var legs: [Leg] = []
     private(set) var named: [LandingPlace.Named] = []
+    /// When the Timer was put back to 0 by hand. It counts only the legs made after that; the lines keep their minutes.
+    private(set) var cleared: Date?
     @ObservationIgnored let settings: AppSettings
     /// Where the helicopter is now; nil without GPS.
     @ObservationIgnored var here: () -> LandingPlace? = { nil }
@@ -88,14 +90,14 @@ final class FlightLog {
     static let bounce = 1.0
 
     static let savedFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("flight-log.json")
-    private struct Saved: Codable { var legs: [Leg]; var named: [LandingPlace.Named] }
+    private struct Saved: Codable { var legs: [Leg]; var named: [LandingPlace.Named]; var cleared: Date? }
 
     init(settings: AppSettings, file: URL?) {
         self.settings = settings
         self.file = file
         guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
         if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: data) {
-            legs = s.legs; named = s.named
+            legs = s.legs; named = s.named; cleared = s.cleared
         } else {
             // Never write over a log that can't be read.
             let aside = file.deletingPathExtension().lastPathComponent + "-unreadable-\(Int(Date.now.timeIntervalSince1970)).json"
@@ -104,7 +106,7 @@ final class FlightLog {
     }
 
     private func save() {
-        guard let file, let data = try? JSONEncoder().encode(Saved(legs: legs, named: named)) else { return }
+        guard let file, let data = try? JSONEncoder().encode(Saved(legs: legs, named: named, cleared: cleared)) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -173,6 +175,15 @@ final class FlightLog {
         legs[i].air = (t.air ?? 0) + c.minutes
         legs[i].airSeconds = c.seconds
         legs[i].airStart = nil
+    }
+
+    /// Between flights only: in the air the leg's minutes still have to go into the log.
+    func canClear(at now: Date) -> Bool { open(at: now) == nil && timing(at: now) == nil && airTotal(at: now) > 0 }
+
+    func clearAir(at now: Date) {
+        guard canClear(at: now) else { return }
+        cleared = now
+        save()
     }
 
     // MARK: - Correcting a line
@@ -308,7 +319,13 @@ final class FlightLog {
     static func hm(_ min: Int) -> String { String(format: "%d:%02d", min / 60, min % 60) }
 
     /// The seconds the Timer was paused with, beyond the whole minutes in the log. A new day begins with none.
-    private func seconds(at now: Date) -> Int { starts(on: today(at: now)).flatMap(\.legs).last { $0.airSeconds != nil }?.airSeconds ?? 0 }
+    private func seconds(at now: Date) -> Int { rolling(at: now).last { $0.airSeconds != nil }?.airSeconds ?? 0 }
+
+    /// The legs the Timer adds up: the day's, or those since it was cleared.
+    private func rolling(at now: Date) -> [Leg] {
+        let legs = starts(on: today(at: now)).flatMap(\.legs)
+        return cleared.map { c in legs.filter { $0.made > c } } ?? legs
+    }
 
     /// What the Timer adds to this leg by now: whole minutes for the log, and the seconds left over, which count for the next leg.
     /// Those seconds can bring a start a minute or two over its flight time: that waits for the next leg too, as air is never more than flight.
@@ -324,9 +341,9 @@ final class FlightLog {
         return (m, s - m * 60)
     }
 
-    /// What the Timer button shows, in seconds: all of the day's air time, in the log and still running.
+    /// What the Timer button shows, in seconds: the day's air time since it was cleared, in the log and still running.
     func airTotal(at now: Date) -> Int {
-        let logged = starts(on: today(at: now)).flatMap(\.legs).reduce(0) { $0 + ($1.air ?? 0) } * 60
+        let logged = rolling(at: now).reduce(0) { $0 + ($1.air ?? 0) } * 60
         guard let t = timing(at: now) else { return logged + seconds(at: now) }
         let c = counted(t, at: now)
         return logged + c.minutes * 60 + c.seconds

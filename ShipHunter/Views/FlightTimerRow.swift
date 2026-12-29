@@ -58,6 +58,7 @@ struct FlightTimerRow: View {
             }
         }
         .buttonStyle(.plain)
+        .clearsTimer(timer, shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityHint(timer.log.timing(at: .now) == nil ? "Starts it" : "Pauses it")
     }
 
@@ -140,5 +141,17 @@ struct FlightTimerRow: View {
         case .plain, .faint, .button: false
         case .next, .cooling, .done: true
         }
+    }
+}
+
+extension View {
+    /// Hold the Timer between flights to put it back to 0 (Sam). iOS's own menu, so a tap stays a tap and nothing is cleared by brushing it.
+    func clearsTimer(_ timer: FlightTimer, shape: some Shape) -> some View {
+        contentShape(.contextMenuPreview, shape)
+            .contextMenu {
+                if timer.canClear() {
+                    Button(role: .destructive) { timer.clear() } label: { Label("Clear Timer", systemImage: "arrow.counterclockwise") }
+                }
+            }
     }
 }
