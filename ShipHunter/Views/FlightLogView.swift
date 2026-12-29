@@ -164,39 +164,38 @@ struct FlightLogView: View {
         return number(clock?.time ?? (blank ? "" : "–"), clock?.half ?? "")
     }
 
-    /// Where it landed. On the first line of a start, where it lifted off goes before that, with the arrows of the buttons:
-    /// side by side (Sam), or one above the other when a long name or coordinates don't fit.
+    /// An arrow and where it landed (Sam). On the first line of a start, where it lifted off goes before the arrow.
     @ViewBuilder private func location(_ l: Leg, open: Bool) -> some View {
         let landed = l.down == nil ? nil : l[.down], other = open ? "In the Air" : "–"
         if l.up != nil, let lift = l.upSpot {
-            let up = HStack(spacing: 3) { arrow("arrow.up"); place(lift, "", lines: 1) }
-            let down = HStack(spacing: 3) { arrow("arrow.down"); place(landed, other, lines: 1) }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { up; down }
-                VStack(alignment: .leading, spacing: 1) { up; down }
-            }
-            .padding(.vertical, 3)
+            route(lift, landed, other)
+        } else if landed != nil {
+            HStack(spacing: 6) { arrow; place(landed, other, lines: 2) }
         } else {
-            place(landed, other, lines: 2)
+            place(nil, other, lines: 2)
         }
     }
 
-    /// The whole flight: where it lifted off first, an arrow, and its last landing (Sam).
+    /// The whole flight: where it lifted off first, and its last landing (Sam).
     @ViewBuilder private func route(_ s: FlightLog.Start) -> some View {
-        if s.up != nil, let lift = s.legs[0].upSpot, let end = s.legs.last(where: { $0.down != nil }) {
-            let from = HStack(spacing: 6) { place(lift, "", lines: 1); arrow("arrow.right") }
-            let to = place(end[.down], "", lines: 1)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { from; to }
-                VStack(alignment: .leading, spacing: 1) { from; to }
-            }
-            .padding(.vertical, 3)
-        }
+        if s.up != nil, let lift = s.legs[0].upSpot, let end = s.legs.last(where: { $0.down != nil }) { route(lift, end[.down], "") }
     }
 
-    private func arrow(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(ink.label).frame(width: 14)
-            .accessibilityLabel(symbol == "arrow.up" ? "Up" : symbol == "arrow.down" ? "Down" : "To")
+    /// Side by side (Sam), or one above the other when a long name or coordinates don't fit.
+    private func route(_ from: Leg.Spot, _ to: Leg.Spot?, _ other: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { place(from, "", lines: 1); arrow; place(to, other, lines: 1) }
+            VStack(alignment: .leading, spacing: 1) {
+                place(from, "", lines: 1)
+                HStack(spacing: 6) { arrow; place(to, other, lines: 1) }
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private var arrow: some View {
+        Image(systemName: "arrow.right").font(.system(size: 12, weight: .heavy)).foregroundStyle(ink.label).frame(width: 14)
+            .accessibilityLabel("To")
     }
 
     /// Smaller than the numbers (Sam).
