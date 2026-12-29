@@ -143,11 +143,11 @@ struct FlightLogView: View {
             number("\(s.legs.reduce(0) { $0 + $1.landings })").frame(width: Column.landings.width)
             number("\(s.legs.reduce(0) { $0 + $1.hoists })").frame(width: Column.hoists.width)
             number(s.up == nil ? "" : "1").frame(width: Column.starts.width)
-            Spacer(minLength: 0)
+            route(s).padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(ink.value)
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(minHeight: 46)
         .overlay(alignment: .top) { Rectangle().fill(ink.label).frame(height: 2).padding(.leading, 16 + Column.up.width) }
     }
 
@@ -164,23 +164,38 @@ struct FlightLogView: View {
         return number(clock?.time ?? (blank ? "" : "–"), clock?.half ?? "")
     }
 
-    /// Where it landed. On the first line of a start, where it lifted off goes above that, with the arrows of the buttons.
+    /// An arrow and where it landed (Sam). On the first line of a start, where it lifted off goes before the arrow.
     @ViewBuilder private func location(_ l: Leg, open: Bool) -> some View {
         let landed = l.down == nil ? nil : l[.down], other = open ? "In the Air" : "–"
         if l.up != nil, let lift = l.upSpot {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) { arrow("arrow.up"); place(lift, "", lines: 1) }
-                HStack(spacing: 4) { arrow("arrow.down"); place(landed, other, lines: 1) }
-            }
-            .padding(.vertical, 3)
+            route(lift, landed, other)
+        } else if landed != nil {
+            HStack(spacing: 6) { arrow; place(landed, other, lines: 2) }
         } else {
-            place(landed, other, lines: 2)
+            place(nil, other, lines: 2)
         }
     }
 
-    private func arrow(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(ink.label).frame(width: 14)
-            .accessibilityLabel(symbol == "arrow.up" ? "Up" : "Down")
+    /// The whole flight: where it lifted off first, and its last landing (Sam).
+    @ViewBuilder private func route(_ s: FlightLog.Start) -> some View {
+        if s.up != nil, let lift = s.legs[0].upSpot, let end = s.legs.last(where: { $0.down != nil }) { route(lift, end[.down], "") }
+    }
+
+    /// Side by side (Sam), or one above the other when a long name or coordinates don't fit.
+    private func route(_ from: Leg.Spot, _ to: Leg.Spot?, _ other: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { place(from, "", lines: 1); arrow; place(to, other, lines: 1) }
+            VStack(alignment: .leading, spacing: 1) {
+                place(from, "", lines: 1)
+                HStack(spacing: 6) { arrow; place(to, other, lines: 1) }
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private var arrow: some View {
+        Image(systemName: "arrow.right").font(.system(size: 12, weight: .heavy)).foregroundStyle(ink.label).frame(width: 14)
+            .accessibilityLabel("To")
     }
 
     /// Smaller than the numbers (Sam).

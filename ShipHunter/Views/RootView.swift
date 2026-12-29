@@ -613,6 +613,7 @@ struct LiveAirTime: View {
                         .contentShape(Rectangle().inset(by: -8))   // easier to hit than it looks
                 }
                 .buttonStyle(.plain)
+                .clearsTimer(timer, shape: Capsule())
                 .accessibilityLabel("Timer")
                 .accessibilityHint(start == nil ? "Starts it" : "Pauses it")
             }
