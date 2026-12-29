@@ -164,13 +164,16 @@ struct FlightLogView: View {
         return number(clock?.time ?? (blank ? "" : "–"), clock?.half ?? "")
     }
 
-    /// Where it landed. On the first line of a start, where it lifted off goes above that, with the arrows of the buttons.
+    /// Where it landed. On the first line of a start, where it lifted off goes before that, with the arrows of the buttons:
+    /// side by side (Sam), or one above the other when a long name or coordinates don't fit.
     @ViewBuilder private func location(_ l: Leg, open: Bool) -> some View {
         let landed = l.down == nil ? nil : l[.down], other = open ? "In the Air" : "–"
         if l.up != nil, let lift = l.upSpot {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) { arrow("arrow.up"); place(lift, "", lines: 1) }
-                HStack(spacing: 4) { arrow("arrow.down"); place(landed, other, lines: 1) }
+            let up = HStack(spacing: 3) { arrow("arrow.up"); place(lift, "", lines: 1) }
+            let down = HStack(spacing: 3) { arrow("arrow.down"); place(landed, other, lines: 1) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { up; down }
+                VStack(alignment: .leading, spacing: 1) { up; down }
             }
             .padding(.vertical, 3)
         } else {
