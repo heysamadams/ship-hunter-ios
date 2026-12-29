@@ -26,11 +26,16 @@ struct ShipListView: View {
     private var fieldEdge: Color { dark ? Color.white.opacity(0.1) : Color(red: 18/255, green: 28/255, blue: 40/255).opacity(0.12) }
 
     var body: some View {
+        GeometryReader { geo in page(sideways: ReadingSize.sideways(geo)) }
+    }
+
+    /// With the iPad on its side the list stays as wide as upright, in the middle.
+    private func page(sideways: Bool) -> some View {
         let f = Fmt(s: settings)
         let _ = store.tick
         let list = rows, left = hiddenMatches
         let total = store.ships.values.filter { $0.report != nil }.count
-        ZStack(alignment: .top) {
+        return ZStack(alignment: .top) {
             // The map stays behind the page, frosted, so the glass has something to bend.
             Rectangle().fill(.ultraThinMaterial)
                 .overlay((dark ? Color.black.opacity(0.45) : Color(hex: "#F2F2F7").opacity(0.55)))
@@ -83,6 +88,8 @@ struct ShipListView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 120)
                 }
+                .frame(maxWidth: sideways ? 744 : .infinity)
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.immediately)

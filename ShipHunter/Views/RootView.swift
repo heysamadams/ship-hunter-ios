@@ -45,25 +45,38 @@ struct MapScreen: View {
     @State private var sheetHeight: CGFloat = 0
     @State private var showTrue = false   // the ship panel's T pills: swipe up shows them, swipe down puts them away
     @State private var padOpen = false
-    @State private var padShift: CGFloat = 0
+    @State private var padShift = CGSize.zero
+
+    /// The iPad on its side: bars across the top, the ship panel on one line, and gPad on the right, under the bars (Sam, 2026-12-28).
+    private func sideways(_ geo: GeometryProxy) -> Bool { ReadingSize.sideways(geo) }
 
     /// How much of the bottom of the map the scratchpad or the ship panel covers.
     private func cover(_ geo: GeometryProxy) -> CGFloat {
-        padOpen ? geo.size.height / 2 : (store.selected != nil ? sheetHeight : 0)
+        if padOpen { return sideways(geo) ? 0 : geo.size.height / 2 }
+        return store.selected != nil ? sheetHeight : 0
     }
+
+    /// gPad on the right of an iPad on its side: 714 pt on an iPad mini, nearly as wide as upright, so the log keeps all its columns.
+    private func padWidth(_ geo: GeometryProxy) -> CGFloat { min(714, (geo.size.width * 0.63).rounded()) }
+
+    /// How much of the right of the map gPad covers.
+    private func rightCover(_ geo: GeometryProxy) -> CGFloat { padOpen && sideways(geo) ? padWidth(geo) : 0 }
 
     private func updateMapInset(_ geo: GeometryProxy) {
         store.map.topInset = topHeight + geo.safeAreaInsets.top
-        store.map.bottomInset = cover(geo) + (padOpen ? geo.safeAreaInsets.bottom : 0)
+        store.map.bottomInset = cover(geo) + (padOpen && !sideways(geo) ? geo.safeAreaInsets.bottom : 0)
+        store.map.rightInset = rightCover(geo)
     }
 
     private func setPad(_ open: Bool, _ geo: GeometryProxy) {
         guard open != padOpen else { return }
         if open {
-            padShift = (geo.size.height / 2 - cover(geo)) / 2
+            // On its side gPad takes the place of the ship panel, so the bottom opens up while the right is covered.
+            padShift = sideways(geo) ? CGSize(width: padWidth(geo) / 2, height: -cover(geo) / 2)
+                                     : CGSize(width: 0, height: (geo.size.height / 2 - cover(geo)) / 2)
         }
         withAnimation(.snappy(duration: 0.28)) { padOpen = open }
-        store.map.shiftUp(by: open ? padShift : -padShift)
+        store.map.shift(left: open ? padShift.width : -padShift.width, up: open ? padShift.height : -padShift.height)
     }
 
     var body: some View {
@@ -76,7 +89,7 @@ struct MapScreen: View {
                 }
 
                 VStack(spacing: 0) {
-                    TopStrip(width: geo.size.width)
+                    TopStrip(width: geo.size.width, sideways: sideways(geo))
                         .background(GeometryReader { g in
                             Color.clear.onAppear { topHeight = g.size.height }
                                 .onChange(of: g.size.height) { _, h in topHeight = h }
@@ -84,7 +97,9 @@ struct MapScreen: View {
                         .zIndex(1)
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 8) {
+                            // One above the other where gPad leaves the map narrow.
+                            let badges = rightCover(geo) > 0 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                            badges {
                                 LivePill()
                                 if let why = store.noPosition { NoPositionPill(why: why).transition(.opacity) }
                             }
@@ -96,6 +111,7 @@ struct MapScreen: View {
                         }
                     }
                     .padding(.horizontal, 12)
+                    .padding(.trailing, rightCover(geo))
                     .padding(.top, 10)
                     Spacer()
                 }
@@ -108,15 +124,15 @@ struct MapScreen: View {
                         CreditsButton()
                     }
                 }
-                .padding(.trailing, 20)   // its middle over the pencil's
+                .padding(.trailing, rightCover(geo) + 20)   // its middle over the pencil's
                 .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 88 : 16))
 
                 // Left button stack rides just above the ship panel
                 VStack {
                     Spacer()
                     HStack {
-                        // Sideways there is no room for + and − above the pad; pinching still zooms.
-                        LeftButtons(showZoom: !(padOpen && geo.size.width > geo.size.height))
+                        // In a low window there is no room for + and − above the pad; pinching still zooms.
+                        LeftButtons(showZoom: !(padOpen && geo.size.width > geo.size.height && !sideways(geo)))
                         Spacer()
                     }
                     .padding(.leading, 12)
@@ -132,7 +148,7 @@ struct MapScreen: View {
                             ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
                         }
                     }
-                    .padding(.trailing, 12)
+                    .padding(.trailing, rightCover(geo) + 12)
                     .padding(.bottom, cover(geo) + 16)   // level with + and − (Sam)
                 }
 
@@ -143,16 +159,18 @@ struct MapScreen: View {
                 if padOpen {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        ScratchpadPanel(pad: store.scratchpad, timer: settings.flightTimerOn ? store.flightTimer : nil) { setPad(false, geo) }
-                            .frame(height: geo.size.height / 2)
+                        ScratchpadPanel(pad: store.scratchpad, timer: settings.flightTimerOn ? store.flightTimer : nil, tight: sideways(geo)) { setPad(false, geo) }
+                            .frame(width: sideways(geo) ? padWidth(geo) : nil,
+                                   height: sideways(geo) ? geo.size.height - topHeight - 8 : geo.size.height / 2)
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.move(edge: .bottom))
                 } else if let s = store.selected {
                     VStack {
                         Spacer()
                         // Swipe up for the true headings, swipe down to put them away. With Show True Headings on, they always show.
                         // No swipe closes the panel: only its X does, or picking another ship (Sam).
-                        ShipPanel(ship: s, showTrue: showTrue || settings.showTrueHeadings, width: geo.size.width)
+                        ShipPanel(ship: s, showTrue: showTrue || settings.showTrueHeadings, width: geo.size.width, sideways: sideways(geo))
                             .background(GeometryReader { g in
                                 Color.clear.onAppear { sheetHeight = g.size.height }
                                     .onChange(of: g.size.height) { _, h in sheetHeight = h }
@@ -200,13 +218,14 @@ struct MapScreen: View {
 
 struct TopStrip: View {
     let width: CGFloat
+    var sideways = false     // the same two rows, their columns spread over the width
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
 
     private var dark: Bool { scheme == .dark }
     private var ink: ReadingInk { ReadingInk(dark: dark) }
-    private var size: ReadingSize { ReadingSize(width: width) }
+    private var size: ReadingSize { ReadingSize(width: width, sideways: sideways) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -252,7 +271,7 @@ struct TopStrip: View {
                 ReadingPill(value: me?.groundSpeed == nil ? "–" : gs.0, cap: .unit(gs.1), size: size, short: true)
             }
             HStack(spacing: 0) {   // the button has the same space on its left as to the edge on its right (Sam)
-                Spacer(minLength: size.margin - size.columnGap)
+                Spacer(minLength: max(0, size.margin - size.columnGap))
                 locateButton
             }
         }
@@ -287,9 +306,9 @@ struct TopStrip: View {
         let ete = f.ete(hours: hours)
         return HStack(spacing: size.columnGap) {
             Text(ship.displayName)
-                .font(.system(size: 19 * size.k, weight: .heavy))
+                .font(.system(size: sideways ? 29 : 19 * size.k, weight: .heavy))
                 .foregroundStyle(ink.value)
-                .lineLimit(2).minimumScaleFactor(0.7)
+                .lineLimit(sideways ? 1 : 2).minimumScaleFactor(sideways ? 0.6 : 0.7)
                 .frame(width: size.name, height: size.pillHeight, alignment: .leading)
             LabeledReading(label: "Direct-To", size: size, labelWidth: size.label1, directTo: true) {
                 ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, tint: settings.mattsMagenta ? SH.magenta : nil)
@@ -414,7 +433,7 @@ struct ClearBreadcrumbsButton: View {
                     .liquidGlass(18)
             }
             .buttonStyle(.plain)
-            .position(Self.place(tapped, width: geo.size.width, top: store.map.topInset))
+            .position(Self.place(tapped, width: geo.size.width - store.map.rightInset, top: store.map.topInset))
         }
         .task(id: tapped) {
             try? await Task.sleep(for: .seconds(5))

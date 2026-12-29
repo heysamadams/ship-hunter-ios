@@ -154,7 +154,7 @@ struct FlightLogView: View {
     private func tenths(_ minutes: Int?) -> String { minutes.map(FlightLog.tenths).map(FlightLog.hours) ?? "–" }
 
     private func number(_ s: String, _ small: String = "") -> some View {
-        (Text(s).font(.system(size: 26, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 14, weight: .bold)))
+        (Text(s).font(.system(size: 23, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 13, weight: .bold)))
             .lineLimit(1).minimumScaleFactor(0.6)
             .padding(.horizontal, 2)
     }
@@ -169,28 +169,29 @@ struct FlightLogView: View {
         let landed = l.down == nil ? nil : l[.down], other = open ? "In the Air" : "–"
         if l.up != nil, let lift = l.upSpot {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) { arrow("arrow.up"); place(lift, "", size: 18.5) }
-                HStack(spacing: 4) { arrow("arrow.down"); place(landed, other, size: 18.5) }
+                HStack(spacing: 4) { arrow("arrow.up"); place(lift, "", lines: 1) }
+                HStack(spacing: 4) { arrow("arrow.down"); place(landed, other, lines: 1) }
             }
             .padding(.vertical, 3)
         } else {
-            place(landed, other, size: 20.5)
+            place(landed, other, lines: 2)
         }
     }
 
     private func arrow(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .heavy)).foregroundStyle(ink.label).frame(width: 16)
+        Image(systemName: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(ink.label).frame(width: 14)
             .accessibilityLabel(symbol == "arrow.up" ? "Up" : "Down")
     }
 
-    private func place(_ spot: Leg.Spot?, _ other: String, size: CGFloat) -> some View {
+    /// Smaller than the numbers (Sam).
+    private func place(_ spot: Leg.Spot?, _ other: String, lines: Int) -> some View {
         var text = spot.map { $0.place ?? "No GPS" } ?? other, small = false
         if let spot, spot.place == nil, let c = spot.coordinates(settings) {
             // North over west: side by side they'd be too small to read.
             text = c.lastIndex(of: " ").map { c[..<$0] + "\n" + c[c.index(after: $0)...] } ?? c
             small = true
         }
-        return Text(text).font(.system(size: small ? 17 : size, weight: .semibold)).lineLimit(small || size > 20 ? 2 : 1).minimumScaleFactor(0.7)
+        return Text(text).font(.system(size: small ? 14 : 16, weight: .semibold)).lineLimit(small ? 2 : lines).minimumScaleFactor(0.7)
     }
 
     /// The number and the + are one button.
@@ -198,12 +199,12 @@ struct FlightLogView: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return Button { log.setHoists(l.id, l.hoists + 1) } label: {
             HStack(spacing: 7) {
-                Text("\(l.hoists)").font(.system(size: 26, weight: .heavy).monospacedDigit()).opacity(l.hoists == 0 ? 0.4 : 1)
-                Image(systemName: "plus").font(.system(size: 19, weight: .heavy)).foregroundStyle(blue)
+                Text("\(l.hoists)").font(.system(size: 23, weight: .heavy).monospacedDigit()).opacity(l.hoists == 0 ? 0.4 : 1)
+                Image(systemName: "plus").font(.system(size: 17, weight: .heavy)).foregroundStyle(blue)
             }
-            .frame(width: 80, height: 42)
+            .frame(width: 70, height: 36)
             .modifier(PillBody(shape: shape, isButton: true))
-            .contentShape(Rectangle().inset(by: -4))
+            .contentShape(Rectangle().inset(by: -4))   // still 44 points high to tap
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(l.hoists) Hoists")
@@ -219,7 +220,7 @@ struct FlightLogView: View {
 
     private func totalLine(_ now: Date) -> some View {
         HStack(spacing: 0) {
-            Text(day == nil ? "TODAY" : "TOTAL").font(.system(size: 16, weight: .bold)).foregroundStyle(ink.label)
+            Text(day == nil ? "TODAY" : "TOTAL").font(.system(size: 15, weight: .bold)).foregroundStyle(ink.label)
                 .frame(width: Column.up.width + Column.down.width)
             ForEach(totals(now), id: \.column) { t in number(t.value).frame(width: t.column.width) }
             Spacer(minLength: 0)
@@ -552,8 +553,9 @@ struct LandingPage: View {
         .accessibilityLabel(name.capitalized)
     }
 
+    /// Narrower in gPad beside the map, with the iPad on its side.
     private func step(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
-        Button { action?() } label: { Image(systemName: symbol).font(.system(size: 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: 58)) }
+        Button { action?() } label: { Image(systemName: symbol).font(.system(size: 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: width < 740 ? 46 : 58)) }
             .buttonStyle(.plain)
             .buttonRepeatBehavior(.enabled)
             .disabled(action == nil)
