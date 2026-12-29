@@ -108,6 +108,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Airports and helipads show their code (CBC7, CYVR), or their name where they have none.
   Tap a line to correct or delete it: the times, the location, the air time, the landings and the hoists. Flt shows there too and follows the up and down. Arrows go to earlier days, and Share sends the day as a table for Numbers or Excel, with the up's location in the last columns. The log stays on the iPad; a Demo Flight has its own, which isn't kept.
 - Keep Screen On.
+- A hunter that stops: hunters with the newer Pico program send `$PSHOK` every 2 seconds over TCP, also with no ships around. Once the app has heard it, 10 seconds without anything
+  mean the hunter has stopped, so the button goes back to Live CELL (Not Connected without internet) and the app tries the hunter again every few seconds. Older hunters work as before.
 - Breadcrumbs (Settings › Breadcrumbs, both off by default):
   - Helicopter (green), with or without a ship selected, by ground speed alone. They start above 5 kn for 5 seconds and pause below 5 kn for 5 seconds. After a landing they go on with the
     next take-off. Each breadcrumb clears after 1, 2, 4 or 6 hours (4 to start with). To clear them early, tap them on the map, then Clear Breadcrumbs, which shows

@@ -932,6 +932,8 @@ struct RxDiag {
             recognized.insert(prefix)
             let f = line.split(separator: ",", omittingEmptySubsequences: false)
             if f.count > 5, f[2] == "1", let c = f[5].first, c == "<" || c == ">" { texts += 1; lastText = Date() }
+        } else if prefix == "$PSHOK" {     // the hunter is alive: see ReceiverClient
+            recognized.insert(prefix)
         } else {
             unrecognized.insert(prefix)
         }

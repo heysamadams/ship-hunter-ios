@@ -25,6 +25,13 @@ final class ReceiverClient {
     private var sockGen = 0
     private var sockFD: Int32 = -1
     private let sockLock = NSLock()
+    /// The hunter says "$PSHOK" every 2 s, also with no ships around. Once it has, this long without anything means it
+    /// has stopped: hang up and try again. A little longer than the 8 s after which the hunter drops an iPad it can't reach,
+    /// so a short gap in the Wi-Fi doesn't cut a good connection. Hunters that never say it may be quiet for as long as they like.
+    private static let silence = 10
+    private static let alive = Data("$PSHOK".utf8)
+    /// It went silent: a new connection only counts once something arrives, because a stuck hunter can still pick up.
+    private var wentSilent = false
 
     /// iOS only lists an app under Settings > Privacy > Local Network (and only asks the
     /// person) after the app really touches the local network. A TCP attempt to 192.168.4.1
@@ -93,9 +100,9 @@ final class ReceiverClient {
             // internet) iOS never does: Settings just spins. The kernel still has the 192.168.4.x
             // route on Wi-Fi, so a plain socket connects straight away.
             sockGen &+= 1
-            let gen = sockGen, host = w.host, tcpPort = UInt16(clamping: w.port)
+            let gen = sockGen, host = w.host, tcpPort = UInt16(clamping: w.port), mustHear = wentSilent
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                self?.runSocket(host: host, port: tcpPort, gen: gen)
+                self?.runSocket(host: host, port: tcpPort, gen: gen, mustHear: mustHear)
             }
         case .udp:
             do {
@@ -131,10 +138,11 @@ final class ReceiverClient {
     }
 
     /// Runs on a background thread: connect (5 s timeout), then read until the socket ends.
-    private func runSocket(host: String, port: UInt16, gen: Int) {
-        func finish(_ why: String) {
+    private func runSocket(host: String, port: UInt16, gen: Int, mustHear: Bool) {
+        func finish(_ why: String, silent: Bool = false) {
             queue.async {
                 guard self.sockGen == gen else { return }   // we closed it ourselves (restart, stop)
+                if silent { self.wentSilent = true }
                 self.closeSocket()
                 self.report(.failed(why))
                 self.scheduleRetry()
@@ -202,18 +210,31 @@ final class ReceiverClient {
         }
         _ = fcntl(fd, F_SETFL, flags & ~O_NONBLOCK)
 
-        queue.async { if self.sockGen == gen { self.report(.connected) } }
+        func connected() { queue.async { if self.sockGen == gen { self.wentSilent = false; self.report(.connected) } } }
+        func giveUp(after seconds: Int) {     // 0 = never
+            var t = timeval(tv_sec: seconds, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &t, socklen_t(MemoryLayout<timeval>.size))
+        }
+        var waiting = mustHear, saysAlive = false, tail = Data()
+        if waiting { giveUp(after: Self.silence) } else { connected() }
 
         var buf = [UInt8](repeating: 0, count: 8192)
         while true {
             let n = buf.withUnsafeMutableBytes { recv(fd, $0.baseAddress, $0.count, 0) }
             if n > 0 {
                 let d = Data(buf[0..<n])
+                if waiting { waiting = false; giveUp(after: 0); connected() }
+                if !saysAlive {
+                    tail.append(d)
+                    if tail.range(of: Self.alive) != nil { saysAlive = true; giveUp(after: Self.silence) }
+                    tail = Data(tail.suffix(Self.alive.count - 1))    // it can arrive in two parts
+                }
                 queue.async { if self.sockGen == gen { self.consume(d) } }
             } else if n == 0 {
                 finish("Receiver closed the connection"); return
             } else {
                 if errno == EINTR { continue }
+                if errno == EAGAIN { finish("Hunter stopped sending", silent: true); return }
                 finish(errno == ETIMEDOUT ? "Hunter Wi-Fi lost" : errText(errno)); return
             }
         }
