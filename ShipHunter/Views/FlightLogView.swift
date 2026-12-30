@@ -31,7 +31,7 @@ struct FlightLogView: View {
 
     var body: some View {
         GeometryReader { g in
-            let low = g.size.height < 260     // iPad on its side: the totals go beside the list
+            let low = g.size.height < 260 && g.size.width >= 800     // low and wide: the totals go beside the list
             // Every second while something counts, so the minutes turn over together with the timer row.
             TimelineView(.periodic(from: log.timing(at: .now)?.airStart ?? .now, by: log.open(at: .now) == nil && log.timing(at: .now) == nil ? 60 : 1)) { t in
                 if let leg = log.leg(fixing) {
@@ -394,7 +394,7 @@ struct LandingHeader: View {
 struct LandingPage: View {
     let log: FlightLog
     let leg: Leg
-    let low: Bool            // iPad on its side: two rows instead of three
+    let low: Bool            // low and wide: two rows instead of three
     let width: CGFloat
     let now: Date
     @Environment(AppSettings.self) private var settings

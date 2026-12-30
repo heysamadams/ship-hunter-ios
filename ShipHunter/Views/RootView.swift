@@ -47,12 +47,13 @@ struct MapScreen: View {
     @State private var padOpen = false
     @State private var padShift = CGSize.zero
 
-    /// The iPad on its side: bars across the top, the ship panel on one line, and gPad on the right, under the bars (Sam, 2026-12-28).
+    /// The iPad on its side: bars across the top, the ship panel on one line, and gPad on the right,
+    /// between the bars and the ship panel, which stays (Sam, 2026-12-29).
     private func sideways(_ geo: GeometryProxy) -> Bool { ReadingSize.sideways(geo) }
 
     /// How much of the bottom of the map the scratchpad or the ship panel covers.
     private func cover(_ geo: GeometryProxy) -> CGFloat {
-        if padOpen { return sideways(geo) ? 0 : geo.size.height / 2 }
+        if padOpen && !sideways(geo) { return geo.size.height / 2 }
         return store.selected != nil ? sheetHeight : 0
     }
 
@@ -61,6 +62,10 @@ struct MapScreen: View {
 
     /// How much of the right of the map gPad covers.
     private func rightCover(_ geo: GeometryProxy) -> CGFloat { padOpen && sideways(geo) ? padWidth(geo) : 0 }
+
+    /// What the ship panel takes from gPad's room on an iPad on its side. The panel is measured down to the screen's edge, gPad stands on the
+    /// safe area; with the keyboard up the panel is behind it and takes nothing.
+    private func padLift(_ geo: GeometryProxy) -> CGFloat { sideways(geo) ? max(0, cover(geo) - geo.safeAreaInsets.bottom) : 0 }
 
     private func updateMapInset(_ geo: GeometryProxy) {
         store.map.topInset = topHeight + geo.safeAreaInsets.top
@@ -71,8 +76,8 @@ struct MapScreen: View {
     private func setPad(_ open: Bool, _ geo: GeometryProxy) {
         guard open != padOpen else { return }
         if open {
-            // On its side gPad takes the place of the ship panel, so the bottom opens up while the right is covered.
-            padShift = sideways(geo) ? CGSize(width: padWidth(geo) / 2, height: -cover(geo) / 2)
+            // On its side only the right gets covered: the ship panel stays.
+            padShift = sideways(geo) ? CGSize(width: padWidth(geo) / 2, height: 0)
                                      : CGSize(width: 0, height: (geo.size.height / 2 - cover(geo)) / 2)
         }
         withAnimation(.snappy(duration: 0.28)) { padOpen = open }
@@ -159,13 +164,17 @@ struct MapScreen: View {
                 if padOpen {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        ScratchpadPanel(pad: store.scratchpad, timer: settings.flightTimerOn ? store.flightTimer : nil, tight: sideways(geo)) { setPad(false, geo) }
+                        ScratchpadPanel(pad: store.scratchpad, timer: settings.flightTimerOn ? store.flightTimer : nil, tight: sideways(geo), toEdge: padLift(geo) == 0) { setPad(false, geo) }
                             .frame(width: sideways(geo) ? padWidth(geo) : nil,
-                                   height: sideways(geo) ? geo.size.height - topHeight - 8 : geo.size.height / 2)
+                                   height: sideways(geo) ? max(0, geo.size.height - topHeight - 8 - padLift(geo)) : geo.size.height / 2)
                     }
+                    .padding(.bottom, padLift(geo))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.move(edge: .bottom))
-                } else if let s = store.selected {
+                }
+
+                // After gPad, so its list of stations opens over gPad.
+                if let s = store.selected, !padOpen || sideways(geo) {
                     VStack {
                         Spacer()
                         // Swipe up for the true headings, swipe down to put them away. With Show True Headings on, they always show.
