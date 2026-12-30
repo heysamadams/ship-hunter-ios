@@ -617,7 +617,7 @@ struct CellDiagnosticsView: View {
         let d = store.cellDiag, now = store.tick
         Form {
             Section("AIS") {
-                row("Targets", "\(store.ships.values.filter { $0.cell != nil }.count.formatted())")
+                row("Targets", store.count(.cell).formatted())
                 row("Idle Time", idle(d.lastReport, now), sub: "Time since last AIS message")
                 row("Packets Total", d.packets.formatted())
                 row("AIS Reports Received", d.reports.formatted())
@@ -712,7 +712,7 @@ struct ReceiverDiagnosticsView: View {
                     sub: "List of NMEA prefixes that weren't recognized")
             }
             Section("AIS") {
-                row("Targets", store.ships.values.filter { $0.direct != nil }.count.formatted())
+                row("Targets", store.count(.ais).formatted(), sub: "Ships heard in the last 7 minutes")
                 row("Idle Time", d.lastReport.map { diagDuration(max(0, now.timeIntervalSince($0))) } ?? "NA", sub: "Time since last AIS message")
                 row("AIS Reports Received", d.reports.formatted())
                 row("Texts", d.texts.formatted(), sub: "Number of AIS texts")
