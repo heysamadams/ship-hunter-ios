@@ -26,9 +26,10 @@ final class ReceiverClient {
     private var sockFD: Int32 = -1
     private let sockLock = NSLock()
     /// The hunter says "$PSHOK" every 2 s, also with no ships around. Once it has, this long without anything means it
-    /// has stopped: hang up and try again. A little longer than the 8 s after which the hunter drops an iPad it can't reach,
-    /// so a short gap in the Wi-Fi doesn't cut a good connection. Hunters that never say it may be quiet for as long as they like.
-    private static let silence = 10
+    /// has stopped: hang up and try again. On purpose longer than the 25 s after which keepalive (below) gives up on a lost Wi-Fi:
+    /// a weak Wi-Fi is never cut any sooner because of this, it only catches a hunter that still answers but sends nothing.
+    /// Hunters that never say it may be quiet for as long as they like.
+    private static let silence = 30
     private static let alive = Data("$PSHOK".utf8)
     /// It went silent: a new connection only counts once something arrives, because a stuck hunter can still pick up.
     private var wentSilent = false
