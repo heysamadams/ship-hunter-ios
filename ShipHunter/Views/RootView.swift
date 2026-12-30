@@ -44,8 +44,9 @@ struct MapScreen: View {
     @State private var topHeight: CGFloat = 0
     @State private var sheetHeight: CGFloat = 0
     @State private var showTrue = false   // the ship panel's T pills: swipe up shows them, swipe down puts them away
-    @State private var padOpen = false
     @State private var padShift = CGSize.zero
+
+    private var padOpen: Bool { store.padOpen }
 
     /// The iPad on its side: bars across the top, the ship panel on one line, and gPad on the right,
     /// between the bars and the ship panel, which stays (Sam, 2026-12-29).
@@ -80,7 +81,7 @@ struct MapScreen: View {
             padShift = sideways(geo) ? CGSize(width: padWidth(geo) / 2, height: 0)
                                      : CGSize(width: 0, height: (geo.size.height / 2 - cover(geo)) / 2)
         }
-        withAnimation(.snappy(duration: 0.28)) { padOpen = open }
+        withAnimation(.snappy(duration: 0.28)) { store.padOpen = open }
         store.map.shift(left: open ? padShift.width : -padShift.width, up: open ? padShift.height : -padShift.height)
     }
 
@@ -210,6 +211,7 @@ struct MapScreen: View {
             .onChange(of: store.selectedID) { _, _ in showTrue = false }
             .onChange(of: topHeight) { _, _ in updateMapInset(geo) }
             .onChange(of: padOpen) { _, _ in updateMapInset(geo) }
+            .onChange(of: store.padTappedAway) { _, _ in setPad(false, geo) }
             .onChange(of: sheetHeight) { _, _ in updateMapInset(geo) }
             .onChange(of: settings.scratchpadOn) { _, on in if !on { setPad(false, geo) } }
             .onChange(of: geo.size) { _, _ in

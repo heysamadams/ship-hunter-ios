@@ -659,7 +659,10 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if markToShow != nil { markToShow = nil; refreshOverlays() }
         // A tap on the open map keeps the ship selected: only the panel's X, or picking another ship, lets go of it (Sam).
         if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue { store.select(id); return }
-        // No ship there: the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
+        // No ship there: with gPad open the tap closes it (Sam). Only on the part of the map that shows, never through gPad or a bar.
+        let open = mv.bounds.inset(by: UIEdgeInsets(top: topInset, left: 0, bottom: bottomInset, right: rightInset))
+        if store.padOpen { if open.contains(p) { store.padTappedAway += 1 }; return }
+        // Then the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
         let near = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
         let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail"])
         if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p }
