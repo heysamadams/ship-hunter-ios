@@ -81,7 +81,8 @@ final class AppStore {
     private(set) var spareHunter = false
     private var sparePicked = UserDefaults.standard.bool(forKey: "sparepicked") { didSet { UserDefaults.standard.set(sparePicked, forKey: "sparepicked") } }
     private var askLater = false      // the question's X, until the app is opened again
-    var asksTail: Bool { spareHunter && !sparePicked && !askLater }
+    var asksTail: Bool { tailJustPicked != nil || (spareHunter && !sparePicked && !askLater) }
+    var tailJustPicked: TailNumber?   // tapped in the question, which stays a moment longer to show it in blue (Sam)
 
     // UI state
     var loading = true            // the loading screen covers the map

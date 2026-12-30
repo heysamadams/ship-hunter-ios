@@ -528,10 +528,14 @@ struct WhichHelicopter: View {
         HStack(spacing: 8) {
             Text("Which Helicopter?").font(.system(size: 16, weight: .bold)).fixedSize().padding(.trailing, 4)
             ForEach(TailNumber.allCases) { t in
-                Button { store.pick(tail: t) } label: {
-                    Text(t.rawValue).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white).fixedSize()
+                // Both plain; the tapped one turns blue, then the row closes (Sam).
+                let on = store.tailJustPicked == t
+                Button { store.pick(tail: t); store.tailJustPicked = t } label: {
+                    Text(t.rawValue).font(.system(size: 17, weight: .heavy)).fixedSize()
+                        .foregroundStyle(on || scheme == .dark ? .white : Color(hex: "#1B2230"))
                         .padding(.horizontal, 14).frame(height: 44)
-                        .background(SH.ais, in: Capsule())
+                        .background(on ? SH.ais : scheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08), in: Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -545,6 +549,13 @@ struct WhichHelicopter: View {
         }
         .padding(.leading, 18).padding(.trailing, 4).padding(.vertical, 5)
         .liquidGlass(27)
+        .animation(.easeOut(duration: 0.15), value: store.tailJustPicked)
+        .task(id: store.tailJustPicked) {
+            guard store.tailJustPicked != nil else { return }
+            do { try await Task.sleep(for: .seconds(0.8)) } catch { return }     // tapped the other one: its own 0.8 seconds
+            store.tailJustPicked = nil
+        }
+        .onDisappear { store.tailJustPicked = nil }
     }
 }
 
