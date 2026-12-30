@@ -793,11 +793,14 @@ final class AppStore {
                           lastReceiverData: rxDiag.lastData, cellOn: settings.cellOn, cellLastUp: cellLastUp)
     }
 
-    /// Ships the connected source is hearing: the hunter's from the last 3 minutes, or the internet's
-    /// within "Hide Ships Not Heard For".
-    var liveCount: Int {
-        let hunter = link == .hunter
-        let cutoff = tick.addingTimeInterval(hunter ? -180 : -Double(settings.cellMaxAgeMin) * 60)
+    /// Ships the connected source is hearing, for the button on the map.
+    var liveCount: Int { count(link == .hunter ? .ais : .cell) }
+
+    /// The button and Targets in Diagnostics count the same ships (Sam): the hunter's from the last 7 minutes, or the internet's
+    /// within "Hide Ships Not Heard For". 7, because ships at anchor report every 3 minutes and one report can get lost.
+    func count(_ source: Source) -> Int {
+        let hunter = source == .ais
+        let cutoff = tick.addingTimeInterval(hunter ? -420 : -Double(settings.cellMaxAgeMin) * 60)
         return ships.values.filter { (hunter || !$0.held) && ((hunter ? $0.direct : $0.cell)?.time ?? .distantPast) > cutoff }.count
     }
 

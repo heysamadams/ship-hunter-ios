@@ -516,9 +516,11 @@ struct ConnectionView: View {
         .modifier(PageWidth())
         .onAppear { host = s.rxHost; port = String(s.rxPort) }
         .onDisappear {
+            // Opening Diagnostics ends up here too: only a new address or port is a reason to hang up on the hunter.
+            let before = (s.rxHost, s.rxPort)
             if isIPv4(host) { s.rxHost = host }
             if let p = Int(port), (1...65535).contains(p) { s.rxPort = p }
-            store.restartReceiver()
+            if (s.rxHost, s.rxPort) != before { store.restartReceiver() }
         }
         .onChange(of: s.rxProtocol) { _, _ in store.restartReceiver() }
     }
@@ -627,7 +629,7 @@ struct CellDiagnosticsView: View {
         let d = store.cellDiag, now = store.tick
         Form {
             Section("AIS") {
-                row("Targets", "\(store.ships.values.filter { $0.cell != nil }.count.formatted())")
+                row("Targets", store.count(.cell).formatted())
                 row("Idle Time", idle(d.lastReport, now), sub: "Time since last AIS message")
                 row("Packets Total", d.packets.formatted())
                 row("AIS Reports Received", d.reports.formatted())
@@ -696,6 +698,7 @@ struct CellDiagnosticsView: View {
 struct ReceiverDiagnosticsView: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @State private var wifi = HunterWiFi.Answer.checking
 
     var body: some View {
         let d = store.rxDiag, now = store.tick
@@ -705,6 +708,8 @@ struct ReceiverDiagnosticsView: View {
                 row("Connected", connected ? "Yes" : "No")
                 row("Status", status)
                 row("Receiver", settings.rxProtocol == .tcp ? "TCP · \(settings.rxHost) : \(settings.rxPort)" : "UDP · Port \(settings.rxPort)")
+                row("Wi‑Fi Name", wifiName)
+                row("Wi‑Fi Code", wifiCode, sub: "Hardware address of the Wi‑Fi this iPad is on")
                 row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
                 row("Data Received", d.bytes.formatted(), sub: "Number of bytes transferred so far")
                 row("Connection Time", d.connectedAt.map { diagDuration(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to receiver")
@@ -722,7 +727,7 @@ struct ReceiverDiagnosticsView: View {
                     sub: "List of NMEA prefixes that weren't recognized")
             }
             Section("AIS") {
-                row("Targets", store.ships.values.filter { $0.direct != nil }.count.formatted())
+                row("Targets", store.count(.ais).formatted(), sub: "Ships heard in the last 7 minutes")
                 row("Idle Time", d.lastReport.map { diagDuration(max(0, now.timeIntervalSince($0))) } ?? "NA", sub: "Time since last AIS message")
                 row("AIS Reports Received", d.reports.formatted())
                 row("Texts", d.texts.formatted(), sub: "Number of AIS texts")
@@ -744,6 +749,23 @@ struct ReceiverDiagnosticsView: View {
         }
         .navigationTitle("Diagnostics")
         .modifier(PageWidth())
+        .task {     // asks again every 3 seconds while the page is open, so it follows a change of Wi-Fi
+            while !Task.isCancelled {
+                HunterWiFi.ask { wifi = $0 }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    private var wifiName: String { if case let .on(name, _) = wifi { name } else { "NA" } }
+
+    private var wifiCode: String {
+        switch wifi {
+        case .checking: "Waiting for iPadOS…"
+        case .on(_, let code): code
+        case .nothing: "Not Given by iPadOS"
+        case .needsLocation: "Requires Precise Location in iPad Settings"
+        }
     }
 
     private var status: String {
