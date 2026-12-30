@@ -46,7 +46,9 @@ enum Chart {
     }()
 
     /// What each switch in Settings › Map shows and hides. The helicopter boarding station NTS has none, so it always shows (Sam).
-    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "shipRoutes", "corridorZones", "corridorEdges"]
+    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "shipRoutes"]
+    /// The guidelines' corridor from NTS to Kitimat has its own switch (Sam).
+    static let corridorLayers = ["corridorZones", "corridorEdges"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
     static let pilotStationLayers = ["pilotStations", "pilotStationNames"]
     static let airspaceLayers = ["airspaceZones", "airspaceZonesE", "airspaceZoneNames",
