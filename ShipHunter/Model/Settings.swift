@@ -248,6 +248,15 @@ final class AppSettings {
 enum TailNumber: String, CaseIterable, Identifiable {
     case gtvv = "C-GTVV", gtvd = "C-GTVD"
     var id: String { rawValue }
+
+    /// The helicopter a hunter says it's in: "$PSHOK,GTVV*70" or "$PSHOK,GTVD*62". Nil for a tail number we don't know, for the plain line,
+    /// and for one that came damaged or without its checksum.
+    init?(hunterLine line: String) {
+        guard line.hasPrefix("$PSHOK,"), let star = line.lastIndex(of: "*"), AISDecoder.checksumOK(line) else { return nil }
+        self.init(rawValue: "C-" + line[..<star].dropFirst("$PSHOK,".count))
+    }
+    /// What a hunter says that doesn't know its helicopter.
+    static let plainHunterLine = "$PSHOK*4F"
 }
 enum WaypointChoice: String, CaseIterable, Identifiable {
     case off, lanes, all

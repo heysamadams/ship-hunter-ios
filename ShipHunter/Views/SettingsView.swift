@@ -174,10 +174,21 @@ struct SettingsView: View {
                 }
 
                 Section("Helicopter") {
-                    LabeledContent("Tail Number") {
-                        Picker("Tail Number", selection: $s.tailNumber) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
-                            .pickerStyle(.segmented)
-                            .frame(width: 240)
+                    if let t = store.hunterTail {     // the hunter decides, so there's nothing to pick
+                        LabeledContent {
+                            Text(t.rawValue)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tail Number")
+                                Text("Set Automatically by the Ship Hunter").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        LabeledContent("Tail Number") {
+                            Picker("Tail Number", selection: Binding(get: { s.tailNumber }, set: { store.pick(tail: $0) })) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
+                                .pickerStyle(.segmented)
+                                .frame(width: 240)
+                        }
                     }
                     Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
                     Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }

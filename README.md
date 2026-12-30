@@ -65,6 +65,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The compass button switches between Track Up and North Up. On a map turned by hand it goes to North Up first.
 - Everything that floats over the map is Apple's Liquid Glass (iPadOS 26; a drawn look before that): the bars, pills, buttons, pop-ups and gPad.
 - Top bar (always there): tail number, COG (°M, then °T), GS (whole numbers) and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
+  A hunter that gives its tail number (`$PSHOK,GTVV*70` or `$PSHOK,GTVD*62`, over TCP) sets it by itself, and the row then only shows it.
+  The plain `$PSHOK*4F` means C-GTVD, whose Pico can't be changed for now (Sam), so C-GTVV's needs the program with its tail number. A pick by hand wins over the plain one until the app is opened again.
+  With a hunter that sends neither, it stays as picked.
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
 - Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST (whole numbers from 100 up) and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
   Settings › Display › Matt's Magenta (off by default) shows the Direct-To course in the colour of the course line.
@@ -97,7 +100,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
-- gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
+- gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil). A tap on the open map, a swipe down on its top or the pencil closes it; a tap on a ship picks the ship and leaves gPad open.
   Undo takes back the last stroke, erase or clear, Erase shows a circle and removes only what is inside it, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Flight Timer and Log (Settings › Display › Flight Timer and Log, off by default, needs gPad): a switch at gPad's top left between the flight log (Log) and the writing (Write),

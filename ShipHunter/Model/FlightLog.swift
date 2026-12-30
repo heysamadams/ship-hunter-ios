@@ -132,9 +132,10 @@ final class FlightLog {
     func down(at now: Date) {
         if open(at: now) == nil, let d = legs.last?.down, abs(now.timeIntervalSince(d)) < Self.bounce { return }
         pauseAir(at: now)
-        if open(at: now) == nil { legs.append(Leg(made: now, tail: settings.tailNumber.rawValue)) }
+        if open(at: now) == nil { legs.append(Leg(made: now)) }
         let i = legs.count - 1
         legs[i].down = now
+        legs[i].tail = settings.tailNumber.rawValue      // the hunter may have said which helicopter this is only after lift-off
         if let s = legs[i].shutdown, now.timeIntervalSince(s) > Self.sameLanding { legs[i].shutdown = nil }   // tapped by mistake in the air
         legs[i][.down] = spot() ?? Leg.Spot()
         save()
