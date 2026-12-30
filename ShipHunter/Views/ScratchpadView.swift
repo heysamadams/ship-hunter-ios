@@ -105,6 +105,7 @@ struct ScratchpadPanel: View {
     let pad: Scratchpad
     var timer: FlightTimer?      // nil while it is switched off in Settings
     var tight = false            // on the right of an iPad on its side: narrower than upright, so the buttons above the writing are too
+    var toEdge = true            // its sheet goes on down to the screen's edge; not where it stands on the ship panel
     let close: () -> Void
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
@@ -138,7 +139,7 @@ struct ScratchpadPanel: View {
             }
         }
         .background {
-            sheet.ignoresSafeArea(edges: .bottom)
+            sheet.ignoresSafeArea(edges: toEdge ? .bottom : [])
         }
         .offset(y: drag)
         // A new line in the log: back to today, where it is.
