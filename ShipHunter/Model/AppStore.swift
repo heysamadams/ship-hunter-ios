@@ -78,6 +78,8 @@ final class AppStore {
     var showMarks = false
     var showStyleMenu = false     // the Day/Night menu on the map
     var showStations = false      // the list of pilot stations in the ship panel
+    var padOpen = false           // gPad is open
+    var padTappedAway = 0         // counts the taps on the open map that close gPad (Sam)
     var clearCrumbsAt: CGPoint?   // where the helicopter's breadcrumbs were tapped: the button to clear them shows there
     var systemDark = true         // what the iPad itself shows now, for Appearance › Automatic
     var recent: [Int] = UserDefaults.standard.array(forKey: "recent") as? [Int] ?? []

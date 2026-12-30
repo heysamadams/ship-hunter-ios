@@ -100,7 +100,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
-- gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil, swipe down to close).
+- gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil). A tap on the open map, a swipe down on its top or the pencil closes it; a tap on a ship picks the ship and leaves gPad open.
   Undo takes back the last stroke, erase or clear, Erase shows a circle and removes only what is inside it, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
   The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
 - Flight Timer and Log (Settings › Display › Flight Timer and Log, off by default, needs gPad): a switch at gPad's top left between the flight log (Log) and the writing (Write),
