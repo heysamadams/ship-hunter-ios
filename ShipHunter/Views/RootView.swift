@@ -14,6 +14,7 @@ struct RootView: View {
             if store.screen == .settings {
                 SettingsView().transition(.move(edge: .leading))
             }
+            if store.loading { LoadingScreen().transition(.opacity).zIndex(1) }
         }
         .animation(.snappy(duration: 0.25), value: store.screen)
         .sheet(isPresented: Bindable(store).showDataSources) { DataSourcesView() }

@@ -78,6 +78,9 @@ final class AppStore {
     @ObservationIgnored private var tailByHand = false
 
     // UI state
+    var loading = true            // the loading screen covers the map
+    @ObservationIgnored let opened = Date()
+    @ObservationIgnored var mapDrawn = false
     var screen: Screen = .map
     var selectedID: Int? { didSet { if oldValue != selectedID { showStations = false; mapMoved(); fetchShipHistory(); map.refreshTrails() } } }   // stream follows the target by MMSI
     var followShipID: Int?

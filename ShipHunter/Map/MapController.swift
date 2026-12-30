@@ -199,6 +199,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         ownShipMoved()
     }
 
+    /// The whole map is on the screen, so the loading screen can go.
+    func mapViewDidFinishRenderingMap(_ mapView: MLNMapView, fullyRendered: Bool) {
+        if fullyRendered { store?.mapDrawn = true }
+    }
+
     private func configureIcon(_ l: MLNSymbolStyleLayer, image: NSExpression, rotate: Bool) {
         l.iconImageName = image
         l.iconAllowsOverlap = NSExpression(forConstantValue: true)
