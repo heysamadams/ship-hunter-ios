@@ -46,7 +46,7 @@ enum Chart {
     }()
 
     /// What each switch in Settings › Map shows and hides. The helicopter boarding station NTS has none, so it always shows (Sam).
-    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "shipRoutes"]
+    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "shipRoutes", "corridorZones", "corridorEdges"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]
     static let pilotStationLayers = ["pilotStations", "pilotStationNames"]
     static let airspaceLayers = ["airspaceZones", "airspaceZonesE", "airspaceZoneNames",
@@ -91,6 +91,8 @@ enum Chart {
         Paint(layer: "depthNames", day: "#2F6EA8", night: "#8EC3F0", haloDay: "#D3E5F5", haloNight: "#1B2836"),
         Paint(layer: "laneZones", day: "#C295FC", night: "#A379CE"),
         Paint(layer: "laneEdges", day: "#BE86FF", night: "#A379CE"),
+        Paint(layer: "corridorZones", day: "#C295FC", night: "#A379CE"),
+        Paint(layer: "corridorEdges", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "shipRoutes", day: "#BE86FF", night: "#A379CE"),
         Paint(layer: "airspaceZones", day: "#1F5FBF", night: "#6FB4FF"),
         Paint(layer: "airspaceZonesE", day: "#1F5FBF", night: "#6FB4FF"),
