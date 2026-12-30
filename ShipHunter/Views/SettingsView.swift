@@ -120,6 +120,12 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
+                    Toggle(isOn: $s.showRupertRoutes) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Prince Rupert Ship Routes")
+                            Text("From Real Ship Tracks").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle(isOn: $s.showCorridor) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Mid-Channel Corridor")

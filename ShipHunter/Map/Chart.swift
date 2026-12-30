@@ -16,7 +16,9 @@ enum Chart {
         Coast Guard and NOTMAR websites. Ship anchorages are from lists by the Pacific Pilotage Authority, the Vancouver \
         Fraser, Nanaimo and Prince Rupert port authorities and the Royal Canadian Navy, and pilot boarding stations from the \
         Pacific Pilotage Authority and the Canadian Hydrographic Service. None of them endorses this app. The pilot stations \
-        RSZ, REZ and PTS, and the lines to Prince Rupert and Kitimat, are estimates from ship tracks by Open Waters AIS. Airspace is drawn from Transport Canada's Designated \
+        RSZ, REZ and PTS, and the lines to Prince Rupert, are estimates from ship tracks by Open Waters AIS. The mid-channel corridor \
+        to Kitimat is traced from the pictures in the British Columbia North Coast Waterway Management Guidelines of November \
+        2024. Airspace is drawn from Transport Canada's Designated \
         Airspace Handbook, published by NAV CANADA, and from FAA data, both of December 24, 2026. It is not an official copy, and \
         neither endorses it. The map, its depths, airspace and waypoints are not for navigation.
         """
@@ -46,7 +48,9 @@ enum Chart {
     }()
 
     /// What each switch in Settings › Map shows and hides. The helicopter boarding station NTS has none, so it always shows (Sam).
-    static let laneLayers = ["laneZones", "laneEdges", "laneArrows", "shipRoutes"]
+    static let laneLayers = ["laneZones", "laneEdges", "laneArrows"]
+    /// Our own lines to Prince Rupert, from real ship tracks, have their own switch (Sam).
+    static let rupertRouteLayers = ["shipRoutes"]
     /// The guidelines' corridor from NTS to Kitimat has its own switch (Sam).
     static let corridorLayers = ["corridorZones", "corridorEdges"]
     static let seamarkLayers = ["marinas", "anchorages", "anchorageNames", "beacons", "buoys", "buoyNames", "lights", "lighthouseNames", "flares", "hazards"]

@@ -258,6 +258,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     func applyLayerToggles() {
         guard let style, let store else { return }
         for id in Chart.laneLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showLanes }
+        for id in Chart.rupertRouteLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showRupertRoutes }
         for id in Chart.corridorLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showCorridor }
         for id in Chart.seamarkLayers { style.layer(withIdentifier: id)?.isVisible = store.settings.showSeamarks }
         for (dark, light) in Chart.nightSymbols {

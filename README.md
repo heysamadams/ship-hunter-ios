@@ -48,9 +48,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Settings › Map › Pilot Stations hides all of these; NTS stays.
   Prince Rupert has no charted shipping lanes. A purple line there shows the way the ships really go, from NTS past Triple Island to the container terminal,
   averaged from their tracks in 2026. It has a gap at each station's circle.
-  Two shorter lines, not connected to it, show the other ways ships take: north of buoy D75 and north of the Kinahan Islands. One more goes from NTS down Hecate Strait and through Principe Channel to Kitimat, the way the gas carriers go. Settings › Map › Shipping Lanes hides them all too.
-  Around that line, a dashed outline shows the mid-channel corridor of the North Coast Waterway Management Guidelines (November 2024, voluntary), and the five stretches for one gas carrier at a time are shaded like the zone between the lanes down south.
-  Same purple. Settings › Map › Mid-Channel Corridor hides it, on by default; the purple line inside it stays with Shipping Lanes. It is open in Wright Sound, where the guidelines have none, stops 0.25 nm before the NTS circle and ends off Emsley Cove, where their last picture does.
+  Two shorter lines, not connected to it, show the other ways ships take: north of buoy D75 and north of the Kinahan Islands. Settings › Map › Prince Rupert Ship Routes hides them all, on by default.
+  From NTS down Hecate Strait and through Principe Channel to Kitimat, the way the gas carriers go, a dashed outline shows the mid-channel corridor of the North Coast Waterway Management Guidelines (November 2024, voluntary), and the five stretches for one gas carrier at a time are shaded like the zone between the lanes down south.
+  Same purple, with no line down the middle (Sam). Settings › Map › Mid-Channel Corridor hides it, on by default. It is open in Wright Sound, where the guidelines have none, stops 0.25 nm before the NTS circle and ends off Emsley Cove, where their last picture does.
   Airspace: control zones with their layers, restricted and advisory areas, with names and heights, from Transport Canada's Designated Airspace
   Handbook and the FAA. Settings › Map › Airspace, off by default. It is for reference only (Sam), so the app doesn't
   say when a newer handbook is out. Putting one in is step 11 of [MapData/README.md](MapData/README.md).

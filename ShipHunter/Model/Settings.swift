@@ -12,6 +12,8 @@ final class AppSettings {
 
     // Map
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
+    /// Our own purple lines from NTS and TPL to Prince Rupert (Sam).
+    var showRupertRoutes: Bool { didSet { d.set(showRupertRoutes, forKey: "rupertroutes") } }
     /// The mid-channel corridor from NTS to Kitimat, named as in the North Coast Waterway Management Guidelines (Sam).
     var showCorridor: Bool { didSet { d.set(showCorridor, forKey: "corridor") } }
     /// Buoys, lights, marinas, anchorages, rocks and wrecks. (Not "marks": that key holds the saved times.)
@@ -103,7 +105,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -138,7 +140,7 @@ final class AppSettings {
     /// Takes every value over from what's saved, so the app follows without a restart.
     private func reload() {
         let fresh = AppSettings()
-        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
+        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
         waypoints = fresh.waypoints
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
@@ -167,7 +169,8 @@ final class AppSettings {
         let hidden = d.stringArray(forKey: "hiddenTypes") ?? [ShipType.fishing.rawValue, ShipType.pleasure.rawValue]
         hiddenTypes = Set(hidden.compactMap(ShipType.init(rawValue:)))
         showLanes = b("lanes", true)
-        showCorridor = b("corridor", true)     // on for everyone (Sam), also where Shipping Lanes is off
+        showRupertRoutes = b("rupertroutes", true)     // this and the corridor start on for everyone (Sam), also where Shipping Lanes is off
+        showCorridor = b("corridor", true)
         showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
         showPilotStations = b("pilots", true)
         showAirspace = b("airspace", false)
