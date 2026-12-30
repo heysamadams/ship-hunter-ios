@@ -842,7 +842,8 @@ struct CreditsButton: View {
         }
         .foregroundStyle(scheme == .dark ? .white : Color(hex: "#1C1C1E"))
         .animation(.easeOut(duration: 0.4), value: opening)
-        .task(id: 0) {
+        .task(id: store.loading) {       // its 5 seconds start once the loading screen is gone
+            guard !store.loading else { return }
             try? await Task.sleep(for: .seconds(5))
             opening = false
         }
