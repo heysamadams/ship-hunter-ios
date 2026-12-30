@@ -53,6 +53,7 @@ final class ReceiverClient {
     func start(proto: RxProtocol, host: String, port: Int) {
         queue.async {
             self.stopLocked()
+            if let w = self.wanted, w != (proto, host, port) { self.wentSilent = false }    // another hunter
             self.wanted = (proto, host, port)
             self.askForLocalNetworkLocked()
             self.connectLocked()

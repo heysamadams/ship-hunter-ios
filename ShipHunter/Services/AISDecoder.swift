@@ -10,7 +10,7 @@ enum AISMessage {
 /// Turns NMEA 0183 !AIVDM / !AIVDO sentences into AIS messages.
 /// Handles multi-sentence messages (type 5) and types 1, 2, 3, 5, 18, 19, 24.
 final class AISDecoder {
-    private var pending: [String: (total: Int, parts: [Int: String], fill: Int, at: Date)] = [:]
+    private var pending: [String: (total: Int, parts: [String], at: Date)] = [:]
 
     func decode(line raw: String) -> AISMessage? {
         let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -27,14 +27,15 @@ final class AISDecoder {
         let key = "\(seq)-\(chan)"
         let now = Date()
         pending = pending.filter { now.timeIntervalSince($0.value.at) < 10 }
-        var entry = pending[key] ?? (total, [:], 0, now)
-        entry.parts[num] = payload
-        if num == total { entry.fill = fill }
-        pending[key] = entry
-        guard entry.parts.count == total else { return nil }
+        // The first part always starts a new message, and the others only count right after the part before them. When the radio
+        // loses one part, what is left must not end up in the next ship's message: that ship would get another's destination.
+        var entry = num == 1 ? (total: total, parts: [], at: now) : pending[key] ?? (total: 0, parts: [], at: now)
         pending[key] = nil
-        let joined = (1...total).compactMap { entry.parts[$0] }.joined()
-        return decodePayload(joined, fill: entry.fill)
+        guard total == entry.total, num == entry.parts.count + 1 else { return nil }
+        entry.parts.append(payload)
+        if num == total { return decodePayload(entry.parts.joined(), fill: fill) }
+        pending[key] = entry
+        return nil
     }
 
     static func checksumOK(_ s: String) -> Bool {
@@ -58,6 +59,7 @@ final class AISDecoder {
             for i in (0..<6).reversed() { bits.append(UInt8((v >> i) & 1)) }
         }
         if fill > 0 && fill <= bits.count { bits.removeLast(fill) }
+        guard bits.count >= 40 else { return nil }     // too short to be any ship's message, or cut off
         let b = Bits(bits)
         let type = b.u(0, 6)
         let mmsi = b.u(8, 30)
@@ -83,7 +85,8 @@ final class AISDecoder {
             if part == 0, b.count >= 160 {
                 return .staticData(mmsi: mmsi, name: b.text(40, 20), shipType: nil, destination: nil, length: nil)
             } else if part == 1, b.count >= 162 {
-                let len = Double(b.u(132, 9) + b.u(141, 9))
+                // A ship's own small boat (98…) sends its mother ship's number where the others send their size.
+                let len = mmsi / 10_000_000 == 98 ? 0 : Double(b.u(132, 9) + b.u(141, 9))
                 return .staticData(mmsi: mmsi, name: nil, shipType: b.u(40, 8), destination: nil, length: len > 0 ? len : nil)
             }
             return nil
@@ -108,6 +111,7 @@ private struct Bits {
 
     func u(_ start: Int, _ len: Int) -> Int {
         var v = 0
+        guard start < b.count else { return 0 }
         for i in start..<min(start + len, b.count) { v = (v << 1) | Int(b[i]) }
         return v
     }

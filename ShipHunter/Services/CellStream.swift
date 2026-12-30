@@ -207,7 +207,7 @@ final class CellStream {
                 let tag = line[line.index(after: line.startIndex)..<end].split(separator: "*").first ?? ""
                 for field in tag.split(separator: ",") {
                     if field.hasPrefix("s:") { station = String(field.dropFirst(2)) }
-                    if field.hasPrefix("c:"), let t = Double(field.dropFirst(2)) { time = Date(timeIntervalSince1970: t) }
+                    if field.hasPrefix("c:"), let t = Double(field.dropFirst(2)) { time = min(Date(timeIntervalSince1970: t), Date()) }   // a station's clock can be ahead: never from the future
                 }
                 sentence = line[line.index(after: end)...]
             }

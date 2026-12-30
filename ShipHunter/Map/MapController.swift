@@ -249,7 +249,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.setImage(MapImages.ringArrow(), forName: "ring-arrow")
         style.setImage(MapImages.markDot(), forName: "mark-dot")
         style.setImage(UIImage(named: dark ? "HeliNight" : "HeliDay")!, forName: "heli")
-        registeredImages = registeredImages.filter { !$0.hasPrefix("lbl-") && !$0.hasPrefix("ring-") }
+        registeredImages = registeredImages.filter { !$0.hasPrefix("ring-") }
         applyLayerToggles()
         refreshShips()
         refreshOverlays()
@@ -286,7 +286,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     /// The old size's pictures aren't needed any more.
     private func drop(_ old: Set<String>) {
-        for name in old { style?.removeImage(forName: name) }
+        for name in old.intersection(registeredImages) { style?.removeImage(forName: name) }
         registeredImages.subtract(old)
     }
 
@@ -297,12 +297,14 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let nameSize: CGFloat = store.settings.bigShipNames ? 19 : 14
         var moving: [MLNPointFeature] = [], parked: [MLNPointFeature] = []
         var vecs: [MLNPolylineFeature] = []
+        var labels = Set<String>()
         for s in store.visibleShips() {
             guard let r = s.report else { continue }
             let isMoving = r.sog >= 0.5 && r.cog != nil
             let iconName = MapImages.shipName(type: s.type, moving: isMoving, old: s.isOld, dark: dark)
             image(iconName) { MapImages.ship(type: s.type, moving: isMoving, old: s.isOld, dark: dark) }
             let labelName = "lbl-\(s.id)-\(s.displayName.hashValue)-\(dark)-\(Int(nameSize))"
+            labels.insert(labelName)
             image(labelName) { MapImages.pill(s.displayName, dark: dark, size: nameSize, pad: CGSize(width: 10, height: 5)) }
             let f = MLNPointFeature()
             f.coordinate = r.coord
@@ -322,6 +324,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         shipsSrc.shape = MLNShapeCollectionFeature(shapes: moving)
         parkedSrc.shape = MLNShapeCollectionFeature(shapes: parked)
         shipVecSrc?.shape = MLNShapeCollectionFeature(shapes: vecs)
+        // Names of ships that are gone, or in the other colours. They used to stay in memory for as long as the app ran.
+        let unused = pictures("lbl-").subtracting(labels)
+        if unused.count > 300 { drop(unused) }
         if store.followShipID != nil { ownShipMoved() }
     }
 

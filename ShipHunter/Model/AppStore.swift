@@ -28,6 +28,18 @@ struct SavedTime: Identifiable, Codable {
 
 enum Screen { case map, ships, settings }
 
+/// How long to leave Open Waters alone after a request failed: 10 seconds, doubled each time, 5 minutes at most.
+/// It shuts out an app that keeps asking after a refusal, for longer each time.
+struct RetryPause {
+    private(set) var seconds = 0.0
+    private var until = Date.distantPast
+    var over: Bool { Date() >= until }
+    mutating func failed() {
+        seconds = min(max(10, seconds * 2), 300)
+        until = Date().addingTimeInterval(seconds)
+    }
+}
+
 @MainActor
 @Observable
 final class AppStore {
@@ -118,6 +130,10 @@ final class AppStore {
     @ObservationIgnored private var nameAsked: [Int: Date] = [:]
     @ObservationIgnored private var nameBatch = 50
     @ObservationIgnored private var nameTask: Task<Void, Never>?
+    /// After a request that failed (no signal, or Open Waters refused it) the next one waits, longer each time.
+    @ObservationIgnored private var namePause = RetryPause()
+    @ObservationIgnored private var boxPause = RetryPause()
+    @ObservationIgnored private var missedBoxes: [[Double]] = []      // parts of the area whose download failed
     /// The app is off screen (another app, or the screen locked).
     @ObservationIgnored private(set) var inBackground = false
     @ObservationIgnored private var receiverPaused = false
@@ -167,7 +183,7 @@ final class AppStore {
         cellStream.onState = { [weak self] st in
             guard let self else { return }
             switch st {
-            case .live: self.streamLive = true
+            case .live: self.streamLive = true; self.boxPause = RetryPause(); self.namePause = RetryPause()     // the signal is back
             case .failed(let why): self.streamLive = false; if self.settings.cellOn { self.cellStatus = why }
             case .connecting: self.streamLive = false; if self.settings.cellOn { self.cellStatus = "Connecting…" }
             case .off: self.streamLive = false
@@ -346,6 +362,7 @@ final class AppStore {
         cellStream.stop()
         lastArea = nil
         pendingCell.removeAll()
+        missedBoxes = []; boxPause = RetryPause(); namePause = RetryPause()
         guard settings.cellOn else { cellStatus = "Off"; cellCreditByKind = [:]; removeCellOnly(); return }
         cellStatus = "Connecting…"
         cellStream.start(token: settings.cellToken)
@@ -389,12 +406,15 @@ final class AppStore {
         let every: TimeInterval = streamLive ? 900 : 300
         if moved || Date().timeIntervalSince(lastSnapshot) > every {
             lastSnapshot = Date()
+            missedBoxes = []
             await pollCell(boxes: area.boxes)
         } else {
             var added = area.boxes.filter { !oldBoxes.contains($0) && $0 != area.heli }
             // The circle moved a little (the stream already follows it): fetch just the strips it gained,
             // so the parked ships there show at once, with names, instead of over the next minutes.
             if let old = oldBoxes.first, area.heli != old { added += CellArea.strips(of: area.heli, outside: old) }
+            // What failed before (no signal for a moment) is tried again within seconds, not at the next full snapshot.
+            if !missedBoxes.isEmpty, boxPause.over { added += missedBoxes.filter { !added.contains($0) }; missedBoxes = [] }
             if !added.isEmpty { await pollCell(boxes: added) }
         }
     }
@@ -473,6 +493,7 @@ final class AppStore {
 
     private func pollCell(boxes: [[Double]]) async {
         guard settings.cellOn else { return }
+        var failed = false
         for b in boxes where b.count == 4 {
             do {
                 let res = try await cellFeed.fetch(box: (b[0], b[1], b[2], b[3]), maxAgeMin: settings.cellMaxAgeMin, token: settings.cellToken)
@@ -480,10 +501,14 @@ final class AppStore {
                 self.cellCreditByKind.merge(res.credits) { _, new in new }
                 self.merge(cell: res.vessels)
             } catch {
+                failed = true
+                if !missedBoxes.contains(b) { missedBoxes.append(b) }
                 if inBackground { lastSnapshot = .distantPast }   // cut off by leaving the app: fetch it on return
                 if !streamLive { self.cellStatus = "Can't Reach: \(error.localizedDescription)" }
             }
         }
+        if missedBoxes.count > 6 { missedBoxes = lastArea?.boxes ?? [] }      // flown on without signal: the area as it is now
+        if failed { boxPause.failed() } else { boxPause = RetryPause() }
     }
 
     /// Folds the stream's events in once a second (a busy area sends dozens a second).
@@ -589,7 +614,7 @@ final class AppStore {
     /// Ships placed without a name, by the stream or by the hunter: ask Open Waters for their static data by MMSI, in batches,
     /// at most once every 10 minutes per ship. Names show within a few seconds instead of up to 6 minutes.
     private func lookUpMissingNames() {
-        guard settings.cellOn, !inBackground, nameTask == nil else { return }
+        guard settings.cellOn, !inBackground, nameTask == nil, namePause.over else { return }
         let now = Date()
         let missing = ships.values.filter { s in
             s.name == nil && s.report != nil &&
@@ -609,12 +634,14 @@ final class AppStore {
                     let res = try await self.cellFeed.lookup(mmsi: part, token: self.settings.cellToken)
                     self.cellStream.addSnapshotBytes(res.bytes)
                     self.cellCreditByKind.merge(res.credits) { _, new in new }
+                    self.namePause = RetryPause()
                     for v in res.vessels { self.fillStatic(v) }
                     i += part.count
                 } catch CellFeedError.http(400) where self.nameBatch > 10 {
                     self.nameBatch = 10          // over this token's MMSI cap: smaller calls from now on
                 } catch {
-                    for id in batch[i...] { self.nameAsked[id] = nil }   // try again on the next tick
+                    for id in batch[i...] { self.nameAsked[id] = nil }
+                    self.namePause.failed()
                     return
                 }
             }

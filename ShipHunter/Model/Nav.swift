@@ -136,8 +136,17 @@ struct Fmt {
         guard a.isFinite else { return "–" }
         return a < 60 ? "\(Int(a)) s Ago" : "\(Int(a / 60)) min Ago"
     }
-    func clock(_ date: Date, seconds: Bool = false) -> String {
+    /// With the iPad's own 24-Hour Time switched the other way, iOS changes "HH" and "h" in a format back, whatever Clock Format says here.
+    /// It doesn't with this locale. AM and PM stay as the iPad writes them.
+    private func formatter() -> DateFormatter {
         let f = DateFormatter()
+        let am = f.amSymbol, pm = f.pmSymbol
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.amSymbol = am; f.pmSymbol = pm
+        return f
+    }
+    func clock(_ date: Date, seconds: Bool = false) -> String {
+        let f = formatter()
         if s.clockZulu {
             f.timeZone = TimeZone(identifier: "UTC")
             f.dateFormat = seconds ? "HHmm:ss'Z'" : "HHmm'Z'"
@@ -148,7 +157,7 @@ struct Fmt {
     }
     /// The flight log's time: always local (Sam), in the Clock Format, with the AM or PM apart so it can be small.
     func local(_ date: Date) -> (time: String, half: String) {
-        let f = DateFormatter()
+        let f = formatter()
         f.dateFormat = s.clock12h ? "h:mm" : "HH:mm"
         let time = f.string(from: date)
         guard s.clock12h else { return (time, "") }

@@ -92,7 +92,7 @@ struct CellFeed {
             let cog = (q.cog ?? 360) >= 360 ? nil : q.cog
             let sog = (q.sog ?? 102.3) >= 102 ? 0 : (q.sog ?? 0)
             let hdg = (q.heading ?? 511) < 360 ? q.heading : nil     // a ship that sends no heading has none; it isn't its course
-            let report = Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: seen)
+            let report = Report(coord: CLLocationCoordinate2D(latitude: c[1], longitude: c[0]), cog: cog, sog: sog, heading: hdg, time: min(seen, now))
             let ship = Ship(id: mmsi, type: ShipType(aisCode: q.type), navStatus: q.nav_status, length: q.length, cell: report)
             guard now.timeIntervalSince(seen) < max(maxAge, ship.staysFor) else { return nil }
             return CellVessel(mmsi: mmsi, name: q.name, typeCode: q.type, destination: q.destination?.trimmingCharacters(in: .whitespaces),

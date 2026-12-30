@@ -123,8 +123,11 @@ final class AppSettings {
         guard let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let s = doc["settings"] as? [String: Any] else { return false }
         for k in Self.keys { d.removeObject(forKey: k) }
-        for (k, v) in s where Self.keys.contains(k) { d.set(v, forKey: k) }
+        let file = s.filter { Self.keys.contains($0.key) && !($0.value is NSNull) }     // iOS can't save a null: the app would stop
+        for (k, v) in file { d.set(v, forKey: k) }
         reload()
+        // As in restoreDefaults: what the file leaves out stays a default, not a choice made here.
+        for k in Self.keys where file[k] == nil { d.removeObject(forKey: k) }
         return true
     }
 
@@ -171,7 +174,13 @@ final class AppSettings {
         showLanes = b("lanes", true)
         showRupertRoutes = b("rupertroutes", true)     // this and the corridor start on for everyone (Sam), also where Shipping Lanes is off
         showCorridor = b("corridor", true)
-        showSeamarks = b("seamarks", b("lanes", true))   // they used to share the lanes' switch: an iPad that hid them keeps them hidden
+        // They used to share the lanes' switch: an iPad that hid both keeps them hidden. Only looked at once, or switching the lanes off
+        // would hide the buoys too the next time the app opens.
+        if !b("marksapart", false) {
+            if d.object(forKey: "seamarks") == nil, !b("lanes", true) { d.set(false, forKey: "seamarks") }
+            d.set(true, forKey: "marksapart")
+        }
+        showSeamarks = b("seamarks", true)
         showPilotStations = b("pilots", true)
         showAirspace = b("airspace", false)
         // Build 39 had two switches. What they were set to carries over, also from a settings file.
