@@ -61,6 +61,10 @@ final class AppStore {
     var cellUpdated: Date?
     var tick = Date()          // drives once-a-second redraws (ages, clock)
 
+    /// The tail number the connected hunter gives. Nil without a hunter, or with one that doesn't know its helicopter.
+    private(set) var hunterTail: TailNumber?
+    @ObservationIgnored private var tailByHand = false
+
     // UI state
     var screen: Screen = .map
     var selectedID: Int? { didSet { if oldValue != selectedID { showStations = false; mapMoved(); fetchShipHistory(); map.refreshTrails() } } }   // stream follows the target by MMSI
@@ -157,7 +161,7 @@ final class AppStore {
             self.receiverState = st
             switch st {
             case .connected: if self.rxDiag.connectedAt == nil { self.rxDiag.connectedAt = Date() }
-            default: self.rxDiag.connectedAt = nil
+            default: self.rxDiag.connectedAt = nil; self.hunterTail = nil
             }
         }
         receiver.onBytes = { [weak self] n in self?.rxDiag.packets += 1; self?.rxDiag.bytes += n; self?.rxDiag.lastData = Date() }
@@ -208,7 +212,7 @@ final class AppStore {
                 restartReceiver()
             }
             if wasAway {
-                if Date().timeIntervalSince(leftAt) > 3600 { map.opensHere = true }   // iOS keeps the app for days: that is opening it again
+                if Date().timeIntervalSince(leftAt) > 3600 { map.opensHere = true; tailByHand = false }   // iOS keeps the app for days: that is opening it again
                 location.wake()
                 map.refreshShips()
                 map.ownShipMoved()
@@ -439,6 +443,7 @@ final class AppStore {
 
     private func handle(line: String) {
         rxDiag.note(line)
+        if line.hasPrefix("$PSHOK") { return hear(alive: line) }
         guard let m = decoder.decode(line: line) else { return }
         rxDiag.reports += 1; rxDiag.lastReport = Date()
         switch m {
@@ -461,6 +466,24 @@ final class AppStore {
             addLog(.ais, s, nil, raw: line)
         }
         // The map takes it over with the next tick. A busy area sends dozens of these a second, and each redraw draws every ship.
+    }
+
+    /// The hunter's "I'm alive", every 2 s, also says which helicopter it's in (Sam). With a tail number in it the hunter decides. The plain
+    /// one means C-GTVD, whose Pico can't be changed for now, but a spare hunter can send that too, so a pick by hand wins over it.
+    private func hear(alive line: String) {
+        if let t = TailNumber(hunterLine: line) {
+            if hunterTail != t { hunterTail = t }
+            tailByHand = false
+            if settings.tailNumber != t { settings.tailNumber = t }
+        } else if line == TailNumber.plainHunterLine, !tailByHand, settings.tailNumber != .gtvd {
+            settings.tailNumber = .gtvd
+        }
+    }
+
+    /// Picked in Settings. Holds until the app is opened again, or until a hunter gives its tail number.
+    func pick(tail t: TailNumber) {
+        tailByHand = true
+        settings.tailNumber = t
     }
 
     private func addLog(_ src: Source, _ s: Ship, _ r: Report?, raw: String) {
