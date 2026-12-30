@@ -120,10 +120,10 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
-                    Toggle(isOn: $s.showNorthRoutes) {
+                    Toggle(isOn: $s.showRupertRoutes) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("North Coast Ship Routes")
-                            Text("From Ship Tracks, to Prince Rupert and Kitimat").font(.footnote).foregroundStyle(.secondary)
+                            Text("Prince Rupert Ship Routes")
+                            Text("From Real Ship Tracks").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showCorridor) {

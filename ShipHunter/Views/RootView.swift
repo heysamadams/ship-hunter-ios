@@ -993,7 +993,7 @@ private struct MapSettings: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: settings.showLanes) { _, _ in store.map.applyLayerToggles() }
-            .onChange(of: settings.showNorthRoutes) { _, _ in store.map.applyLayerToggles() }
+            .onChange(of: settings.showRupertRoutes) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showCorridor) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showSeamarks) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.showPilotStations) { _, _ in store.map.applyLayerToggles() }

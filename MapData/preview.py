@@ -36,7 +36,7 @@ for name, d, n in re.findall(r'"(\w+)": \(day: ([\d.]+), night: ([\d.]+)\)', swi
 twins = dict(re.findall(r'"(\w+)": "(\w+)"', re.search(r'nightSymbols = \[([^\]]*)\]', swift)[1]))
 for dark, light in twins.items():
     layers[dark]['layout']['visibility'], layers[light]['layout']['visibility'] = ('none', 'visible') if night else ('visible', 'none')
-for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|seamarkLayers|pilotStationLayers|airspaceLayers|depthLayers|reliefLayers|nightSymbols) = \[([^\]]*)\]', swift))):
+for name in re.findall(r'"(\w+)"', ' '.join(re.findall(r'(?:laneLayers|rupertRouteLayers|corridorLayers|seamarkLayers|pilotStationLayers|airspaceLayers|depthLayers|reliefLayers|nightSymbols) = \[([^\]]*)\]', swift))):
     if name not in layers: print('no such layer in chart-style.json:', name)
 if 'airspace' in sys.argv:   # off to start with
     for name, l in layers.items():
