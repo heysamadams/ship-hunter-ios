@@ -120,6 +120,12 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Shipping Lanes", isOn: $s.showLanes)
+                    Toggle(isOn: $s.showCorridor) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Mid-Channel Corridor")
+                            Text("NTS to Kitimat").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle(isOn: $s.showSeamarks) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Buoys and Lights")
