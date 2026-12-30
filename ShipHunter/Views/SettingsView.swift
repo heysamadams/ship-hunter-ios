@@ -686,6 +686,7 @@ struct CellDiagnosticsView: View {
 struct ReceiverDiagnosticsView: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @State private var wifi = HunterWiFi.Answer.checking
 
     var body: some View {
         let d = store.rxDiag, now = store.tick
@@ -695,6 +696,8 @@ struct ReceiverDiagnosticsView: View {
                 row("Connected", connected ? "Yes" : "No")
                 row("Status", status)
                 row("Receiver", settings.rxProtocol == .tcp ? "TCP · \(settings.rxHost) : \(settings.rxPort)" : "UDP · Port \(settings.rxPort)")
+                row("Wi‑Fi Name", wifiName)
+                row("Wi‑Fi Code", wifiCode, sub: "Hardware address of the Wi‑Fi this iPad is on")
                 row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
                 row("Data Received", d.bytes.formatted(), sub: "Number of bytes transferred so far")
                 row("Connection Time", d.connectedAt.map { diagDuration(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to receiver")
@@ -734,6 +737,23 @@ struct ReceiverDiagnosticsView: View {
         }
         .navigationTitle("Diagnostics")
         .modifier(PageWidth())
+        .task {     // asks again every 3 seconds while the page is open, so it follows a change of Wi-Fi
+            while !Task.isCancelled {
+                HunterWiFi.ask { wifi = $0 }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    private var wifiName: String { if case let .on(name, _) = wifi { name } else { "NA" } }
+
+    private var wifiCode: String {
+        switch wifi {
+        case .checking: "Waiting for iPadOS…"
+        case .on(_, let code): code
+        case .nothing: "Not Given by iPadOS"
+        case .needsLocation: "Requires Precise Location in iPad Settings"
+        }
     }
 
     private var status: String {

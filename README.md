@@ -110,6 +110,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Airports and helipads show their code (CBC7, CYVR), or their name where they have none.
   Tap a line to correct or delete it: the times, the location, the air time, the landings and the hoists. Flt shows there too and follows the up and down. Arrows go to earlier days, and Share sends the day as a table for Numbers or Excel, with the up's location in the last columns. The log stays on the iPad; a Demo Flight has its own, which isn't kept.
 - Keep Screen On.
+- Diagnostics (Settings › Receiver › Ship Hunter Connection) shows the name and the code (hardware address) of the Wi-Fi the iPad is on, or says that iPadOS doesn't give it. A test for telling the hunters apart later: the code stays in the app and nothing uses it.
+  It needs precise location and the Access Wi-Fi Information capability (`ShipHunter/ShipHunter.entitlements`); with automatic signing Xcode adds that to the App ID by itself.
 - A hunter that stops: hunters with the newer Pico program send `$PSHOK` every 2 seconds over TCP, also with no ships around. Once the app has heard it, 30 seconds without anything
   mean the hunter has stopped, so the button goes back to Live CELL (Not Connected without internet) and the app tries the hunter again every few seconds. Older hunters work as before.
 - Breadcrumbs (Settings › Breadcrumbs, both off by default):
