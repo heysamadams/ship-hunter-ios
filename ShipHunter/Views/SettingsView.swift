@@ -504,9 +504,11 @@ struct ConnectionView: View {
         .modifier(PageWidth())
         .onAppear { host = s.rxHost; port = String(s.rxPort) }
         .onDisappear {
+            // Opening Diagnostics ends up here too: only a new address or port is a reason to hang up on the hunter.
+            let before = (s.rxHost, s.rxPort)
             if isIPv4(host) { s.rxHost = host }
             if let p = Int(port), (1...65535).contains(p) { s.rxPort = p }
-            store.restartReceiver()
+            if (s.rxHost, s.rxPort) != before { store.restartReceiver() }
         }
         .onChange(of: s.rxProtocol) { _, _ in store.restartReceiver() }
     }
