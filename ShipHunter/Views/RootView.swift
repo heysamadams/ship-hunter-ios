@@ -81,6 +81,7 @@ struct MapScreen: View {
             padShift = sideways(geo) ? CGSize(width: padWidth(geo) / 2, height: 0)
                                      : CGSize(width: 0, height: (geo.size.height / 2 - cover(geo)) / 2)
         }
+        if !open, (padShift.width != 0) != sideways(geo) { padShift = .zero }     // turned while it was open: the map has no old spot to go back to
         withAnimation(.snappy(duration: 0.28)) { store.padOpen = open }
         store.map.shift(left: open ? padShift.width : -padShift.width, up: open ? padShift.height : -padShift.height)
     }
