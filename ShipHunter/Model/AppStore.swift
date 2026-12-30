@@ -76,6 +76,12 @@ final class AppStore {
     /// The tail number the connected hunter gives. Nil without a hunter, or with one that doesn't know its helicopter.
     private(set) var hunterTail: TailNumber?
     @ObservationIgnored private var tailByHand = false
+    /// The connected hunter is the spare one. The app asks once which helicopter it's in, and remembers it, also after a restart,
+    /// until another hunter is heard (Sam).
+    private(set) var spareHunter = false
+    private var sparePicked = UserDefaults.standard.bool(forKey: "sparepicked") { didSet { UserDefaults.standard.set(sparePicked, forKey: "sparepicked") } }
+    private var askLater = false      // the question's X, until the app is opened again
+    var asksTail: Bool { spareHunter && !sparePicked && !askLater }
 
     // UI state
     var loading = true            // the loading screen covers the map
@@ -182,7 +188,7 @@ final class AppStore {
             self.receiverState = st
             switch st {
             case .connected: if self.rxDiag.connectedAt == nil { self.rxDiag.connectedAt = Date() }
-            default: self.rxDiag.connectedAt = nil; self.hunterTail = nil
+            default: self.rxDiag.connectedAt = nil; self.hunterTail = nil; self.spareHunter = false
             }
         }
         receiver.onBytes = { [weak self] n in self?.rxDiag.packets += 1; self?.rxDiag.bytes += n; self?.rxDiag.lastData = Date() }
@@ -233,7 +239,7 @@ final class AppStore {
                 restartReceiver()
             }
             if wasAway {
-                if Date().timeIntervalSince(leftAt) > 3600 { map.opensHere = true; tailByHand = false }   // iOS keeps the app for days: that is opening it again
+                if Date().timeIntervalSince(leftAt) > 3600 { map.opensHere = true; tailByHand = false; askLater = false }   // iOS keeps the app for days: that is opening it again
                 location.wake()
                 map.refreshShips()
                 map.ownShipMoved()
@@ -496,20 +502,30 @@ final class AppStore {
     /// The hunter's "I'm alive", every 2 s, also says which helicopter it's in (Sam). With a tail number in it the hunter decides. The plain
     /// one means C-GTVD, whose Pico can't be changed for now, but a spare hunter can send that too, so a pick by hand wins over it.
     private func hear(alive line: String) {
+        if line == TailNumber.spareHunterLine {
+            if !spareHunter { spareHunter = true; hunterTail = nil }
+            tailByHand = false
+            return
+        }
         if let t = TailNumber(hunterLine: line) {
             if hunterTail != t { hunterTail = t }
             tailByHand = false
             if settings.tailNumber != t { settings.tailNumber = t }
-        } else if line == TailNumber.plainHunterLine, !tailByHand, settings.tailNumber != .gtvd {
-            settings.tailNumber = .gtvd
-        }
+        } else if line == TailNumber.plainHunterLine {
+            if !tailByHand, settings.tailNumber != .gtvd { settings.tailNumber = .gtvd }
+        } else { return }     // damaged, or a tail number we don't know
+        // Another hunter than the spare one: the next time the spare one is there, it may be in the other helicopter.
+        if spareHunter { spareHunter = false }
+        if sparePicked { sparePicked = false }
     }
 
     /// Picked in Settings. Holds until the app is opened again, or until a hunter gives its tail number.
+    /// With the spare hunter it is the answer to the app's question, there or in Settings.
     func pick(tail t: TailNumber) {
-        tailByHand = true
+        if spareHunter { sparePicked = true } else { tailByHand = true }
         settings.tailNumber = t
     }
+    func askTailLater() { askLater = true }
 
     private func addLog(_ src: Source, _ s: Ship, _ r: Report?, raw: String) {
         logCounts[src, default: 0] += 1

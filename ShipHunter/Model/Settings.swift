@@ -257,6 +257,8 @@ enum TailNumber: String, CaseIterable, Identifiable {
     }
     /// What a hunter says that doesn't know its helicopter.
     static let plainHunterLine = "$PSHOK*4F"
+    /// The spare hunter, which can be in either helicopter: the app asks which one (Sam).
+    static let spareHunterLine = "$PSHOK,SPARE*36"
 }
 enum WaypointChoice: String, CaseIterable, Identifiable {
     case off, lanes, all

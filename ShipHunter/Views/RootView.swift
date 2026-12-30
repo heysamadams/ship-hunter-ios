@@ -111,6 +111,7 @@ struct MapScreen: View {
                                 LivePill()
                                 if let why = store.noPosition { NoPositionPill(why: why).transition(.opacity) }
                             }
+                            if store.asksTail { WhichHelicopter().transition(.opacity) }
                             if store.showMarks { SavedTimesPopover().transition(.opacity) }
                         }
                         Spacer()
@@ -209,6 +210,7 @@ struct MapScreen: View {
             .animation(.snappy(duration: 0.25), value: store.selectedID)
             .animation(.snappy(duration: 0.25), value: store.noPosition)
             .animation(.snappy(duration: 0.2), value: store.clearCrumbsAt)
+            .animation(.snappy(duration: 0.25), value: store.asksTail)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
             .onChange(of: store.selectedID) { _, _ in showTrue = false }
             .onChange(of: topHeight) { _, _ in updateMapInset(geo) }
@@ -513,6 +515,36 @@ struct NoPositionPill: View {
         }
         .padding(.horizontal, 18).padding(.vertical, 10)
         .liquidGlass(30)
+    }
+}
+
+/// With the spare hunter, which can be in either helicopter (Sam): one low row under the Live button, so the map stays free.
+/// Left alone or closed, the helicopter stays as it is.
+struct WhichHelicopter: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Which Helicopter?").font(.system(size: 16, weight: .bold)).fixedSize().padding(.trailing, 4)
+            ForEach(TailNumber.allCases) { t in
+                Button { store.pick(tail: t) } label: {
+                    Text(t.rawValue).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white).fixedSize()
+                        .padding(.horizontal, 14).frame(height: 44)
+                        .background(SH.ais, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Button { store.askTailLater() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(scheme == .dark ? Color(hex: "#A9AFB7") : Color(hex: "#5E6875"))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Not Now")
+        }
+        .padding(.leading, 18).padding(.trailing, 4).padding(.vertical, 5)
+        .liquidGlass(27)
     }
 }
 
