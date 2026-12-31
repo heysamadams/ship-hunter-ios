@@ -581,7 +581,7 @@ struct WindBadge: View {
 
     private func title(_ ink: ReadingInk) -> some View {
         HStack(spacing: 8) {
-            StationMark(kind: station.kind).fill(ink.value).frame(width: 26, height: 26).padding(.trailing, 2).accessibilityHidden(true)
+            StationMark(kind: station.kind).fill(ink.value).frame(width: 27, height: 36).padding(.trailing, 2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(station.name).font(.system(size: 20, weight: .bold)).foregroundStyle(ink.value).lineLimit(1).minimumScaleFactor(0.5)
                 Text(station.kind.title).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label)
@@ -679,38 +679,48 @@ struct WindBadge: View {
     }
 }
 
-/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy, or a windsock for a station on land. Drawn in a 24-unit square.
+/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy leaning in the waves, or a windsock for a station on land.
+/// Drawn 24 by 32 units.
 struct StationMark: Shape {
     let kind: WindStation.Kind
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
         func area(_ points: [(CGFloat, CGFloat)]) { p.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }); p.closeSubpath() }
+        func stroke(_ l: Path) { p.addPath(l.strokedPath(StrokeStyle(lineWidth: 1.8, lineCap: .round))) }
         func line(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat)) {
             var l = Path()
             l.move(to: CGPoint(x: a.0, y: a.1)); l.addLine(to: CGPoint(x: b.0, y: b.1))
-            p.addPath(l.strokedPath(StrokeStyle(lineWidth: 1.8, lineCap: .round)))
+            stroke(l)
         }
         switch kind {
         case .lighthouse:
-            area([(8.6, 5), (12, 1.8), (15.4, 5)])
-            area([(10, 5.9), (14, 5.9), (14, 8.5), (10, 8.5)])
-            area([(8.4, 9.4), (15.6, 9.4), (16, 12.9), (8, 12.9)])
-            area([(7.8, 14.6), (16.2, 14.6), (17.1, 22), (6.9, 22)])
-            line((6, 6.1), (2.6, 4.7)); line((6, 8.1), (2.6, 9.5))
-            line((18, 6.1), (21.4, 4.7)); line((18, 8.1), (21.4, 9.5))
+            area([(8.4, 5.4), (12, 1.4), (15.6, 5.4)])
+            area([(9.8, 6.4), (14.2, 6.4), (14.2, 9.6), (9.8, 9.6)])
+            area([(8.2, 10.6), (15.8, 10.6), (15.8, 12.4), (8.2, 12.4)])
+            area([(9.2, 13.4), (14.8, 13.4), (15.3, 18.4), (8.7, 18.4)])
+            area([(8.5, 20.2), (15.5, 20.2), (16.4, 30.4), (7.6, 30.4)])
+            line((6.2, 6.9), (2.8, 5.3)); line((6.2, 9.1), (2.8, 10.7))
+            line((17.8, 6.9), (21.2, 5.3)); line((17.8, 9.1), (21.2, 10.7))
         case .buoy:
-            p.addEllipse(in: CGRect(x: 10, y: 1.6, width: 4, height: 4))
-            area([(10.9, 6.8), (13.1, 6.8), (16, 14.4), (8, 14.4)])
-            area([(3.6, 15.6), (20.4, 15.6), (18.2, 19), (5.8, 19)])
-            line((3.2, 21.8), (20.8, 21.8))
+            area([(10.4, 3.4), (13.6, 3.4), (13.6, 7.2), (10.4, 7.2)])
+            line((8.8, 8.6), (15.2, 8.6)); line((9.8, 8.6), (7.6, 18.4)); line((14.2, 8.6), (16.4, 18.4)); line((9, 13.4), (15, 13.4))
+            p.addRoundedRect(in: CGRect(x: 4.2, y: 18.6, width: 15.6, height: 6), cornerSize: CGSize(width: 2.4, height: 2.4))
+            p = p.applying(CGAffineTransform(translationX: 12, y: 22).rotated(by: .pi / 18).translatedBy(x: -12, y: -22))
+            var wave = Path()
+            wave.move(to: CGPoint(x: 2.4, y: 28.6))
+            for i in 0..<4 {
+                let x = 2.4 + 4.8 * CGFloat(i)
+                wave.addQuadCurve(to: CGPoint(x: x + 4.8, y: 28.6), control: CGPoint(x: x + 2.4, y: i % 2 == 0 ? 26 : 31.2))
+            }
+            stroke(wave)
         case .land:
-            line((4.4, 2.6), (4.4, 21.6)); line((1.9, 21.8), (6.9, 21.8))
-            area([(6.4, 3.2), (11, 4.2), (11, 11.4), (6.4, 12.4)])
-            area([(12.4, 4.5), (16.4, 5.4), (16.4, 10.2), (12.4, 11.1)])
-            area([(17.8, 5.7), (21.8, 6.5), (21.8, 9.1), (17.8, 9.9)])
+            line((4.4, 6.6), (4.4, 25.6)); line((1.9, 25.8), (6.9, 25.8))
+            area([(6.4, 7.2), (11, 8.2), (11, 15.4), (6.4, 16.4)])
+            area([(12.4, 8.5), (16.4, 9.4), (16.4, 14.2), (12.4, 15.1)])
+            area([(17.8, 9.7), (21.8, 10.5), (21.8, 13.1), (17.8, 13.9)])
         }
-        return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24)).offsetBy(dx: rect.minX, dy: rect.minY)
+        return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 32)).offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }
 
