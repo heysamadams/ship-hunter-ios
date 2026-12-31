@@ -74,9 +74,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The plain `$PSHOK*4F` means C-GTVD, whose Pico can't be changed for now (Sam), so C-GTVV's needs the program with its tail number. A pick by hand wins over the plain one until the app is opened again.
   With the spare hunter (`$PSHOK,SPARE*36`) the app asks once, in a row under the Live button, and remembers the answer until another hunter is heard. It can be changed in Settings at any time.
   With a hunter that sends none of these, it stays as picked.
-  Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
+  Tap the tail number to save a time, hold it to see saved times. Settings › Clock › Show Clock shows the clock there instead.
 - Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST (whole numbers from 100 up) and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
-  Settings › Display › Matt's Magenta (off by default) puts a thin outline in the colour of the course line around the Direct-To box.
+  Settings › Selected Ship › Matt's Magenta (off by default) puts a thin outline in the colour of the course line around the Direct-To box.
 - Direct-To a pilot station: tap its circle on the map, then the "Direct-To RSZ" button that shows by the finger (gone after 5 seconds; a ship under the finger wins), or search the ship list for its code or place.
   The course line, Direct-To, DST and ETE then go to the middle of the circle, and the second row shows the station with an X. A selected ship keeps its panel. The X, or picking a ship, takes Direct-To back to the ship.
   Only pilot stations, no other places. RSZ, REZ and PTS are estimated positions, see the map above.
@@ -95,7 +95,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The numbers in the top bars and the ship panel are 40 pt, in pills 50 high. The space under the pills is the same in the helicopter's row and the ship's row (8 pt).
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
-  Settings › Display › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
+  Settings › Selected Ship › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
   Settings › Selected Ship (both off by default): Ship Status, and under it the smaller From and To line, show between the name and the X.
   From and To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
@@ -111,8 +111,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
 - gPad (the scratchpad): pencil button at the bottom right opens a general pad over the lower half of the map (finger or Apple Pencil). A tap on the open map, a swipe down on its top or the pencil closes it; a tap on a ship picks the ship and leaves gPad open.
   Undo takes back the last stroke, erase or clear, Erase shows a circle and removes only what is inside it, Clear takes two taps, and + adds a page (up to 10; arrows turn them, and a page left blank goes away).
-  The writing stays until cleared. Off by default: Settings › Display › gPad turns the button on.
-- Flight Timer and Log (Settings › Display › Flight Timer and Log, off by default, needs gPad): a switch at gPad's top left between the flight log (Log) and the writing (Write),
+  The writing stays until cleared. Off by default: Settings › gPad turns the button on.
+- Flight Timer and Log (Settings › gPad › Flight Timer and Log, off by default, needs gPad): a switch at gPad's top left between the flight log (Log) and the writing (Write),
   and under the log a row with the local time, an up arrow, a down arrow, Timer and Cooldown. The pencil button opens gPad on the one used last. It works the way Sam logs: one up per engine start, and a down for every landing. Staying running, only the next down is tapped.
   Timer counts the air time: it's started by hand, and a down or another tap pauses it. It also shows small beside the pencil on the map, fainter while it's paused and not at all at 0; a tap there pauses it or starts it again. It rolls on through the day; between flights, holding it offers Clear Timer, which puts it back to 0 and leaves the log as it is. Each landing's line gets the minutes of its own leg. Cooldown counts 30 seconds and means shutting down, so an up is next; another tap puts it back to 30 and takes the shutdown back.
   Flight time is from the up to the last down of a start, in tenths of an hour (3 to 8 minutes are 0.1, 9 to 14 are 0.2 and so on); the day's flt adds up the tenths of each start, its air adds up the minutes of every landing and turns them into tenths once. The next button to tap is blue. Up is off until there is a down; an up tapped by mistake is corrected or deleted on its line in the log.
