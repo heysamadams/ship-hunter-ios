@@ -61,8 +61,10 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Weather: wind at Environment Canada's lighthouses, buoys and stations on land in B.C., as a small arrow with the speed in knots beside the station, so the buoy or light stays in view (Sam).
   The arrow points where the wind blows to, in true, and turns with the map. From zoom 8, under the ships. A tap opens the readings: wind from in magnetic with true in brackets under it, speed, gust, waves, when it was measured and published,
   and at staffed lighthouses the keeper's visibility and sea state with their own time. Straight from api.weather.gc.ca and dd.weather.gc.ca about once a minute while the app is on screen (`Services/WindWatch.swift`).
-  After 90 minutes a reading fades, after 3 hours it is off the map (a keeper's report after 4). Stations above 300 m, and airports run by NAV CANADA, are left out.
-  Settings › Weather: Show Weather, Lighthouses, Buoys, Land Stations, all on by default, and Coloured Wind Speed, off by default (Sam).
+  After 90 minutes a reading fades, after 3 hours it is off the map (a keeper's report after 4). Stations above 300 m are left out.
+  Airports have the same arrows (`Model/AirportReport.swift`): 29 on the coast and just over the border, every 2 minutes from the U.S. Aviation Weather Center (aviationweather.gov), because Environment Canada's copy of them is marked
+  "provided by NAV CANADA. All rights reserved". The box adds ceiling, visibility, altimeter and the METAR as sent. Where a land station stands at an airport, only the airport's arrow shows.
+  Settings › Weather: Show Weather, Lighthouses, Buoys, Airports, Land Stations, all on by default, and Coloured Wind Speed, off by default (Sam).
 - Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship, which always shows (Sam: pilots switched it off by accident) and is drawn over the other ships and their names, under the selected ship.
 - The map opens where the iPad is: where iOS last knew it to be, then the first GPS position, or over YVR when there is neither. Moving the map or picking a ship before that keeps it there.
   Coming back to the app after more than an hour counts as opening it again.

@@ -268,6 +268,12 @@ struct SettingsView: View {
                     if s.showWeather {
                         Toggle("Lighthouses", isOn: $s.weatherLighthouses)
                         Toggle("Buoys", isOn: $s.weatherBuoys)
+                        Toggle(isOn: $s.weatherAirports) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Airports")
+                                Text("METARs").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
                         Toggle("Land Stations", isOn: $s.weatherLand)
                         Toggle(isOn: $s.weatherColours) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -276,7 +282,7 @@ struct SettingsView: View {
                             }
                         }
                     }
-                } header: { Text("Weather") } footer: { Text("From Environment Canada, over the internet.") }
+                } header: { Text("Weather") } footer: { Text("From Environment Canada, airports from the U.S. Aviation Weather Center, over the internet.") }
 
                 Section("gPad") {
                     Toggle(isOn: $s.scratchpadOn) {

@@ -20,7 +20,7 @@ enum Chart {
         to Kitimat is traced from the pictures in the British Columbia North Coast Waterway Management Guidelines of November \
         2024. Airspace is drawn from Transport Canada's Designated \
         Airspace Handbook, published by NAV CANADA, and from FAA data, both of December 24, 2026. It is not an official copy, and \
-        neither endorses it. Wind and waves: Data Source: Environment and Climate Change Canada. The map, its depths, airspace and waypoints are not for navigation.
+        neither endorses it. Wind and waves: Data Source: Environment and Climate Change Canada. Airport weather is from the U.S. National Weather Service's Aviation Weather Center. The map, its depths, airspace and waypoints are not for navigation.
         """
 
     /// The licences behind them, the same as in the map files' own credits.
@@ -31,6 +31,7 @@ enum Chart {
         ("NOAA: U.S. Depths", "https://www.ncei.noaa.gov/"),
         ("Terrain Tiles: Mountains", "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"),
         ("Environment and Climate Change Canada: Wind and Waves", "https://eccc-msc.github.io/open-data/licence/readme_en/"),
+        ("U.S. Aviation Weather Center: METARs", "https://aviationweather.gov/data/api/"),
         ("NAV CANADA: Airspace", "https://www.navcanada.ca"),
         ("Open Waters AIS: Ship Tracks", "https://openwaters.io/ais/"),
     ].compactMap { name, link in URL(string: link).map { (name, $0) } }
