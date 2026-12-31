@@ -147,6 +147,9 @@ struct SettingsView: View {
                     Toggle("Depth Lines", isOn: $s.showDepth)
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
+                    Picker("Ship Track Vectors", selection: $s.shipVectorMin) {
+                        ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
+                    }
                     Toggle(isOn: $s.bigMapText) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Bigger Map Text")
@@ -159,6 +162,9 @@ struct SettingsView: View {
                 } header: { Text("Map") }
 
                 Section("Selected Ship") {
+                    Picker("Track Vector", selection: $s.selectedVectorMin) {
+                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
+                    }
                     Toggle(isOn: $s.showShipStatus) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Ship Status")

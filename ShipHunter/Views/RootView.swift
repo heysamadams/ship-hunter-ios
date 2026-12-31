@@ -1052,6 +1052,8 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.bigMapText) { _, _ in store.map.mapTextSizeChanged() }
             .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
+            .onChange(of: settings.shipVectorMin) { _, _ in store.map.refreshShips() }
+            .onChange(of: settings.selectedVectorMin) { _, _ in store.map.refreshShips() }
     }
 }
 

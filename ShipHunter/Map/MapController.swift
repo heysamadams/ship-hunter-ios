@@ -110,7 +110,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
 
-        // Ship course vectors: 6 minutes ahead, type colour (prototype)
+        // Ship track vectors: type colour (prototype), length from Settings
         let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
         sv.lineColor = NSExpression(forKeyPath: "color")
         sv.lineWidth = NSExpression(forConstantValue: 4)
@@ -318,8 +318,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             f.attributes = ["id": s.id, "icon": iconName, "label": labelName, "rot": rot,
                             "sel": sel, "old": s.isOld, "src": s.source == .cell ? "src-cell" : "src-ais",
                             "rank": s.isSmallCraft ? 1 : 0]   // lower goes first: big ships' names win
-            if isMoving, !s.isOld, let cog = r.cog {
-                var c = [r.coord, Nav.destination(r.coord, nm: r.sog * 0.1, bearing: cog)]
+            let ahead = store.settings.vectorMinutes(selected: sel)
+            if ahead > 0, isMoving, !s.isOld, let cog = r.cog {
+                var c = [r.coord, Nav.destination(r.coord, nm: r.sog * Double(ahead) / 60, bearing: cog)]
                 let l = MLNPolylineFeature(coordinates: &c, count: 2)
                 l.attributes = ["color": s.type.hex]
                 vecs.append(l)
