@@ -93,8 +93,10 @@ final class AppSettings {
     var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
     /// "Matt's Magenta": a thin outline around the Direct-To box in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
-    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner. Changes nothing else.
+    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner, and the helicopter's breadcrumbs are crumbs.
     var glutenFree: Bool { didSet { d.set(glutenFree, forKey: "glutenfree") } }
+    /// The helicopter's breadcrumbs in Settings. Gluten-Free also turns their line on the map into crumbs (Sam).
+    var heliCrumbsName: String { glutenFree ? "Gluten-Free Breadcrumbs" : "Helicopter Breadcrumbs" }
 
     // Selected ship (the bottom panel)
     /// Settings › Selected Ship: the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).

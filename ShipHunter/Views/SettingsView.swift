@@ -184,7 +184,7 @@ struct SettingsView: View {
                 Section("Breadcrumbs") {
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Helicopter Breadcrumbs")
+                            Text(settings.heliCrumbsName)
                             Text("Start Above 5 kn, Pause Below 5 kn").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -484,7 +484,7 @@ struct SettingsView: View {
     /// One short line in everyday iOS wording (Sam): the switch shows on or off, so this only says what it costs or needs.
     private var backgroundText: String {
         if settings.backgroundOn {
-            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter AIS or Helicopter Breadcrumbs" }
+            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter AIS or \(settings.heliCrumbsName)" }
             if !store.locationAllowed { return "Requires Location Access in iPad Settings" }
         }
         return "May Reduce Battery Life"
