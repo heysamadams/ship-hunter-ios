@@ -567,7 +567,7 @@ struct WindBadge: View {
                 Text(source(f))
                 Text("Environment Canada")
             }
-            .font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.8)
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.6)
             if let k = station.keeper {
                 Rectangle().fill(ink.muted.opacity(0.35)).frame(height: 1)
                 keeper(k, f, ink)
@@ -582,10 +582,10 @@ struct WindBadge: View {
     private func title(_ ink: ReadingInk) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(station.name).font(.system(size: 20, weight: .bold)).foregroundStyle(ink.value).lineLimit(1).minimumScaleFactor(0.7)
+                Text(station.name).font(.system(size: 20, weight: .bold)).foregroundStyle(ink.value).lineLimit(1).minimumScaleFactor(0.5)
                 Text(station.kind.title).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(Self.age(station.age(at: store.tick))).font(.system(size: 18, weight: .heavy).monospacedDigit())
                 .foregroundStyle(station.isOld(at: store.tick) ? Self.old : ink.value).fixedSize()
                 .padding(.horizontal, 11).padding(.vertical, 6)
@@ -600,23 +600,34 @@ struct WindBadge: View {
         }
     }
 
-    /// Where it blows from in true, like the arrow on the map, with magnetic in brackets under it (Sam), then the speeds.
+    /// Which direction leads in the box, with the other in brackets under it. The arrow on the map is always true (Sam).
+    private static let magneticFirst = false
+
+    /// Where it blows from, then the speeds. Never cut short: all the numbers get smaller together when they don't fit (134).
     private func wind(_ f: Fmt, _ ink: ReadingInk) -> some View {
-        let speed = f.groundSpeed(station.speed), gust = station.gust.map { f.groundSpeed($0) }
-        let buoy = station.kind == .buoy
-        return HStack(alignment: .top, spacing: 0) {
-            reading("WIND FROM", f.deg(station.from), station.from == nil ? "" : "T",
-                    station.from.map { "(\(f.deg(Nav.toMag($0, at: station.coord))) M)" }, ink)
-            gap(buoy)
-            reading("SPEED", speed.0, speed.1.uppercased(), nil, ink)
-            gap(buoy)
-            reading("GUST", gust?.0 ?? "–", gust?.1.uppercased() ?? "", nil, ink)
-            if buoy {
-                gap(buoy)
-                reading("WAVES", station.waves.map { String(format: "%.1f", $0) } ?? "–", station.waves == nil ? "" : "m", nil, ink)
-            }
+        ViewThatFits(in: .horizontal) {
+            readings(27, f, ink)
+            readings(23, f, ink)
+            readings(19, f, ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func readings(_ size: CGFloat, _ f: Fmt, _ ink: ReadingInk) -> some View {
+        let speed = f.groundSpeed(station.speed), gust = station.gust.map { f.groundSpeed($0) }
+        let buoy = station.kind == .buoy, magnetic = station.from.map { Nav.toMag($0, at: station.coord) }
+        let first = Self.magneticFirst ? (magnetic, "M") : (station.from, "T"), second = Self.magneticFirst ? (station.from, "T") : (magnetic, "M")
+        return HStack(alignment: .top, spacing: 0) {
+            reading("WIND FROM", f.deg(first.0), first.0 == nil ? "" : first.1, second.0.map { "(\(f.deg($0)) \(second.1))" }, ink, size: size).fixedSize()
+            gap(buoy)
+            reading("SPEED", speed.0, speed.1.uppercased(), nil, ink, size: size).fixedSize()
+            gap(buoy)
+            reading("GUST", gust?.0 ?? "–", gust?.1.uppercased() ?? "", nil, ink, size: size).fixedSize()
+            if buoy {
+                gap(buoy)
+                reading("WAVES", station.waves.map { String(format: "%.1f", $0) } ?? "–", station.waves == nil ? "" : "m", nil, ink, size: size).fixedSize()
+            }
+        }
     }
 
     /// Four readings fill the box, three stand together at its left.
@@ -637,7 +648,7 @@ struct WindBadge: View {
                 Text("Keeper's Report \(f.clock(k.time))").foregroundStyle(ink.label)
                 Text("· \(Self.age(k.age(at: store.tick))) Ago").foregroundStyle(k.age(at: store.tick) > WindStation.oldAfter ? Self.old : ink.label)
             }
-            .font(.system(size: 13, weight: .medium)).lineLimit(1)
+            .font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6)
             HStack(alignment: .top, spacing: 6) {
                 reading("VISIBILITY", k.visibility, "MI", k.weather, ink).frame(maxWidth: .infinity, alignment: .leading)
                 reading("SEA", k.seaFeet.map(String.init) ?? "–", k.seaFeet == nil ? "" : "FT", k.sea, ink).frame(maxWidth: .infinity, alignment: .leading)
@@ -658,14 +669,14 @@ struct WindBadge: View {
         Text(s).font(.system(size: 11, weight: .bold)).foregroundStyle(ink.label)
     }
 
-    private func reading(_ name: String, _ value: String, _ unit: String, _ below: String?, _ ink: ReadingInk) -> some View {
+    private func reading(_ name: String, _ value: String, _ unit: String, _ below: String?, _ ink: ReadingInk, size: CGFloat = 27) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             label(name, ink)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value).font(.system(size: 27, weight: .heavy).monospacedDigit()).foregroundStyle(ink.value)
+                Text(value).font(.system(size: size, weight: .heavy).monospacedDigit()).foregroundStyle(ink.value)
                 Text(unit).font(.system(size: 12, weight: .bold)).foregroundStyle(ink.label)
             }
-            if let below { Text(below).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.label) }
+            if let below { Text(below).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.label).lineLimit(2) }     // "Light Freezing Drizzle, Fog"
         }
         .lineLimit(1).minimumScaleFactor(0.6)
     }
