@@ -78,8 +78,13 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink("AIS Connections") { ConnectionsView() }
-                    // One count for each source, on one line to save space (Sam); the same ones as Targets in their Diagnostics
-                    LabeledContent("AIS Targets", value: "Live \(store.count(.ais).formatted()) · Cellular \(store.count(.cell).formatted())")
+                    // One count for each source, each in its own bubble on one row (Sam); the same ones as Targets in their Diagnostics
+                    LabeledContent("AIS Targets") {
+                        HStack(spacing: 8) {
+                            CountBubble(name: "Live", count: store.count(.ais))
+                            CountBubble(name: "Cellular", count: store.count(.cell))
+                        }
+                    }
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
@@ -519,6 +524,22 @@ struct SettingsView: View {
             return "Connected · \(n) \(n == 1 ? "Ship" : "Ships")"
         case .failed(let why): return "Not Connected · \(why)"
         }
+    }
+}
+
+/// A name and its number in a small grey capsule.
+private struct CountBubble: View {
+    let name: String
+    let count: Int
+
+    var body: some View {
+        Text("\(name) \(count.formatted())")
+            .font(.system(size: 15, weight: .medium).monospacedDigit())
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4)
+            .background(Color.primary.opacity(0.12), in: Capsule())
     }
 }
 
