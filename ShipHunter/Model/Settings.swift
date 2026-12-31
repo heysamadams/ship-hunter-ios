@@ -47,6 +47,19 @@ final class AppSettings {
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
     var oldAfterMin: Int { didSet { d.set(oldAfterMin, forKey: "oldmin"); Ship.oldAfter = Double(oldAfterMin) * 60 } }
 
+    // Weather: the wind at Environment Canada's stations, each kind with its own switch (Sam)
+    var showWeather: Bool { didSet { d.set(showWeather, forKey: "weather") } }
+    var weatherLighthouses: Bool { didSet { d.set(weatherLighthouses, forKey: "wxlight") } }
+    var weatherBuoys: Bool { didSet { d.set(weatherBuoys, forKey: "wxbuoy") } }
+    var weatherLand: Bool { didSet { d.set(weatherLand, forKey: "wxland") } }
+    /// The arrows coloured by wind speed. Off, they are all one colour (Sam).
+    var weatherColours: Bool { didSet { d.set(weatherColours, forKey: "wxcolour") } }
+    /// What the map shows and the app fetches.
+    var weatherKinds: Set<WindStation.Kind> {
+        guard showWeather else { return [] }
+        return Set([(WindStation.Kind.lighthouse, weatherLighthouses), (.buoy, weatherBuoys), (.land, weatherLand)].filter(\.1).map(\.0))
+    }
+
     // Helicopter
     /// Picked by hand on each iPad. Not in `keys`: a settings file from the other helicopter must not change it.
     var tailNumber: TailNumber { didSet { d.set(tailNumber.rawValue, forKey: "tail") } }
@@ -119,7 +132,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -161,6 +174,7 @@ final class AppSettings {
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
         waypoints = fresh.waypoints
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorMin = fresh.shipVectorMin; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
+        showWeather = fresh.showWeather; weatherLighthouses = fresh.weatherLighthouses; weatherBuoys = fresh.weatherBuoys; weatherLand = fresh.weatherLand; weatherColours = fresh.weatherColours
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
@@ -211,6 +225,11 @@ final class AppSettings {
         showShipStatus = b("shipstat", false)
         showShipRoute = b("shipdest", false)
         showDepth = b("depth", true)
+        showWeather = b("weather", true)
+        weatherLighthouses = b("wxlight", true)
+        weatherBuoys = b("wxbuoy", true)
+        weatherLand = b("wxland", true)
+        weatherColours = b("wxcolour", false)
         oldAfterMin = i("oldmin", 10)
         tailNumber = TailNumber(rawValue: s("tail", "")) ?? .gtvv
         locateMode = LocateMode(rawValue: s("tu", "forward")) ?? .forward

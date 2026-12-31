@@ -20,6 +20,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     private var heliSrc: MLNShapeSource?
     private var markSrc: MLNShapeSource?
     private var trailSrc: MLNShapeSource?
+    private var windSrc: MLNShapeSource?
     private var ignoreRegionChange = false
     private weak var pan: UIPanGestureRecognizer?   // MapLibre's own one-finger drag
     private var lockedDrag = CGPoint.zero           // how far the map has been pulled while locating
@@ -82,6 +83,9 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let trails = MLNShapeSource(identifier: "trails", shape: nil, options: nil)
         style.addSource(trails)
         trailSrc = trails
+        let wind = MLNShapeSource(identifier: "wind", shape: nil, options: nil)
+        style.addSource(wind)
+        windSrc = wind
         shipsSrc = ships; parkedSrc = parked; overlaySrc = ov; overlayPtsSrc = ovp; heliSrc = heli; markSrc = mark
 
         // Lines: rings (white with thin black edge), track vector (blue, black edge), course line (magenta, black edge)
@@ -103,6 +107,19 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             l.lineWidth = NSExpression(forConstantValue: width)
             l.lineCap = NSExpression(forConstantValue: "round")
             l.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(l)
+        }
+
+        // Wind at the weather stations, under the ships. Beside the station, so its buoy or light stays in plain view (Sam): moved on the screen,
+        // not on the map, so also in Track Up. The arrow turns with the map, because its direction is true (Sam); the number stays upright.
+        for (id, icon, at) in [("windArrows", "arrow", Self.windArrowAt), ("windSpeeds", "speed", Self.windSpeedAt)] {
+            let l = MLNSymbolStyleLayer(identifier: id, source: wind)
+            configureIcon(l, image: NSExpression(forKeyPath: icon), rotate: id == "windArrows")
+            if id == "windArrows" { l.predicate = NSPredicate(format: "blows == YES") }     // none in a calm, or without a direction
+            l.iconTranslation = NSExpression(forConstantValue: NSValue(cgVector: at))
+            l.iconTranslationAnchor = NSExpression(forConstantValue: "viewport")
+            l.iconOpacity = NSExpression(forKeyPath: "strength")
+            l.minimumZoomLevel = Self.windFromZoom
             style.addLayer(l)
         }
 
@@ -265,6 +282,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         registeredImages = registeredImages.filter { !$0.hasPrefix("ring-") }
         applyLayerToggles()
         refreshShips()
+        refreshWind()
         refreshOverlays()
     }
 
@@ -342,6 +360,41 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let unused = pictures("lbl-").subtracting(labels)
         if unused.count > 300 { drop(unused) }
         if store.followShipID != nil { ownShipMoved() }
+    }
+
+    // MARK: - Wind
+
+    /// From the station to the middle of its arrow and of its speed, in points on the screen.
+    static let windArrowAt = CGVector(dx: -37, dy: -11), windSpeedAt = CGVector(dx: -19.5, dy: -11)
+    /// Further out they would lie over each other.
+    private static let windFromZoom: Float = 8
+
+    func refreshWind() {
+        guard let store, !store.inBackground, let windSrc else { return }
+        let dark = store.isDark, now = Date()
+        windSrc.shape = MLNShapeCollectionFeature(shapes: store.windShown.map { s in
+            let f = MLNPointFeature()
+            f.coordinate = s.coord
+            let number = Fmt(s: store.settings).groundSpeed(s.speed).0, speed = "windkn-\(number)-\(dark)"
+            image(speed) { MapImages.windSpeed(number, dark: dark) }
+            f.attributes = ["speed": speed, "strength": s.isOld(at: now) ? 0.45 : 1.0, "blows": s.arrow != nil]
+            if let to = s.arrow {
+                let band = store.settings.weatherColours ? s.band : nil, arrow = "wind-\(band ?? -1)-\(dark)"
+                image(arrow) { MapImages.windArrow(band: band, dark: dark) }
+                f.attributes["arrow"] = arrow
+                f.attributes["rot"] = to
+            }
+            return f
+        })
+    }
+
+    /// The weather station whose arrow, number or own place is under a tap.
+    private func windStation(at p: CGPoint, in mv: MLNMapView) -> String? {
+        guard let store, mv.zoomLevel >= Double(Self.windFromZoom) else { return nil }
+        return store.windShown.map { s -> (id: String, off: CGFloat) in
+            let c = mv.convert(s.coord, toPointTo: mv)
+            return (s.id, [CGVector.zero, Self.windArrowAt, Self.windSpeedAt].map { hypot(c.x + $0.dx - p.x, c.y + $0.dy - p.y) }.min() ?? .infinity)
+        }.filter { $0.off <= 24 }.min { $0.off < $1.off }?.id
     }
 
     // MARK: - Breadcrumb trails
@@ -616,13 +669,13 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     func mapViewRegionIsChanging(_ mapView: MLNMapView) {
         if store?.mapBearing != mapView.direction { store?.mapBearing = mapView.direction }
-        if store?.measure != nil { store?.mapTick &+= 1 }
+        if store?.measure != nil || store?.windTap != nil { store?.mapTick &+= 1 }
         refreshOverlays()
     }
 
     func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
         store?.mapBearing = mapView.direction
-        if store?.measure != nil { store?.mapTick &+= 1 }
+        if store?.measure != nil || store?.windTap != nil { store?.mapTick &+= 1 }
         store?.mapMoved()
         refreshOverlays()
         turnNorthAfterDrag()
@@ -671,6 +724,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.clearCrumbsAt != nil { store.clearCrumbsAt = nil; return }
         if store.stationTap != nil { store.stationTap = nil; return }
         if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
+        let hadWind = store.windTap != nil
+        store.windTap = nil          // closed by any tap on the map, which can open another one
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
         let feats = mv.visibleFeatures(in: rect, styleLayerIdentifiers: ["selship", "shipLayer", "parkedLayer"])
@@ -687,6 +742,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // Then the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
         let near = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
         let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail"])
+        if let id = windStation(at: p, in: mv) { store.windTap = id; return }
+        if hadWind { return }
         if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p; return }
         // Then a pilot station, anywhere in its circle. This too only shows a button, so a stray tap never takes Direct-To off a ship.
         if let s = station(at: p, in: mv) { store.stationTap = StationTap(station: s, at: p) }

@@ -153,6 +153,26 @@ struct SettingsView: View {
                     }
                 } header: { Text("Map") }
 
+                Section {
+                    Toggle(isOn: $s.showWeather) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Show Weather")
+                            Text("Wind on the Map, Tap an Arrow for More").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    if s.showWeather {
+                        Toggle("Lighthouses", isOn: $s.weatherLighthouses)
+                        Toggle("Buoys", isOn: $s.weatherBuoys)
+                        Toggle("Land Stations", isOn: $s.weatherLand)
+                        Toggle(isOn: $s.weatherColours) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Coloured Wind Speed")
+                                Text("Blue, Green from 10 kn, Amber from 20, Red from 28, Purple from 34").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: { Text("Weather") } footer: { Text("From Environment Canada, over the internet.") }
+
                 Section("Selected Ship") {
                     Picker("Track Vector", selection: $s.selectedVectorMin) {
                         ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }

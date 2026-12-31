@@ -24,6 +24,7 @@ struct RootView: View {
         .modifier(MapSettings())
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
         .onChange(of: settings.demoMode) { _, _ in store.demoChanged() }
+        .modifier(WeatherSettings())
         .modifier(TrailSettings())
         .onChange(of: settings.backgroundOn) { _, _ in store.applyBackground() }
         .onChange(of: settings.aisOn) { _, _ in store.restartReceiver(); store.applyBackground() }
@@ -169,6 +170,10 @@ struct MapScreen: View {
                     DirectToButton(tap: t).ignoresSafeArea().transition(.opacity)
                 }
 
+                if let w = store.openWind {
+                    WindBadge(station: w).ignoresSafeArea().transition(.opacity)
+                }
+
                 if padOpen {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -215,6 +220,7 @@ struct MapScreen: View {
             .animation(.snappy(duration: 0.25), value: store.noPosition)
             .animation(.snappy(duration: 0.2), value: store.clearCrumbsAt)
             .animation(.snappy(duration: 0.2), value: store.stationTap)
+            .animation(.snappy(duration: 0.2), value: store.windTap)
             .animation(.snappy(duration: 0.25), value: store.directStation?.code)
             .animation(.snappy(duration: 0.25), value: store.asksTail)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
@@ -509,6 +515,152 @@ struct DirectToButton: View {
             try? await Task.sleep(for: .seconds(5))
             if !Task.isCancelled { store.stationTap = nil }
         }
+    }
+}
+
+/// A tap on a wind arrow shows the station's readings (Sam). It stays beside the station while the map moves, until its X or a tap on the map.
+struct WindBadge: View {
+    let station: WindStation
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
+
+    static func size(_ s: WindStation) -> CGSize { CGSize(width: 344, height: s.keeper == nil ? 188 : 300) }
+
+    /// Below the station, or above it where the ship panel is in the way, and always whole on the open part of the map.
+    static func place(_ p: CGPoint, size: CGSize, in open: CGRect) -> CGPoint {
+        let w = size.width / 2, h = size.height / 2
+        let below = p.y + 22 + h, y = below + h <= open.maxY ? below : p.y - 40 - h
+        return CGPoint(x: min(max(p.x, open.minX + w), max(open.minX + w, open.maxX - w)), y: min(max(y, open.minY + h), max(open.minY + h, open.maxY - h)))
+    }
+
+    var body: some View {
+        let _ = store.mapTick
+        GeometryReader { geo in
+            let m = store.map
+            let open = CGRect(x: 12, y: m.topInset + 8, width: geo.size.width - m.rightInset - 24, height: geo.size.height - m.topInset - m.bottomInset - 24)
+            if let p = m.point(station.coord) {
+                badge.position(Self.place(p, size: Self.size(station), in: open))
+            }
+        }
+    }
+
+    private var badge: some View {
+        let f = Fmt(s: settings), ink = ReadingInk(dark: scheme == .dark)
+        return VStack(alignment: .leading, spacing: 9) {
+            title(ink)
+            wind(f, ink)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(source(f))
+                Text("Environment Canada")
+            }
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.8)
+            if let k = station.keeper {
+                Rectangle().fill(ink.muted.opacity(0.35)).frame(height: 1).padding(.trailing, 8)
+                keeper(k, f, ink)
+            }
+        }
+        .padding(.leading, 16).padding(.trailing, 8)
+        .frame(width: Self.size(station).width, height: Self.size(station).height)
+        .liquidGlass(22)
+        .contentShape(Rectangle())
+    }
+
+    private func title(_ ink: ReadingInk) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(station.name).font(.system(size: 20, weight: .bold)).foregroundStyle(ink.value).lineLimit(1).minimumScaleFactor(0.7)
+                Text(station.kind.title).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label)
+            }
+            Spacer(minLength: 0)
+            Text(Self.age(station.age(at: store.tick))).font(.system(size: 18, weight: .heavy).monospacedDigit())
+                .foregroundStyle(station.isOld(at: store.tick) ? Self.old : ink.value).fixedSize()
+            Button { store.windTap = nil } label: {
+                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(ink.value)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
+    }
+
+    /// Where it blows from in magnetic over true, each with its letter in the app's own colours (Sam), then the speeds.
+    private func wind(_ f: Fmt, _ ink: ReadingInk) -> some View {
+        let speed = f.groundSpeed(station.speed), gust = station.gust.map { f.groundSpeed($0) }
+        return HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
+                label("WIND FROM", ink)
+                direction(f.deg(station.from.map { Nav.toMag($0, at: station.coord) }), "M", SH.magBadge, ink)
+                direction(f.deg(station.from), "T", Color(hex: "#14427F"), ink)
+            }
+            .frame(width: 104, alignment: .leading)
+            reading("SPEED", speed.0, speed.1.uppercased(), nil, ink)
+            reading("GUST", gust?.0 ?? "–", gust?.1.uppercased() ?? "", nil, ink)
+            if station.kind == .buoy {
+                reading("WAVES", station.waves.map { String(format: "%.1f", $0) } ?? "–", station.waves == nil ? "" : "m", nil, ink)
+            }
+        }
+    }
+
+    private func direction(_ value: String, _ letter: String, _ color: Color, _ ink: ReadingInk) -> some View {
+        HStack(spacing: 4) {
+            Text(value).font(.system(size: 24, weight: .heavy).monospacedDigit()).foregroundStyle(ink.value)
+            if value != "–" {
+                Text(letter).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(color, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            }
+        }
+        .lineLimit(1).fixedSize()
+    }
+
+    private func source(_ f: Fmt) -> String {
+        if station.byKeeper {
+            let k = station.keeper
+            return "Wind by the Keeper at \(f.clock(station.measured))" + (k?.windFrom.map { " · \($0)" } ?? "") + (k?.estimated == true ? ", Estimated" : "")
+        }
+        return "Measured \(f.clock(station.measured))" + (station.published.map { " · Published \(f.clock($0))" } ?? "")
+    }
+
+    /// Older than the wind reading, so it has its own time and age.
+    private func keeper(_ k: KeeperReport, _ f: Fmt, _ ink: ReadingInk) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text("Keeper's Report \(f.clock(k.time))").foregroundStyle(ink.label)
+                Text("· \(Self.age(k.age(at: store.tick))) Ago").foregroundStyle(k.age(at: store.tick) > WindStation.oldAfter ? Self.old : ink.label)
+            }
+            .font(.system(size: 13, weight: .medium)).lineLimit(1)
+            HStack(alignment: .top, spacing: 6) {
+                reading("VISIBILITY", k.visibility, "MI", k.weather, ink)
+                reading("SEA", k.seaFeet.map(String.init) ?? "–", k.seaFeet == nil ? "" : "FT", k.sea, ink)
+                reading("SWELL", k.swellFrom ?? "–", "", k.swell, ink)
+            }
+        }
+    }
+
+    private static let old = Color(hex: "#D9480F")
+
+    /// In minutes up to two hours: "1 h" could be 60 minutes or 119.
+    static func age(_ a: TimeInterval) -> String {
+        let m = Int(a / 60)
+        return m < 120 ? "\(m) m" : "\(m / 60) h"
+    }
+
+    private func label(_ s: String, _ ink: ReadingInk) -> some View {
+        Text(s).font(.system(size: 11, weight: .bold)).foregroundStyle(ink.label)
+    }
+
+    private func reading(_ name: String, _ value: String, _ unit: String, _ below: String?, _ ink: ReadingInk) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            label(name, ink)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).font(.system(size: 27, weight: .heavy).monospacedDigit()).foregroundStyle(ink.value)
+                Text(unit).font(.system(size: 12, weight: .bold)).foregroundStyle(ink.label)
+            }
+            if let below { Text(below).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.label) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -1095,6 +1247,18 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.shipVectorMin) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.selectedVectorMin) { _, _ in store.map.refreshShips() }
+    }
+}
+
+/// Settings › Weather.
+private struct WeatherSettings: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: settings.weatherKinds) { _, _ in store.weatherChanged() }
+            .onChange(of: settings.weatherColours) { _, _ in store.map.refreshWind() }
+            .onChange(of: settings.speedUnit) { _, _ in store.map.refreshWind() }
     }
 }
 

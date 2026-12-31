@@ -110,6 +110,7 @@ final class AppStore {
     var padTappedAway = 0         // counts the taps on the open map that close gPad (Sam)
     var clearCrumbsAt: CGPoint?   // where the helicopter's breadcrumbs were tapped: the button to clear them shows there
     var stationTap: StationTap?   // a pilot station tapped on the map: the button to go Direct-To it shows there
+    var windTap: String?          // the weather station whose readings are open on the map
     /// The pilot station that Direct-To goes to (Sam). A selected ship keeps its panel meanwhile; picking a ship takes Direct-To back to that ship.
     private(set) var directStation: PilotStation?
     var systemDark = true         // what the iPad itself shows now, for Appearance › Automatic
@@ -127,6 +128,7 @@ final class AppStore {
     var logCounts: [Source: Int] = [.ais: 0, .cell: 0]
 
     let map = MapController()
+    let wind = WindWatch()
 
     // Breadcrumb trails
     /// The selected ship's path from before we heard it ourselves, from Open Waters.
@@ -224,6 +226,8 @@ final class AppStore {
         restartReceiver()
         restartLocation()
         restartCell()
+        wind.onChange = { [weak self] in self?.map.refreshWind() }
+        wind.run(settings.weatherKinds)
         applyScreenOn()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.onTick() }
@@ -239,6 +243,7 @@ final class AppStore {
             // keep one of the hunter's 4 connections without reading it.
             if !staysAwake { receiverPaused = true; receiver.stop() }
             pauseCell()
+            wind.stop()     // no cellular data off screen, as with CELL
             saveHeliTrail()
         case .active:
             applyScreenOn()
@@ -257,6 +262,8 @@ final class AppStore {
                 map.refreshShips()
                 map.ownShipMoved()
                 resumeCell()
+                wind.run(settings.weatherKinds)
+                map.refreshWind()
                 if shipHistory.map({ Date().timeIntervalSince($0.fetched) > 300 }) ?? true { fetchShipHistory() }   // fill in what CELL missed
                 map.refreshTrails()
             }
@@ -467,6 +474,7 @@ final class AppStore {
         if gpsLost != gpsWasLost { gpsWasLost = gpsLost; map.refreshOverlays() }
         map.refreshShips()
         map.refreshTrails()
+        if Int(tick.timeIntervalSince1970) % 60 == 0 { map.refreshWind() }     // readings that got old meanwhile
     }
 
     /// The map moved away from these ships. They stay at their last known position for 5 minutes, so they're there
@@ -733,11 +741,30 @@ final class AppStore {
         if newFix { map.refreshTrails() }
     }
 
+    // MARK: - Weather
+
+    /// A switch in Settings › Weather.
+    func weatherChanged() {
+        wind.run(settings.weatherKinds)
+        map.refreshWind()
+        if openWind == nil { windTap = nil }
+    }
+
+    /// The weather stations on the map now.
+    var windShown: [WindStation] {
+        let kinds = settings.weatherKinds
+        return KeeperReport.join(wind.stations, wind.reports, now: tick).filter { kinds.contains($0.kind) }
+    }
+
+    /// The one whose readings are open. It follows new readings by itself.
+    var openWind: WindStation? { windTap.flatMap { id in windShown.first { $0.id == id } } }
+
     // MARK: - Actions
 
     func select(_ id: Int?) {
         selectedID = id
         stationTap = nil
+        windTap = nil
         if let id {
             directStation = nil
             map.opensHere = false

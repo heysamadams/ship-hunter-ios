@@ -120,6 +120,37 @@ enum MapImages {
         }
     }
 
+    /// The wind arrow, pointing up: small, with an edge that sets it off from the map (Sam: like Windy's). Without a band it is
+    /// the colour of the app's numbers, navy by day and white at night, so it can't be taken for a ship or a buoy.
+    static func windArrow(band: Int?, dark: Bool) -> UIImage {
+        let day = ["#1B7FB8", "#0F8A60", "#C96F00", "#D0382A", "#8A2BB0"], night = ["#5CB8F0", "#3FD39B", "#FFB03A", "#FF7561", "#CF7BEA"]
+        let color = band.map { (dark ? night : day)[$0] } ?? (dark ? "#FFFFFF" : "#0B2545")
+        return UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { ctx in
+            ctx.cgContext.translateBy(x: 12, y: 12)
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: 0, y: -9)); p.addLine(to: CGPoint(x: 6.2, y: 7.2))
+            p.addQuadCurve(to: CGPoint(x: 5.2, y: 8), controlPoint: CGPoint(x: 6.4, y: 8.4)); p.addLine(to: CGPoint(x: 0, y: 5.2))
+            p.addLine(to: CGPoint(x: -5.2, y: 8)); p.addQuadCurve(to: CGPoint(x: -6.2, y: 7.2), controlPoint: CGPoint(x: -6.4, y: 8.4)); p.close()
+            p.lineJoinStyle = .round; p.lineWidth = 2.6
+            windEdge(dark).setStroke(); p.stroke()
+            UIColor(hex: color).setFill(); p.fill()
+        }
+    }
+
+    private static func windEdge(_ dark: Bool) -> UIColor { dark ? UIColor(hex: "#0B0D10") : .white }
+
+    /// The wind speed beside the arrow.
+    static func windSpeed(_ text: String, dark: Bool) -> UIImage {
+        let font = UIFont.systemFont(ofSize: 13, weight: .heavy)
+        let size = (text as NSString).size(withAttributes: [.font: font])
+        return UIGraphicsImageRenderer(size: CGSize(width: ceil(size.width) + 4, height: ceil(size.height) + 4)).image { ctx in
+            let c = ctx.cgContext, at = CGPoint(x: 2, y: 2)
+            c.setLineJoin(.round)
+            (text as NSString).draw(at: at, withAttributes: [.font: font, .strokeColor: windEdge(dark), .strokeWidth: 3 / 13 * 100])
+            (text as NSString).draw(at: at, withAttributes: [.font: font, .foregroundColor: dark ? UIColor.white : UIColor(hex: "#0B2545")])
+        }
+    }
+
     /// Small green triangle where a distance ring crosses the track line.
     static func ringArrow() -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 16, height: 14)).image { _ in
