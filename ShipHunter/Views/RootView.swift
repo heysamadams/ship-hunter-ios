@@ -116,13 +116,21 @@ struct MapScreen: View {
                                 if let why = store.noPosition { NoPositionPill(why: why).transition(.opacity) }
                             }
                             if store.asksTail { WhichHelicopter().transition(.opacity) }
-                            HStack(alignment: .top, spacing: 12) {
-                                // Side by side where the open map is too low for one above the other.
-                                MapButtons(flat: lowPad(geo) || (rightCover(geo) > 0 && store.asksTail && store.noPosition != nil))
-                                    .zIndex(1)   // its Day/Night menu opens over the saved times
-                                if store.showMarks { SavedTimesPopover().transition(.opacity) }
-                            }
-                            .padding(.top, 8)   // a little more room under the Live button (Sam)
+                            // Side by side where the open map is too low for one above the other.
+                            let flat = lowPad(geo) || (rightCover(geo) > 0 && store.asksTail && store.noPosition != nil)
+                            let narrow = rightCover(geo) > 0
+                            MapButtons(flat: flat)
+                                .background(alignment: .topLeading) {
+                                    // Beside the buttons and behind their Day/Night menu. As a background it takes no room of its own: next to gPad
+                                    // the row would be too wide, which moves the whole screen. There it starts below the compass.
+                                    if store.showMarks {
+                                        SavedTimesPopover().fixedSize()
+                                            .offset(x: flat ? (narrow ? 0 : 112.5 + 12) : 56 + (narrow ? 8 : 12),
+                                                    y: narrow ? (flat ? 54 + 8 : 20) : 0)
+                                            .transition(.opacity)
+                                    }
+                                }
+                                .padding(.top, 8)   // a little more room under the Live button (Sam)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if store.followMe || store.trackUp || store.mapBearing != 0 {
@@ -924,12 +932,13 @@ struct MapButtons: View {
             MapCell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
         }
         .liquidGlass(18)
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             if store.showStyleMenu {
-                // Opens to the right of the buttons (12 pt gap), its top level with theirs
+                // Opens to the right of the buttons (12 pt gap), its top level with theirs. A plain offset: on the iPad an alignment guide
+                // in here had no effect, and the menu hung off the left of the screen (Sam, build 44).
                 StyleMenu { store.showStyleMenu = false }
                     .fixedSize()
-                    .alignmentGuide(.trailing) { d in d[.leading] - 12 }
+                    .offset(x: (flat ? 112.5 : 56) + 12)
                     .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading)))
             }
         }
