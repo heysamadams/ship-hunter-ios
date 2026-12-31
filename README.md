@@ -108,7 +108,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   from about 115 tanker trips in 2026 (Open Waters AIS, the credit is in the file). A ship faster or slower than usual right now shifts that by 10% at most. From Kitimat to NTS it does the same, from 29 trips of gas carriers by Principe Channel; to TPL ships go by Grenville Channel. All other stations and ways go by the present speed.
   With TAZ picked, an outbound ship that has passed it switches to RSZ by itself, after a minute. No other station does that.
   New stations only need a line in `boarding.json`.
-- Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter. A search says how many matches are hidden by their type, and a tap shows them.
+- Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter that is remembered, also after a restart. A search says how many matches are hidden by their type, and a tap shows them.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
 - gPad (the scratchpad): pencil button on the left under + and − opens a general pad over the lower half of the map (finger or Apple Pencil). A tap on the open map, a swipe down on its top or the pencil closes it; a tap on a ship picks the ship and leaves gPad open.

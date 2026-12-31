@@ -9,6 +9,8 @@ final class AppSettings {
 
     // Ship types shown on the map
     var hiddenTypes: Set<ShipType> { didSet { d.set(hiddenTypes.map(\.rawValue), forKey: "hiddenTypes") } }
+    /// The ship list's own choice of types, kept until it's changed there (Sam). It doesn't change the map.
+    var hiddenInList: Set<ShipType> { didSet { d.set(hiddenInList.map(\.rawValue), forKey: "listhidden") } }
 
     // Map
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
@@ -137,7 +139,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "listhidden", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -175,7 +177,7 @@ final class AppSettings {
     /// Takes every value over from what's saved, so the app follows without a restart.
     private func reload() {
         let fresh = AppSettings()
-        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
+        hiddenTypes = fresh.hiddenTypes; hiddenInList = fresh.hiddenInList; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
         waypoints = fresh.waypoints
         showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorMin = fresh.shipVectorMin; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
@@ -204,6 +206,7 @@ final class AppSettings {
         // Defaults = Sam's own prototype settings (2026-12-18)
         let hidden = d.stringArray(forKey: "hiddenTypes") ?? [ShipType.fishing.rawValue, ShipType.pleasure.rawValue]
         hiddenTypes = Set(hidden.compactMap(ShipType.init(rawValue:)))
+        hiddenInList = Set((d.stringArray(forKey: "listhidden") ?? []).compactMap(ShipType.init(rawValue:)))
         showLanes = b("lanes", true)
         showRupertRoutes = b("rupertroutes", true)     // this and the corridor start on for everyone (Sam), also where Shipping Lanes is off
         showCorridor = b("corridor", true)
