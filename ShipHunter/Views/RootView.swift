@@ -911,7 +911,7 @@ private struct MapCellLine: View {
     }
 }
 
-/// The map style with Settings under it, below the Live button (Sam). The course line has no button: pilots switched it off by accident (Sam).
+/// Settings with the map style under it (Sam keeps that order), below the Live button. The course line has no button: pilots switched it off by accident (Sam).
 struct MapButtons: View {
     var flat = false
     @Environment(AppStore.self) private var store
@@ -919,9 +919,9 @@ struct MapButtons: View {
     var body: some View {
         let group = flat ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         group {
-            MapCell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
-            MapCellLine(upright: flat)
             MapCell { store.showStyleMenu = false; store.screen = .settings } label: { Icon24(.gear) }
+            MapCellLine(upright: flat)
+            MapCell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
         }
         .liquidGlass(18)
         .overlay(alignment: .topTrailing) {
