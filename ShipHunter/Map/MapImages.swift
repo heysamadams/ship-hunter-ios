@@ -162,6 +162,28 @@ enum MapImages {
         }
     }
 
+    enum Crumb { case big, crust, small }
+
+    /// A bread crumb with a thin black edge, like the breadcrumbs' line has, so it shows on the day and the night map.
+    static func crumb(_ c: Crumb) -> UIImage {
+        let (size, fill, pts): (CGFloat, String, [(CGFloat, CGFloat)]) = switch c {
+        case .big: (9, "#F0C27B", [(1.6, 3.9), (2.1, 2.3), (3.7, 2.6), (4.9, 1.4), (7, 2.2), (6.7, 3.9), (7.6, 5.4), (5.7, 7.2), (4.2, 6.5), (2.7, 7)])
+        case .crust: (7, "#C98A3C", [(1.3, 2.7), (3.2, 1.4), (4.3, 2.1), (5.6, 2.2), (5.3, 4.1), (4, 4.5), (3.2, 5.6), (2, 4.6)])
+        case .small: (5, "#F0C27B", [(1.4, 1.9), (2.9, 1.4), (3.6, 2.8), (2.4, 3.6)])
+        }
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            let p = UIBezierPath()
+            for (i, q) in pts.enumerated() {
+                let at = CGPoint(x: q.0, y: q.1)
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+            }
+            p.close()
+            p.lineJoinStyle = .round
+            UIColor.black.setStroke(); p.lineWidth = 1.4; p.stroke()
+            UIColor(hex: fill).setFill(); p.fill()
+        }
+    }
+
     /// Saved-time dot.
     static func markDot() -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 18, height: 18)).image { _ in
