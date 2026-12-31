@@ -69,7 +69,8 @@ struct ReadingPill: View {
     let size: ReadingSize
     var suffix = ""          // a small unit beside the number, for the age: "3 m" (small letter, so it isn't read as M for magnetic)
     var short = false        // GS and ETE; the lettering stays the same size
-    var tint: Color? = nil   // only for Matt's Magenta and an old ship's age; every other number is plain
+    var tint: Color? = nil   // only for an old ship's age; every other number is plain
+    var outline: Color? = nil   // only for Matt's Magenta: a thin line with a soft glow around the box, the number stays plain (Sam)
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -95,6 +96,15 @@ struct ReadingPill: View {
         .frame(height: size.pillHeight)
         .clipShape(shape)
         .modifier(PillBody(shape: shape))
+        .overlay {
+            if let outline {
+                ZStack {
+                    shape.strokeBorder(outline.opacity(0.7), lineWidth: 3).blur(radius: 3)     // the glow, on both sides of the line
+                    shape.strokeBorder(outline, lineWidth: 1.5)
+                }
+                .allowsHitTesting(false)
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 

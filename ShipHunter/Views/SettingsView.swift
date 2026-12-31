@@ -251,7 +251,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Matt’s Magenta")
-                            Text("Direct-To Course in the Same Color as the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
+                            Text("Outlines the Direct-To Course in the Color of the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     LabeledContent("Clock Time") {

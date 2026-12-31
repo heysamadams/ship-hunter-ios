@@ -64,7 +64,7 @@ final class AppSettings {
     /// gPad shows the flight log instead of the writing, and opens on the one used last, also after a restart (Sam). Not a choice in
     /// Settings, so it isn't in `keys`. Without the flight log gPad only has the writing.
     var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
-    /// "Matt's Magenta": the DCT number in the colour of the course line, which runs straight to the ship too.
+    /// "Matt's Magenta": a thin outline around the Direct-To box in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
     // Selected ship (the bottom panel)
