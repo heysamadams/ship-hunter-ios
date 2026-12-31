@@ -679,7 +679,7 @@ struct WindBadge: View {
     }
 }
 
-/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy leaning in the waves, or a windsock for a station on land.
+/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy, or a windsock for a station on land.
 /// Drawn 24 by 32 units.
 struct StationMark: Shape {
     let kind: WindStation.Kind
@@ -706,7 +706,6 @@ struct StationMark: Shape {
             area([(10.4, 3.4), (13.6, 3.4), (13.6, 7.2), (10.4, 7.2)])
             line((8.8, 8.6), (15.2, 8.6)); line((9.8, 8.6), (7.6, 18.4)); line((14.2, 8.6), (16.4, 18.4)); line((9, 13.4), (15, 13.4))
             p.addRoundedRect(in: CGRect(x: 4.2, y: 18.6, width: 15.6, height: 6), cornerSize: CGSize(width: 2.4, height: 2.4))
-            p = p.applying(CGAffineTransform(translationX: 12, y: 22).rotated(by: .pi / 18).translatedBy(x: -12, y: -22))
             var wave = Path()
             wave.move(to: CGPoint(x: 2.4, y: 28.6))
             for i in 0..<4 {
