@@ -137,6 +137,17 @@ enum MapImages {
         }
     }
 
+    /// No wind: a dot in place of the arrow, and the 0 (Sam). It stands where the speed does, the dot and the number around its middle.
+    static func windCalm(dark: Bool) -> UIImage {
+        let zero = windSpeed("0", dark: dark)
+        return UIGraphicsImageRenderer(size: CGSize(width: 40, height: 24)).image { _ in
+            func dot(_ r: CGFloat) -> UIBezierPath { UIBezierPath(arcCenter: CGPoint(x: 6.5, y: 12), radius: r, startAngle: 0, endAngle: 2 * .pi, clockwise: true) }
+            windEdge(dark).setFill(); dot(5).fill()
+            (dark ? UIColor.white : UIColor(hex: "#0B2545")).setFill(); dot(3.6).fill()
+            zero.draw(at: CGPoint(x: 18.5 - zero.size.width / 2, y: 12 - zero.size.height / 2))
+        }
+    }
+
     private static func windEdge(_ dark: Bool) -> UIColor { dark ? UIColor(hex: "#0B0D10") : .white }
 
     /// The wind speed beside the arrow.

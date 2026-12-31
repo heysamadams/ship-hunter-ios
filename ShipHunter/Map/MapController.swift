@@ -391,8 +391,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         windSrc.shape = MLNShapeCollectionFeature(shapes: store.windShown.map { s in
             let f = MLNPointFeature()
             f.coordinate = s.coord
-            let number = Fmt(s: store.settings).groundSpeed(s.speed).0, speed = "windkn-\(number)-\(dark)"
-            image(speed) { MapImages.windSpeed(number, dark: dark) }
+            let number = Fmt(s: store.settings).groundSpeed(s.speed).0, speed = s.isCalm ? "wind-calm-\(dark)" : "windkn-\(number)-\(dark)"
+            image(speed) { s.isCalm ? MapImages.windCalm(dark: dark) : MapImages.windSpeed(number, dark: dark) }
             f.attributes = ["speed": speed, "strength": s.isOld(at: now) ? 0.45 : 1.0, "blows": s.arrow != nil]
             if let to = s.arrow {
                 let band = store.settings.weatherColours ? s.band : nil, arrow = "wind-\(band ?? -1)-\(dark)"
