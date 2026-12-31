@@ -26,6 +26,22 @@ final class AppSettings {
     var waypoints: WaypointChoice { didSet { d.set(waypoints.rawValue, forKey: "wayptset") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
+    /// How far ahead the ships' track vectors reach, in minutes: SEAiq's own choices (Sam). 0 = off, 1440 = 1 day.
+    static let shipVectorChoices = [0, 1, 3, 6, 12, 60, 1440]
+    var shipVectorMin: Int { didSet { d.set(shipVectorMin, forKey: "shipvec") } }
+    /// The selected ship's own length, or the same as all ships (Sam).
+    static let sameAsAllShips = -1
+    var selectedVectorMin: Int { didSet { d.set(selectedVectorMin, forKey: "selvec") } }
+    /// The length a ship is drawn with, in minutes; 0 = no vector.
+    func vectorMinutes(selected: Bool) -> Int { selected && selectedVectorMin != Self.sameAsAllShips ? selectedVectorMin : shipVectorMin }
+    static func vectorTitle(_ min: Int) -> String {
+        switch min {
+        case sameAsAllShips: "Same as All Ships"
+        case 0: "Off"
+        case 1440: "1 Day"
+        default: "\(min) min"
+        }
+    }
     /// The distance rings' tags and the two-finger measure.
     var bigMapText: Bool { didSet { d.set(bigMapText, forKey: "bigtext") } }
     var showDepth: Bool { didSet { d.set(showDepth, forKey: "depth") } }
@@ -105,7 +121,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -146,7 +162,7 @@ final class AppSettings {
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
         waypoints = fresh.waypoints
-        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
+        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorMin = fresh.shipVectorMin; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
@@ -187,6 +203,9 @@ final class AppSettings {
         waypoints = WaypointChoice(rawValue: s("wayptset", "")) ?? (b("waypts", false) ? .all : b("lanewaypts", false) ? .lanes : .off)
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
+        let vec = i("shipvec", 6), selVec = i("selvec", Self.sameAsAllShips)     // 6 minutes is what it always was
+        shipVectorMin = Self.shipVectorChoices.contains(vec) ? vec : 6
+        selectedVectorMin = Self.shipVectorChoices.contains(selVec) ? selVec : Self.sameAsAllShips
         bigMapText = b("bigtext", false)
         d.removeObject(forKey: "bigpills")   // builds 39 and 40: Bigger Badges could be switched off; now the badges are always bigger (Sam)
         showTrueHeadings = b("northstorm", true)     // on to start with (Sam)
