@@ -232,7 +232,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showCorridor) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Mid-Channel Corridor")
-                            Text("Recommended Gas Carrier Route, NTS to Kitimat · One at a Time Where Shaded").font(.footnote).foregroundStyle(.secondary)
+                            Text("Recommended Gas Carrier Route, NTS to Kitimat · One Ship at a Time in Shaded Areas").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showRupertRoutes) {
