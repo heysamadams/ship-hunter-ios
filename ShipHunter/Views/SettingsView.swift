@@ -219,7 +219,7 @@ struct SettingsView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Aviation Waypoints")
-                            Text(s.waypoints == .lanes ? "Within 1.5 nm of a Shipping Lane" : "Over Water, Islands and the Shore")
+                            Text(s.waypoints == .lanes ? "Within 1.5 nm of a Shipping Lane" : "Over Water, Islands and Shoreline")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
