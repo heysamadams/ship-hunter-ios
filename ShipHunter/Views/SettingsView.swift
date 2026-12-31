@@ -78,7 +78,6 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink("AIS Connections") { ConnectionsView() }
-                    LabeledContent("AIS Targets", value: store.liveCount.formatted())     // the same count as the Live button (Sam)
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
@@ -513,7 +512,9 @@ struct SettingsView: View {
         switch store.receiverState {
         case .off: return "Off"
         case .connecting: return "Connecting…"
-        case .connected: return "Connected"
+        case .connected:     // with its ships, like Cellular AIS (Sam): the same count as the Live button and Diagnostics
+            let n = store.count(.ais)
+            return "Connected · \(n) \(n == 1 ? "Ship" : "Ships")"
         case .failed(let why): return "Not Connected · \(why)"
         }
     }
@@ -571,6 +572,7 @@ private struct RestoreDefaultsButton: View {
 
 /// Settings › Receiver › AIS Connections: how the app reaches the Ship Hunter and the internet's ships, on a page of their own (Sam).
 struct ConnectionsView: View {
+    @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
@@ -582,6 +584,7 @@ struct ConnectionsView: View {
             NavigationLink { CellSourceView() } label: {
                 LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
             }
+            LabeledContent("AIS Targets", value: store.liveCount.formatted())     // the same count as the Live button (Sam)
         }
         .navigationTitle("AIS Connections")
         .modifier(PageWidth())
