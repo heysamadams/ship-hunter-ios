@@ -9,18 +9,27 @@ struct PilotStation {
     let coord: CLLocationCoordinate2D
     var notBy: String? = nil    // A way in `ship-ways.json` that its ships never take. The gas carriers that go by NTS don't use Grenville Channel.
 
+    /// How the map draws it: the circle's radius in nautical miles, the zoom it starts at, and whether the Pilot Stations switch leaves it on (MapData/boarding.py).
+    var circleNM = 0.5
+    var fromZoom = 8.0
+    var always = false
+
+    /// Where Direct-To goes: the middle of the circle, as a target that lies still.
+    var target: Report { Report(coord: coord, cog: nil, sog: 0, heading: nil, time: Date()) }
+
     static let all: [PilotStation] = {
         guard let file = Bundle.main.url(forResource: "boarding", withExtension: "json"), let data = try? Data(contentsOf: file) else { return [] }
         return read(data)
     }()
 
     static func read(_ data: Data) -> [PilotStation] {
-        struct Entry: Decodable { let place: String, position: String, season: String?, notBy: String? }
+        struct Entry: Decodable { let place: String, position: String, season: String?, notBy: String?, helicopter: Bool?, always: Bool? }
         let entries = (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
         return entries.compactMap { code, e in
             Nav.coordinate(printed: e.position).map {
                 PilotStation(code: code, place: e.place.replacingOccurrences(of: ", helicopter", with: ""),
-                             note: e.season, coord: $0, notBy: e.notBy)
+                             note: e.season, coord: $0, notBy: e.notBy,
+                             circleNM: e.helicopter == true ? 1 : 0.5, fromZoom: e.always == true ? 4 : e.helicopter == true ? 7 : 8, always: e.always == true)
             }
         }
     }

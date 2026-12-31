@@ -18,6 +18,12 @@ struct LogEntry: Identifiable {
 /// The pilot station picked for a ship, whose time shows in the ship panel.
 struct StationPick: Codable { var ship: Int; var station: String }
 
+/// A pilot station tapped on the map, and where: the button to go Direct-To it shows there.
+struct StationTap: Equatable {
+    let station: PilotStation, at: CGPoint
+    static func == (a: StationTap, b: StationTap) -> Bool { a.station.code == b.station.code && a.at == b.at }
+}
+
 struct SavedTime: Identifiable, Codable {
     var id = UUID()
     var time: Date
@@ -103,6 +109,9 @@ final class AppStore {
     var padOpen = false           // gPad is open
     var padTappedAway = 0         // counts the taps on the open map that close gPad (Sam)
     var clearCrumbsAt: CGPoint?   // where the helicopter's breadcrumbs were tapped: the button to clear them shows there
+    var stationTap: StationTap?   // a pilot station tapped on the map: the button to go Direct-To it shows there
+    /// The pilot station that Direct-To goes to (Sam). A selected ship keeps its panel meanwhile; picking a ship takes Direct-To back to that ship.
+    private(set) var directStation: PilotStation?
     var systemDark = true         // what the iPad itself shows now, for Appearance › Automatic
     var recent: [Int] = UserDefaults.standard.array(forKey: "recent") as? [Int] ?? []
     var savedTimes: [SavedTime] = {
@@ -162,6 +171,9 @@ final class AppStore {
     private var started = false
 
     var selected: Ship? { selectedID.flatMap { ships[$0] } }
+
+    /// Where the course line, the Direct-To course, DST and ETE go: a pilot station, else the selected ship.
+    var target: Report? { directStation?.target ?? selected?.report }
 
     // MARK: - Lifecycle
 
@@ -725,7 +737,9 @@ final class AppStore {
 
     func select(_ id: Int?) {
         selectedID = id
+        stationTap = nil
         if let id {
+            directStation = nil
             map.opensHere = false
             if ships[id]?.held == true { mapMoved() }     // listen for it right away
             recent.removeAll { $0 == id }
@@ -736,6 +750,13 @@ final class AppStore {
             followShipID = nil
         }
         map.refreshShips()
+        map.refreshOverlays()
+    }
+
+    /// Direct-To a pilot station, or with nil back to the selected ship, if there is one.
+    func goDirect(to station: PilotStation?) {
+        stationTap = nil
+        directStation = station
         map.refreshOverlays()
     }
 

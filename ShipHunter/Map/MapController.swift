@@ -445,11 +445,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             l.attributes = ["kind": "vector"]
             lines.append(l)
         }
-        // Course line to the selected ship (starts at the rotor hub, ~8 pt ahead of the icon centre)
-        if s.courseLineFeature, s.courseLineOn, !lost, let sel = store.selected?.report {
+        // Course line to the selected ship or the pilot station Direct-To goes to (starts at the rotor hub, ~8 pt ahead of the icon centre)
+        if s.courseLineFeature, s.courseLineOn, !lost, let to = store.target {
             let mpp = mv.metersPerPoint(atLatitude: me.coord.latitude)
             let start = Nav.destination(me.coord, nm: 8 * mpp / 1852, bearing: track)
-            var c = [start, sel.coord]
+            var c = [start, to.coord]
             let l = MLNPolylineFeature(coordinates: &c, count: 2)
             l.attributes = ["kind": "course"]
             lines.append(l)
@@ -587,7 +587,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
     /// Runs after MapLibre's own handling of the same drag.
     @objc private func panChanged(_ g: UIPanGestureRecognizer) {
         switch g.state {
-        case .began: lockedDrag = .zero; store?.clearCrumbsAt = nil
+        case .began: lockedDrag = .zero; store?.clearCrumbsAt = nil; store?.stationTap = nil
         case .ended, .cancelled: slideBack()
         default: break
         }
@@ -660,6 +660,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.showStyleMenu { store.showStyleMenu = false; return }
         if store.showStations { store.showStations = false; return }
         if store.clearCrumbsAt != nil { store.clearCrumbsAt = nil; return }
+        if store.stationTap != nil { store.stationTap = nil; return }
         if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
@@ -677,7 +678,20 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // Then the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
         let near = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
         let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail"])
-        if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p }
+        if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p; return }
+        // Then a pilot station, anywhere in its circle. This too only shows a button, so a stray tap never takes Direct-To off a ship.
+        if let s = station(at: p, in: mv) { store.stationTap = StationTap(station: s, at: p) }
+    }
+
+    /// The pilot station whose circle, or a finger's width around its middle, is under a tap. Only one that the map shows, and not the one Direct-To already goes to.
+    private func station(at p: CGPoint, in mv: MLNMapView) -> PilotStation? {
+        guard let store else { return nil }
+        let here = mv.convert(p, toCoordinateFrom: mv)
+        return PilotStation.all
+            .filter { ($0.always || store.settings.showPilotStations) && mv.zoomLevel >= $0.fromZoom && $0.code != store.directStation?.code }
+            .map { (station: $0, nm: Nav.distanceNM(here, $0.coord)) }
+            .filter { $0.nm <= max($0.station.circleNM, 24 * mv.metersPerPoint(atLatitude: here.latitude) / 1852) }
+            .min { $0.nm < $1.nm }?.station
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

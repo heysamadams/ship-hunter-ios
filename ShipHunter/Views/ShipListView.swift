@@ -46,6 +46,7 @@ struct ShipListView: View {
                     bar
                         .zIndex(2)
                     LazyVStack(spacing: 10) {
+                        ForEach(foundStations, id: \.code) { s in stationCard(s, f) }
                         ForEach(list) { s in card(s, f) }
                         if left > 0 {
                             // A ship picked from here stays on the map while it's selected, whatever its type.
@@ -56,7 +57,7 @@ struct ShipListView: View {
                                     .liquidGlass(24)
                             }
                             .buttonStyle(.plain)
-                        } else if list.isEmpty && !query.isEmpty {
+                        } else if list.isEmpty && !query.isEmpty && foundStations.isEmpty {
                             Text("No Ships Found")
                                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(muted)
                                 .frame(maxWidth: .infinity).padding(24)
@@ -251,6 +252,11 @@ struct ShipListView: View {
             $0.report != nil && (q.isEmpty || $0.displayName.lowercased().contains(q) || String($0.id).contains(q))
         }
     }
+    /// A search finds pilot stations too, by code or place, to go Direct-To one that is off the screen.
+    private var foundStations: [PilotStation] {
+        let q = query
+        return q.isEmpty ? [] : PilotStation.all.filter { $0.code.lowercased().hasPrefix(q) || $0.place.lowercased().contains(q) }.sorted { $0.code < $1.code }
+    }
     /// Its type is switched off, in Settings or in this page's own list of types.
     private func typeIsOff(_ s: Ship) -> Bool { settings.hiddenTypes.contains(s.type) || hiddenInList.contains(s.type) }
     private var hiddenMatches: Int { query.isEmpty || showHidden || sort == .recent ? 0 : found.filter(typeIsOff).count }
@@ -267,6 +273,33 @@ struct ShipListView: View {
             list = list.filter { idx[$0.id] != nil }.sorted { (idx[$0.id] ?? 0) < (idx[$1.id] ?? 0) }
         }
         return list
+    }
+
+    private func stationCard(_ s: PilotStation, _ f: Fmt) -> some View {
+        Button {
+            showTypes = false
+            store.map.opensHere = false
+            store.goDirect(to: s)
+            store.screen = .map
+        } label: {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(s.code).font(.system(size: 22, weight: .heavy)).foregroundStyle(ink)
+                    Text("Pilot Station · " + s.place + (s.note.map { " · " + $0 } ?? ""))
+                        .font(.system(size: 15, weight: .medium)).foregroundStyle(muted).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let me = store.liveMe {
+                    let x = f.dist(Nav.distanceNM(me.coord, s.coord))
+                    Text("\(x.0) \(x.1)").font(.system(size: 24, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
+                }
+            }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            .frame(minHeight: 92)
+            .liquidGlass(26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func card(_ s: Ship, _ f: Fmt) -> some View {

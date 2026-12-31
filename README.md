@@ -72,6 +72,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Clock shows the clock there instead.
 - Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST (whole numbers from 100 up) and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
   Settings › Display › Matt's Magenta (off by default) puts a thin outline in the colour of the course line around the Direct-To box.
+- Direct-To a pilot station: tap its circle on the map, then the "Direct-To RSZ" button that shows by the finger (gone after 5 seconds; a ship under the finger wins), or search the ship list for its code or place.
+  The course line, Direct-To, DST and ETE then go to the middle of the circle, and the second row shows the station with an X. A selected ship keeps its panel. The X, or picking a ship, takes Direct-To back to the ship.
+  Only pilot stations, no other places. RSZ, REZ and PTS are estimated positions, see the map above.
 - No GPS: after 10 seconds without a position in flight, or 20 parked, a "No GPS" note shows beside the Live pill, every number that needs the position turns
   into a dash, and the helicopter fades without its rings and lines. "Location Off" there opens the iPad's Settings.
 - Magnetic headings use the World Magnetic Model 2025 (`WMM.swift`), good until the end of 2029.

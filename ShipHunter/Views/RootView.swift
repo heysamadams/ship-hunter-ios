@@ -165,6 +165,10 @@ struct MapScreen: View {
                     ClearBreadcrumbsButton(tapped: p).ignoresSafeArea().transition(.opacity)
                 }
 
+                if let t = store.stationTap {
+                    DirectToButton(tap: t).ignoresSafeArea().transition(.opacity)
+                }
+
                 if padOpen {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -210,6 +214,8 @@ struct MapScreen: View {
             .animation(.snappy(duration: 0.25), value: store.selectedID)
             .animation(.snappy(duration: 0.25), value: store.noPosition)
             .animation(.snappy(duration: 0.2), value: store.clearCrumbsAt)
+            .animation(.snappy(duration: 0.2), value: store.stationTap)
+            .animation(.snappy(duration: 0.25), value: store.directStation?.code)
             .animation(.snappy(duration: 0.25), value: store.asksTail)
             .onChange(of: store.selectedID == nil) { _, _ in updateMapInset(geo) }
             .onChange(of: store.selectedID) { _, _ in showTrue = false }
@@ -229,6 +235,7 @@ struct MapScreen: View {
 // MARK: - Top menu
 // Row 1, glass and always there: tail number | COG °M | COG °T | GS | locate.
 // Row 2, glass, always there with a ship selected: ship's name | Direct-To °M | DST | ETE.
+// With Direct-To on a pilot station: its code over its place, the same three, and an X under the locate button (Sam).
 // Direct-To sits right under COG, so the course being flown and the course to the ship can be compared at a glance.
 
 struct TopStrip: View {
@@ -246,8 +253,8 @@ struct TopStrip: View {
         VStack(spacing: 0) {
             helicopterRow
                 .zIndex(1)   // the ship's row slides out from behind it
-            if let s = store.selected {
-                shipRow(s).transition(.move(edge: .top).combined(with: .opacity))
+            if store.directStation != nil || store.selected != nil {
+                targetRow.transition(.move(edge: .top).combined(with: .opacity))
             }
         }
     }
@@ -310,20 +317,19 @@ struct TopStrip: View {
         .frame(width: size.pillHeight)   // the extra width is split over both sides, so the space beside it stays even
     }
 
-    private func shipRow(_ ship: Ship) -> some View {
+    /// The ship's row, or the pilot station's while Direct-To goes there.
+    private var targetRow: some View {
         let f = Fmt(s: settings)
         let me = store.liveMe
-        let r = ship.report
+        let r = store.target
         let direct = me.flatMap { m in r.map { Nav.bearing(m.coord, $0.coord) } }
         let nm = me.flatMap { m in r.map { Nav.distanceNM(m.coord, $0.coord) } }
         let dist = f.dist(nm ?? 0)
         let hours = me.flatMap { m in m.groundSpeed.flatMap { gs in r.flatMap { Nav.intercept(me: m.coord, gs: gs, ship: $0) } } }?.hours
         let ete = f.ete(hours: hours)
         return HStack(spacing: size.columnGap) {
-            Text(ship.displayName)
-                .font(.system(size: sideways ? 29 : 19 * size.k, weight: .heavy))
+            targetName
                 .foregroundStyle(ink.value)
-                .lineLimit(sideways ? 1 : 2).minimumScaleFactor(sideways ? 0.6 : 0.7)
                 .frame(width: size.name, height: size.pillHeight, alignment: .leading)
             LabeledReading(label: "Direct-To", size: size, labelWidth: size.label1, directTo: true) {
                 ReadingPill(value: f.deg(mag(direct)), cap: .mag, size: size, outline: settings.mattsMagenta ? SH.magenta : nil)
@@ -334,7 +340,17 @@ struct TopStrip: View {
             LabeledReading(label: "ETE", size: size, labelWidth: size.label3) {
                 ReadingPill(value: ete.0, cap: .unit(ete.1), size: size, short: true)
             }
-            Spacer(minLength: 0)
+            if store.directStation != nil {
+                HStack(spacing: 0) {   // in the locate button's column
+                    Spacer(minLength: max(0, size.margin - size.columnGap))
+                    GlassIconButton(name: "End Direct-To", size: size, round: true, action: { store.goDirect(to: nil) }) {
+                        Image(systemName: "xmark").font(.system(size: 18 * size.k, weight: .medium)).foregroundStyle(ink.value)
+                    }
+                    .frame(width: size.pillHeight)
+                }
+            } else {
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, size.margin)
         .padding(.vertical, size.barSpace)   // the same above and below the pills (Sam)
@@ -344,6 +360,21 @@ struct TopStrip: View {
         }
         .contentShape(Rectangle())   // nothing to swipe or tap here, so a touch can't put the row away or reach the map under it (Sam)
         .onTapGesture {}
+    }
+
+    @ViewBuilder private var targetName: some View {
+        if let s = store.directStation {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(s.code).font(.system(size: 29 * size.k, weight: .heavy))
+                Text(s.place).font(.system(size: 14 * size.k, weight: .semibold)).minimumScaleFactor(0.7)
+            }
+            .lineLimit(1)
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(store.selected?.displayName ?? "")
+                .font(.system(size: sideways ? 29 : 19 * size.k, weight: .heavy))
+                .lineLimit(sideways ? 1 : 2).minimumScaleFactor(sideways ? 0.6 : 0.7)
+        }
     }
 
     /// Magnetic, using the variation at the helicopter. COG is also shown in true; Direct-To is magnetic only.
@@ -453,6 +484,30 @@ struct ClearBreadcrumbsButton: View {
         .task(id: tapped) {
             try? await Task.sleep(for: .seconds(5))
             if !Task.isCancelled { store.clearCrumbsAt = nil }
+        }
+    }
+}
+
+/// A tap on a pilot station's circle shows this (Sam). It looks and behaves like Clear Breadcrumbs, and a tap on it takes Direct-To there.
+struct DirectToButton: View {
+    let tap: StationTap
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { geo in
+            Button { store.goDirect(to: tap.station) } label: {
+                Text("Direct-To \(tap.station.code)").font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(ReadingInk(dark: scheme == .dark).value)
+                    .frame(width: ClearBreadcrumbsButton.size.width, height: ClearBreadcrumbsButton.size.height)
+                    .liquidGlass(18)
+            }
+            .buttonStyle(.plain)
+            .position(ClearBreadcrumbsButton.place(tap.at, width: geo.size.width - store.map.rightInset, top: store.map.topInset))
+        }
+        .task(id: tap) {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { store.stationTap = nil }
         }
     }
 }
