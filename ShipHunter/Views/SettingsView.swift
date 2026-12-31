@@ -256,7 +256,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showDepth) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Depth Lines")
-                            Text("Lines from 5 m Down, More as You Zoom In · Light Shading Under 50 m, Dark Under 20 m").font(.footnote).foregroundStyle(.secondary)
+                            Text("Light Shading < 50 m · Dark Shading < 20 m").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.bigMapText) {
