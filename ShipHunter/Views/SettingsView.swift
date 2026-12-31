@@ -232,7 +232,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showCorridor) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Mid-Channel Corridor")
-                            Text("NTS to Kitimat, BC Pilots’ Guidelines · Shaded: One Gas Carrier at a Time").font(.footnote).foregroundStyle(.secondary)
+                            Text("Recommended Gas Carrier Route, NTS to Kitimat · One at a Time Where Shaded").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showRupertRoutes) {
@@ -262,7 +262,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.bigMapText) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Bigger Map Text")
-                            Text("Distance Rings and Measuring").font(.footnote).foregroundStyle(.secondary)
+                            Text("Distance Rings and Measuring Tool").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 } header: { Text("Map") }
