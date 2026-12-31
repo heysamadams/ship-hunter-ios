@@ -124,7 +124,7 @@ final class AppSettings {
     var speedUnit: SpeedUnit { didSet { d.set(speedUnit.rawValue, forKey: "spdu") } }
     /// Knots the two-finger measure's time is worked out with when no moving ship is selected (Sam). Ships' speeds, then the helicopter's.
     var measureSpeed: Int { didSet { d.set(measureSpeed, forKey: "measspd") } }
-    static let measureSpeeds: [Int] = [5, 8, 10, 12, 15, 20, 100, 110, 120, 130, 140, 150]
+    static let measureSpeeds: [Int] = [5, 8, 10, 12, 13, 120, 130]
     func measureSpeedTitle(_ kn: Int) -> String { String(format: "%.0f ", Double(kn) * speedUnit.factor) + speedUnit.label }
     var timeFormat: TimeFormat { didSet { d.set(timeFormat.rawValue, forKey: "timeu") } }
     var coordFormat: CoordFormat { didSet { d.set(coordFormat.rawValue, forKey: "coord") } }
