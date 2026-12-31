@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The row at the bottom of gPad, under the flight log: local time | up arrow | down arrow | Timer | Cooldown, and nothing else
-/// (Sam, 2026-12-26; Settings › Display › Flight Timer and Log). The next one to tap is blue.
+/// (Sam, 2026-12-26; Settings › gPad › Flight Timer and Log). The next one to tap is blue.
 struct FlightTimerRow: View {
     let timer: FlightTimer
     @Environment(AppSettings.self) private var settings

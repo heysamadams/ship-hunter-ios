@@ -20,7 +20,7 @@ private struct PageWidth: ViewModifier {
     }
 }
 
-/// Settings, laid out like the prototype (same groups, order, labels and defaults),
+/// Settings, with the labels and defaults of the prototype and the groups in the order Sam picked (Ship Types first, Receiver second),
 /// in the style of the iOS Settings app (grey values with a chevron, right-aligned).
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
@@ -95,6 +95,100 @@ struct SettingsView: View {
                     }
                 } header: { Text("Receiver") } footer: {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
+                }
+
+                Section("Selected Ship") {
+                    Picker("Track Vector", selection: $s.selectedVectorMin) {
+                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
+                    }
+                    Toggle(isOn: $s.showShipStatus) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Status")
+                            Text("At Anchor, Underway or Moored, Next to the Name").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showShipRoute) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("From and To")
+                            Text("As Entered by the Ship’s Crew · At Anchor, Shows the Anchorage").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showTrueHeadings) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Show True Headings")
+                            Text("Extended Ship Details: True Headings and Pilot Station Time").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.mattsMagenta) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Matt’s Magenta")
+                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                // Every ship on the map. Apart from Map, which got crowded (Sam)
+                Section("Ships") {
+                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
+                    Picker("Ship Track Vectors", selection: $s.shipVectorMin) {
+                        ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
+                    }
+                    Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
+                        ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
+                    }
+                }
+
+                Section("Helicopter") {
+                    if let t = store.hunterTail {     // the hunter decides, so there's nothing to pick
+                        LabeledContent {
+                            Text(t.rawValue)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tail Number")
+                                Text("Set Automatically by the Ship Hunter").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        LabeledContent("Tail Number") {
+                            Picker("Tail Number", selection: Binding(get: { s.tailNumber }, set: { store.pick(tail: $0) })) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
+                                .pickerStyle(.segmented)
+                                .frame(width: 240)
+                        }
+                    }
+                    Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
+                    Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
+                    Toggle("Track Vector", isOn: $s.trackVectorOn)
+                    Picker("Track Vector Length", selection: $s.trackVectorNM) {
+                        ForEach([1.0, 2, 5, 10, 25, 50], id: \.self) { Text("\(Int($0)) nm").tag($0) }
+                    }
+                    Toggle("Distance Rings", isOn: $s.ringsOn)
+                    Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
+                }
+                .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
+                .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
+
+                Section("Breadcrumbs") {
+                    Toggle(isOn: $s.heliTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Helicopter Breadcrumbs")
+                            Text("Start Above 5 kn, Pause Below 5 kn").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
+                        ForEach([1, 2, 4, 6], id: \.self) { Text($0 == 1 ? "1 Hour" : "\($0) Hours").tag($0) }
+                    }
+                    Toggle(isOn: $s.shipTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Breadcrumbs")
+                            Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
+                        ForEach(AppSettings.shipTrailChoices, id: \.self) { Text("\($0) Hours").tag($0) }
+                    }
                 }
 
                 // Not built yet, hidden until it is (Sam): Usual Ship Routes.
@@ -173,95 +267,7 @@ struct SettingsView: View {
                     }
                 } header: { Text("Weather") } footer: { Text("From Environment Canada, over the internet.") }
 
-                Section("Selected Ship") {
-                    Picker("Track Vector", selection: $s.selectedVectorMin) {
-                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
-                    }
-                    Toggle(isOn: $s.showShipStatus) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Status")
-                            Text("At Anchor, Underway or Moored, Next to the Name").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $s.showShipRoute) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("From and To")
-                            Text("As Entered by the Ship’s Crew · At Anchor, Shows the Anchorage").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                // Every ship on the map. Apart from Map, which got crowded (Sam)
-                Section("Ships") {
-                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
-                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
-                    Picker("Ship Track Vectors", selection: $s.shipVectorMin) {
-                        ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
-                    }
-                    Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
-                        ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
-                    }
-                }
-
-                Section("Helicopter") {
-                    if let t = store.hunterTail {     // the hunter decides, so there's nothing to pick
-                        LabeledContent {
-                            Text(t.rawValue)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Tail Number")
-                                Text("Set Automatically by the Ship Hunter").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                    } else {
-                        LabeledContent("Tail Number") {
-                            Picker("Tail Number", selection: Binding(get: { s.tailNumber }, set: { store.pick(tail: $0) })) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
-                                .pickerStyle(.segmented)
-                                .frame(width: 240)
-                        }
-                    }
-                    Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
-                    Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
-                    Toggle("Track Vector", isOn: $s.trackVectorOn)
-                    Picker("Track Vector Length", selection: $s.trackVectorNM) {
-                        ForEach([1.0, 2, 5, 10, 25, 50], id: \.self) { Text("\(Int($0)) nm").tag($0) }
-                    }
-                    Toggle("Distance Rings", isOn: $s.ringsOn)
-                    Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
-                }
-                .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
-
-                Section("Breadcrumbs") {
-                    Toggle(isOn: $s.heliTrailOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Helicopter Breadcrumbs")
-                            Text("Start Above 5 kn, Pause Below 5 kn").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
-                        ForEach([1, 2, 4, 6], id: \.self) { Text($0 == 1 ? "1 Hour" : "\($0) Hours").tag($0) }
-                    }
-                    Toggle(isOn: $s.shipTrailOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Breadcrumbs")
-                            Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
-                        ForEach(AppSettings.shipTrailChoices, id: \.self) { Text("\($0) Hours").tag($0) }
-                    }
-                }
-
-                Section("Display") {
-                    Toggle(isOn: $s.showTrueHeadings) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Show True Headings")
-                            Text("Extended Ship Details: True Headings and Pilot Station Time").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
+                Section("gPad") {
                     Toggle(isOn: $s.scratchpadOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("gPad")
@@ -275,11 +281,13 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(!s.scratchpadOn)
-                    Toggle("Clock (Top Bar, Replaces the Tail Number)", isOn: $s.clockOn)
-                    Toggle(isOn: $s.mattsMagenta) {
+                }
+
+                Section("Clock") {
+                    Toggle(isOn: $s.clockOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Matt’s Magenta")
-                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
+                            Text("Show Clock")
+                            Text("In the Top Bar, Replaces the Tail Number").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     LabeledContent("Clock Time") {
@@ -290,6 +298,13 @@ struct SettingsView: View {
                         .pickerStyle(.segmented)
                         .frame(width: 200)
                     }
+                    Picker("Clock Format", selection: $s.clock12h) {
+                        Text("24-Hour (14:30)").tag(false)
+                        Text("12-Hour (2:30 PM)").tag(true)
+                    }
+                }
+
+                Section("Display") {
                     LabeledContent("Appearance") {
                         Picker("Appearance", selection: $s.appearance) {
                             ForEach(Appearance.allCases) { Text($0.title).tag($0) }
@@ -310,10 +325,6 @@ struct SettingsView: View {
                     Picker("Distance", selection: $s.distanceUnit) { ForEach(DistanceUnit.allCases) { Text($0.title).tag($0) } }
                     Picker("Speed", selection: $s.speedUnit) { ForEach(SpeedUnit.allCases) { Text($0.title).tag($0) } }
                     Picker("Time to Target", selection: $s.timeFormat) { ForEach(TimeFormat.allCases) { Text($0.title).tag($0) } }
-                    Picker("Clock Format", selection: $s.clock12h) {
-                        Text("24-Hour (14:30)").tag(false)
-                        Text("12-Hour (2:30 PM)").tag(true)
-                    }
                     Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
                 }
 

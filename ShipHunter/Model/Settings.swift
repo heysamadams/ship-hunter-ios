@@ -95,7 +95,7 @@ final class AppSettings {
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
 
     // Selected ship (the bottom panel)
-    /// Settings › Display: the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).
+    /// Settings › Selected Ship: the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).
     /// Called "North Storm" at first. The key keeps that name, so an iPad that has it on keeps it on.
     var showTrueHeadings: Bool { didSet { d.set(showTrueHeadings, forKey: "northstorm") } }
     var showShipStatus: Bool { didSet { d.set(showShipStatus, forKey: "shipstat") } }
