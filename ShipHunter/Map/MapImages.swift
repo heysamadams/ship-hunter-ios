@@ -137,16 +137,14 @@ enum MapImages {
         }
     }
 
-    /// No wind: the weather charts' double circle in place of the arrow and a 0 (Sam). It stands where the speed does, left of the middle.
+    /// No wind: a dot in place of the arrow, and the 0 (Sam). It stands where the speed does, the dot and the number around its middle.
     static func windCalm(dark: Bool) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 40, height: 24)).image { _ in
-            let c = CGPoint(x: 12.5, y: 12)
-            func circle(_ r: CGFloat) -> UIBezierPath { UIBezierPath(arcCenter: c, radius: r, startAngle: 0, endAngle: 2 * .pi, clockwise: true) }
-            windEdge(dark).setFill(); circle(9.8).fill()
-            let ink = dark ? UIColor.white : UIColor(hex: "#0B2545")
-            let ring = circle(7.5)
-            ink.setStroke(); ring.lineWidth = 2; ring.stroke()
-            ink.setFill(); circle(3).fill()
+        let zero = windSpeed("0", dark: dark)
+        return UIGraphicsImageRenderer(size: CGSize(width: 40, height: 24)).image { _ in
+            func dot(_ r: CGFloat) -> UIBezierPath { UIBezierPath(arcCenter: CGPoint(x: 6.5, y: 12), radius: r, startAngle: 0, endAngle: 2 * .pi, clockwise: true) }
+            windEdge(dark).setFill(); dot(5).fill()
+            (dark ? UIColor.white : UIColor(hex: "#0B2545")).setFill(); dot(3.6).fill()
+            zero.draw(at: CGPoint(x: 18.5 - zero.size.width / 2, y: 12 - zero.size.height / 2))
         }
     }
 
@@ -172,6 +170,28 @@ enum MapImages {
             p.lineJoinStyle = .round
             UIColor.white.setStroke(); p.lineWidth = 2; p.stroke()
             UIColor.shGreen.setFill(); p.fill()
+        }
+    }
+
+    enum Crumb { case big, crust, small }
+
+    /// A bread crumb with a thin black edge, like the breadcrumbs' line has, so it shows on the day and the night map.
+    static func crumb(_ c: Crumb) -> UIImage {
+        let (size, fill, pts): (CGFloat, String, [(CGFloat, CGFloat)]) = switch c {
+        case .big: (9, "#F0C27B", [(1.6, 3.9), (2.1, 2.3), (3.7, 2.6), (4.9, 1.4), (7, 2.2), (6.7, 3.9), (7.6, 5.4), (5.7, 7.2), (4.2, 6.5), (2.7, 7)])
+        case .crust: (7, "#C98A3C", [(1.3, 2.7), (3.2, 1.4), (4.3, 2.1), (5.6, 2.2), (5.3, 4.1), (4, 4.5), (3.2, 5.6), (2, 4.6)])
+        case .small: (5, "#F0C27B", [(1.4, 1.9), (2.9, 1.4), (3.6, 2.8), (2.4, 3.6)])
+        }
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            let p = UIBezierPath()
+            for (i, q) in pts.enumerated() {
+                let at = CGPoint(x: q.0, y: q.1)
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+            }
+            p.close()
+            p.lineJoinStyle = .round
+            UIColor.black.setStroke(); p.lineWidth = 1.4; p.stroke()
+            UIColor(hex: fill).setFill(); p.fill()
         }
     }
 

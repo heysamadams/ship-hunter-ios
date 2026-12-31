@@ -60,8 +60,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
 - Weather: wind at Environment Canada's lighthouses, buoys and stations on land in B.C., as a small arrow with the speed in knots beside the station, so the buoy or light stays in view (Sam).
   The arrow points where the wind blows to, in true, and turns with the map. From zoom 8, under the ships. A tap opens the readings: wind from in magnetic with true in brackets under it, speed, gust, waves, when it was measured and published,
-  and at staffed lighthouses the keeper's visibility and sea state with their own time. Straight from api.weather.gc.ca and dd.weather.gc.ca about once a minute while the app is on screen (`Services/WindWatch.swift`):
-  a full picture first, then only the readings published last, about 1 MB an hour in all. No wind shows as a double circle, like on weather charts.
+  and at staffed lighthouses the keeper's visibility and sea state with their own time. Straight from api.weather.gc.ca and dd.weather.gc.ca about once a minute while the app is on screen (`Services/WindWatch.swift`). No wind shows as a dot and a 0.
   After 90 minutes a reading fades, after 3 hours it is off the map (a keeper's report after 4). Stations above 300 m are left out.
   Airports have the same arrows (`Model/AirportReport.swift`): 29 on the coast and just over the border, every 2 minutes from the U.S. Aviation Weather Center (aviationweather.gov), because Environment Canada's copy of them is marked
   "provided by NAV CANADA. All rights reserved". The box adds ceiling, visibility, altimeter and the METAR as sent. Where a land station stands at an airport, only the airport's arrow shows.
@@ -134,6 +133,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
     next take-off. Each breadcrumb clears after 1, 2, 4 or 6 hours (4 to start with). To clear them early, tap them on the map, then Clear Breadcrumbs, which shows
     for 5 seconds; in flight they go on from there. A ship near the line wins the tap. Positions the iPad only guesses, as indoors, leave none.
     Stored only on the iPad; switching them off erases them.
+    With Settings › Display › Gluten-Free on they are little crumbs on the map instead of the green line, and the setting is called Gluten-Free Breadcrumbs.
   - Selected ship (light blue), while it's selected: 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
     (a few KB, about 10 for 24 hours), then grow from what the app hears.
     Without internet they only go back to when the app first heard the ship. Kept in memory, not saved.

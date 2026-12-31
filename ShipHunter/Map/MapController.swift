@@ -103,10 +103,26 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         // against its 6 pt route line) with a 0.8 pt black edge (Sam).
         for (id, width, color) in [("trailO", 4.2, NSExpression(forConstantValue: UIColor.black)), ("trail", 2.6, NSExpression(forKeyPath: "color"))] {
             let l = MLNLineStyleLayer(identifier: id, source: trails)
+            l.predicate = NSPredicate(format: "crumbs == NO")
             l.lineColor = color
             l.lineWidth = NSExpression(forConstantValue: width)
             l.lineCap = NSExpression(forConstantValue: "round")
             l.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(l)
+        }
+
+        // With Gluten-Free on, the helicopter's are little crumbs instead of the green line (Sam's joke). Three sizes at uneven steps, so they look
+        // scattered. The big ones stand on the line itself, close enough together to read as a trail at any zoom.
+        for (id, crumb, every, offset) in [("crumbsS", MapImages.Crumb.small, 14.0, CGVector(dx: 1, dy: 4.5)),
+                                           ("crumbsC", .crust, 17.0, CGVector(dx: 2, dy: -3)), ("crumbs", .big, 10.0, CGVector.zero)] {
+            image(id) { MapImages.crumb(crumb) }
+            let l = MLNSymbolStyleLayer(identifier: id, source: trails)
+            l.predicate = NSPredicate(format: "crumbs == YES")
+            configureIcon(l, image: NSExpression(forConstantValue: id), rotate: false)
+            l.symbolPlacement = NSExpression(forConstantValue: "line")
+            l.symbolSpacing = NSExpression(forConstantValue: every)
+            l.iconRotationAlignment = NSExpression(forConstantValue: "map")     // along the line, so the offsets fall beside it
+            l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: offset))
             style.addLayer(l)
         }
 
@@ -407,11 +423,11 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         guard let store, !store.inBackground, let trailSrc else { return }
         var lines: [MLNPolylineFeature] = []
         let now = Date()
-        for (pts, color, hours) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours),
-                                    (store.heliTrailPoints, Self.heliTrailColor, store.settings.heliTrailHours)] {
+        for (pts, color, hours, crumbs) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours, false),
+                                            (store.heliTrailPoints, Self.heliTrailColor, store.settings.heliTrailHours, store.settings.glutenFree)] {
             for var c in Trail.strokes(pts, now: now, hours: hours) {
                 let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
-                l.attributes = ["color": color]   // hex, like the ship vectors
+                l.attributes = ["color": color, "crumbs": crumbs]   // the colour in hex, like the ship vectors
                 lines.append(l)
             }
         }
@@ -741,7 +757,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.padOpen { if open.contains(p) { store.padTappedAway += 1 }; return }
         // Then the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
         let near = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
-        let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail"])
+        let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail", "crumbs"])
         if let id = windStation(at: p, in: mv) { store.windTap = id; return }
         if hadWind { return }
         if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p; return }
