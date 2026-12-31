@@ -253,7 +253,12 @@ struct SettingsView: View {
                             Text("Also Marinas, Anchorages, Rocks and Wrecks").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle("Depth Lines", isOn: $s.showDepth)
+                    Toggle(isOn: $s.showDepth) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Depth Lines")
+                            Text("Light Shading Under 50 m, Dark Under 20 m").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle(isOn: $s.bigMapText) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Bigger Map Text")
