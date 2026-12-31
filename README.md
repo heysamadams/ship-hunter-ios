@@ -58,7 +58,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   the 52 inland ones are left out. Settings › Map › Aviation Waypoints is Off to start with, Shipping Lanes (the 25 within 1.5 nm of the edge of a lane, and Terra-Nova and Garry Point) or All.
   Step 12 of [MapData/README.md](MapData/README.md) says how they are picked.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
-- Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship, which always shows (Sam: pilots switched it off by accident) and is drawn over the other ships, under the selected one.
+- Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship, which always shows (Sam: pilots switched it off by accident) and is drawn over the other ships and their names, under the selected ship.
 - The map opens where the iPad is: where iOS last knew it to be, then the first GPS position, or over YVR when there is neither. Moving the map or picking a ship before that keeps it there.
   Coming back to the app after more than an hour counts as opening it again.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.

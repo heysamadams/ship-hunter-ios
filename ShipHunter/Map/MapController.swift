@@ -140,7 +140,31 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         symbols("psrc", parked, "sel == NO", image: dot, offset: dotAt, fromZoom: 12)
         symbols("ssrc", ships, "sel == NO", image: dot, offset: dotAt, fromZoom: 10)
 
-        // The course line: above the other ships, below the selected one (Sam).
+        // Names (images, beside the icon). Ships: names from zoom 10 (3 minus taps further out than before, 1 zoom level a tap; Sam),
+        // big ships at anchor included. Small craft sitting still (`isMarinaClutter`): zoom 12, to keep marinas clean (Sam);
+        // the selected ship always. Other names skip any spot where they'd cover another name, so busy
+        // anchorages like English Bay don't turn into a pile of labels. The ship icons always show.
+        // Placement goes top layer first, so the marina names sit BELOW the other names (they used to sit above
+        // and won every clash); inside a layer big ships go first ("rank"), so a big ship's name is the one that shows.
+        // Under the course line, except the selected ship's (Sam), so the rings and the track vector cross them too.
+        func names(_ id: String, _ src: MLNShapeSource, _ which: String, fromZoom: Float) {
+            let l = MLNSymbolStyleLayer(identifier: id, source: src)
+            l.predicate = NSPredicate(format: which)
+            configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
+            l.iconAnchor = NSExpression(forConstantValue: "left")
+            l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 30, dy: 0)))
+            l.iconIgnoresPlacement = NSExpression(forConstantValue: false)   // no other name, a buoy's included, is written across it
+            if id != "selname" {
+                l.iconAllowsOverlap = NSExpression(forConstantValue: false)
+                l.symbolSortKey = NSExpression(forKeyPath: "rank")
+            }
+            l.minimumZoomLevel = fromZoom
+            style.addLayer(l)
+        }
+        names("pnames", parked, "sel == NO", fromZoom: 12)
+        names("names", ships, "sel == NO", fromZoom: 10)
+
+        // The course line: above the other ships and their names, below the selected one (Sam).
         // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
         style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
@@ -156,31 +180,12 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
         style.addLayer(line("rings", kind: "ring", color: .white, width: 1.6, under: false))
 
-        // Track vector: above the ship icons (Sam) and the rings, below their names so those stay readable.
+        // Track vector: above the ship icons (Sam) and the rings, below the selected ship's name.
         // ForeFlight's 3 pt of blue, with the same 0.8 pt black edge as the course line (Sam)
         style.addLayer(line("vecO", kind: "vector", color: .black, width: 4.6, under: true))
         style.addLayer(line("vec", kind: "vector", color: .shBlue, width: 3, under: false))
 
-        // Names (images, beside the icon). Ships: names from zoom 10 (3 minus taps further out than before, 1 zoom level a tap; Sam),
-        // big ships at anchor included. Small craft sitting still (`isMarinaClutter`): zoom 12, to keep marinas clean (Sam);
-        // the selected ship always. Other names skip any spot where they'd cover another name, so busy
-        // anchorages like English Bay don't turn into a pile of labels. The ship icons always show.
-        // Placement goes top layer first, so the marina names sit BELOW the other names (they used to sit above
-        // and won every clash); inside a layer big ships go first ("rank"), so a big ship's name is the one that shows.
-        for (id, src, pred, minZ) in [("pnames", parked, "sel == NO", 12.0), ("names", ships, "sel == NO", 10.0), ("selname", ships, "sel == YES", 0.0)] {
-            let l = MLNSymbolStyleLayer(identifier: id, source: src)
-            l.predicate = NSPredicate(format: pred)
-            configureIcon(l, image: NSExpression(forKeyPath: "label"), rotate: false)
-            l.iconAnchor = NSExpression(forConstantValue: "left")
-            l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 30, dy: 0)))
-            l.iconIgnoresPlacement = NSExpression(forConstantValue: false)   // no other name, a buoy's included, is written across it
-            if id != "selname" {
-                l.iconAllowsOverlap = NSExpression(forConstantValue: false)
-                l.symbolSortKey = NSExpression(forKeyPath: "rank")
-            }
-            l.minimumZoomLevel = Float(minZ)
-            style.addLayer(l)
-        }
+        names("selname", ships, "sel == YES", fromZoom: 0)
 
         // Ring tags and arrows
         let pts = MLNSymbolStyleLayer(identifier: "overlayPts", source: ovp)
