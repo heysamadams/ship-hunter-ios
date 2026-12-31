@@ -733,30 +733,21 @@ struct LiveAirTime: View {
 }
 
 /// Prototype .zoombtns: two Liquid Glass groups (radius 18) of 56×54 buttons with hairline separators:
-/// [Settings gear, map style, course line] and [+, −].
+/// [Settings gear, map style] and [+, −]. The course line has no button: pilots switched it off by accident (Sam).
 struct LeftButtons: View {
     var showZoom = true
     @Environment(AppStore.self) private var store
-    @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
 
     private var ink: Color { scheme == .dark ? .white : Color(hex: "#1C1C1E") }
     private var sep: Color { scheme == .dark ? Color(red: 235/255, green: 235/255, blue: 245/255).opacity(0.14) : Color(red: 60/255, green: 60/255, blue: 67/255).opacity(0.22) }
 
     var body: some View {
-        @Bindable var s = settings
         VStack(spacing: 12) {
             VStack(spacing: 0) {
                 cell { store.showStyleMenu = false; store.screen = .settings } label: { Icon24(.gear) }
                 line
                 cell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
-                if s.courseLineFeature {
-                    line
-                    cell(color: s.courseLineOn ? Color(hex: "#FF00FF") : ink) {
-                        s.courseLineOn.toggle()
-                        store.map.refreshOverlays()
-                    } label: { Icon24(.courseLine) }
-                }
             }
             .liquidGlass(18)
             .overlay(alignment: .bottomLeading) {
@@ -764,7 +755,7 @@ struct LeftButtons: View {
                     // prototype #stylemenu: opens to the right of the column (12 pt gap), bottom level with the map button
                     StyleMenu { store.showStyleMenu = false }
                         .fixedSize()
-                        .offset(x: 56 + 12, y: s.courseLineFeature ? -54.5 : 0)
+                        .offset(x: 56 + 12)
                         .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomLeading)))
                 }
             }
@@ -783,9 +774,9 @@ struct LeftButtons: View {
 
     private var line: some View { Rectangle().fill(sep).frame(width: 56, height: 0.5) }
 
-    private func cell<L: View>(color: Color? = nil, _ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+    private func cell<L: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
         Button(action: action) {
-            label().foregroundStyle(color ?? ink).frame(width: 56, height: 54).contentShape(Rectangle())
+            label().foregroundStyle(ink).frame(width: 56, height: 54).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -831,7 +822,7 @@ struct StyleMenu: View {
 
 /// The prototype's 24×24 SVG icons, drawn at 26 pt.
 struct Icon24: View {
-    enum Kind { case gear, map, courseLine, plus, minus, pencil }
+    enum Kind { case gear, map, plus, minus, pencil }
     let kind: Kind
     init(_ k: Kind) { kind = k }
 
@@ -862,11 +853,6 @@ struct Icon24: View {
                 stroke(p, 1.9)
                 var f = Path(); f.move(to: pt(9, 3.8)); f.addLine(to: pt(9, 17.8)); f.move(to: pt(15, 6.2)); f.addLine(to: pt(15, 20.2))
                 stroke(f, 1.9)
-            case .courseLine:
-                var p = Path(); p.move(to: pt(7.6, 16.4)); p.addLine(to: pt(16.4, 7.6))
-                p.addEllipse(in: CGRect(x: (5.5 - 2.6) * k, y: (18.5 - 2.6) * k, width: 5.2 * k, height: 5.2 * k))
-                p.addEllipse(in: CGRect(x: (18.5 - 2.6) * k, y: (5.5 - 2.6) * k, width: 5.2 * k, height: 5.2 * k))
-                stroke(p, 2.2)
             case .plus:
                 var p = Path(); p.move(to: pt(12, 5)); p.addLine(to: pt(12, 19)); p.move(to: pt(5, 12)); p.addLine(to: pt(19, 12))
                 stroke(p, 2)

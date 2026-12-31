@@ -58,7 +58,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   the 52 inland ones are left out. Settings › Map › Aviation Waypoints is Off to start with, Shipping Lanes (the 25 within 1.5 nm of the edge of a lane, and Terra-Nova and Garry Point) or All.
   Step 12 of [MapData/README.md](MapData/README.md) says how they are picked.
   Full detail covers 46.5–57°N, 136–122°W; beyond that there is only a simple overview. How the files are made and their licences: `MapData/README.md`.
-- Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship.
+- Helicopter: your blue AS365 icon, track vector, distance rings (automatic or fixed sets) with tags at about 2 o'clock and green arrows, and a magenta course line to the selected ship, which always shows (Sam: pilots switched it off by accident) and is drawn over the other ships, under the selected one.
 - The map opens where the iPad is: where iOS last knew it to be, then the first GPS position, or over YVR when there is neither. Moving the map or picking a ship before that keeps it there.
   Coming back to the app after more than an hour counts as opening it again.
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
@@ -81,11 +81,11 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ships: the newest position wins. Our receiver (AIS, blue chip) has priority unless Cellular AIS (CELL, green chip) is more than 30 seconds fresher.
   Big ships at anchor or stopped stay for at least 30 minutes after they were last heard.
   A ship not heard for 10 minutes is marked as old: it fades with a red dashed ring, on the map, in the list and in the ship panel
-  (3, 5 or 10 minutes in Settings › Map › Mark Ships as Old After).
+  (3, 5 or 10 minutes in Settings › Ships › Mark Ships as Old After).
   When the map moves more than about 50 nm away, the CELL ships left behind stay at their last known position for 5 minutes.
   They're marked as old by the same rule as any other ship. Coming back fetches the newest positions.
   Small boats sitting still are hidden below zoom 12; big ships never are. The selected ship always shows, also when its type is switched off.
-  Settings › Map › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
+  Settings › Ships › Bigger Ship Names (off by default) draws the names at 19 pt instead of 14.
   Settings › Map › Bigger Map Text (off by default) draws the distance rings' tags at 18 pt instead of 12 and the two-finger measure at 19 instead of 13, on two lines; the tags then sit at about half past one.
   The numbers in the top bars and the ship panel are 40 pt, in pills 50 high. The space under the pills is the same in the helicopter's row and the ship's row (8 pt).
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;

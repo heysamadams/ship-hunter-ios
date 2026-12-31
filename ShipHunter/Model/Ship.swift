@@ -102,7 +102,7 @@ struct Ship: Identifiable {
     }
     var report: Report? { source == .ais ? (direct ?? cell) : (cell ?? direct) }
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
-    /// Seconds without a signal before a ship is marked as old. Kept in step with Settings › Map by `AppSettings`.
+    /// Seconds without a signal before a ship is marked as old. Kept in step with Settings › Ships by `AppSettings`.
     static var oldAfter: TimeInterval = 600
     /// Goes by the last report alone, for a held ship too (Sam).
     var isOld: Bool { age >= Self.oldAfter }
