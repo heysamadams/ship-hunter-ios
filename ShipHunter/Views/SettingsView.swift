@@ -232,7 +232,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showCorridor) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Mid-Channel Corridor")
-                            Text("NTS to Kitimat").font(.footnote).foregroundStyle(.secondary)
+                            Text("NTS to Kitimat, BC Pilots’ Guidelines · Shaded: One Gas Carrier at a Time").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showRupertRoutes) {
@@ -244,7 +244,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.showPilotStations) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Pilot Stations")
-                            Text("NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
+                            Text("Boat and Helicopter Boarding · Tap for Direct-To · NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showSeamarks) {
