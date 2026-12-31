@@ -113,8 +113,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
         // With Gluten-Free on, the helicopter's are little crumbs instead of the green line (Sam's joke). Three sizes at uneven steps, so they look
         // scattered. The big ones stand on the line itself, close enough together to read as a trail at any zoom.
-        for (id, crumb, every, offset) in [("crumbsS", MapImages.Crumb.small, 19.0, CGVector(dx: 1, dy: 6.5)),
-                                           ("crumbsC", .crust, 23.0, CGVector(dx: 3, dy: -4)), ("crumbs", .big, 14.0, CGVector.zero)] {
+        for (id, crumb, every, offset) in [("crumbsS", MapImages.Crumb.small, 14.0, CGVector(dx: 1, dy: 4.5)),
+                                           ("crumbsC", .crust, 17.0, CGVector(dx: 2, dy: -3)), ("crumbs", .big, 10.0, CGVector.zero)] {
             image(id) { MapImages.crumb(crumb) }
             let l = MLNSymbolStyleLayer(identifier: id, source: trails)
             l.predicate = NSPredicate(format: "crumbs == YES")
