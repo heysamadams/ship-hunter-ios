@@ -78,7 +78,7 @@ final class FlightLog {
     @ObservationIgnored let settings: AppSettings
     /// Where the helicopter is now; nil without GPS.
     @ObservationIgnored var here: () -> LandingPlace? = { nil }
-    @ObservationIgnored private let file: URL?      // nil: Demo Flight, never saved
+    @ObservationIgnored private let file: URL?      // nil: never saved, for tests
 
     /// A leg still without a Down after this long was forgotten, and so was a Timer that never stopped.
     static let forgotten = 12.0 * 3600

@@ -150,13 +150,14 @@ struct WeatherBuoy {
     }
 
     /// Always under the reading's own date (UTC), so yesterday's last ones are found too.
-    func url(_ at: Date) -> URL {
+    func url(_ at: Date, _ address: String = WeatherAddresses().buoys) -> URL? {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC")
         f.dateFormat = "yyyyMMdd"
         let day = f.string(from: at)
         f.dateFormat = "yyyy-MM-dd-HHmm"
-        return URL(string: "https://dd.weather.gc.ca/\(day)/WXO-DD/observations/swob-ml/marine/moored-buoys/\(day)/\(id)/\(f.string(from: at))-\(id)-AUTO-swob.xml")!
+        return URL(string: address.replacingOccurrences(of: "{day}", with: day).replacingOccurrences(of: "{buoy}", with: id)
+            .replacingOccurrences(of: "{time}", with: f.string(from: at)))
     }
 
     /// Nil when the buoy sent no wind.

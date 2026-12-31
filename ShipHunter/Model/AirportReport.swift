@@ -60,7 +60,7 @@ extension AirportReport {
                            "KBVS": "Skagit", "KAWO": "Arlington", "K0S9": "Port Townsend", "KCLM": "Port Angeles",
                            "PAKT": "Ketchikan", "PANT": "Annette Island", "PAMM": "Metlakatla", "PAHY": "Hydaburg"]
 
-    static let url = URL(string: "https://aviationweather.gov/api/data/metar?format=json&ids=" + airports.keys.sorted().joined(separator: ","))!
+    static func url(_ address: String) -> URL? { URL(string: address + "?format=json&ids=" + airports.keys.sorted().joined(separator: ",")) }
 
     private struct Row: Decodable {
         let icaoId: String, obsTime: Double, receiptTime: String?, rawOb: String, lat: Double, lon: Double

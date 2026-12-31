@@ -4,7 +4,6 @@ import CoreMotion
 import UIKit
 
 /// The helicopter: the iPad's own GPS (iPad mini Wi-Fi + Cellular has GPS).
-/// In Demo Mode it flies the prototype's loop: YVR -> Sand Heads -> East Point -> shore -> YVR at 90 kn.
 struct OwnShip {
     var coord: CLLocationCoordinate2D
     var track: Double?     // true course over ground
@@ -33,9 +32,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     private let lm = CLLocationManager()
     private var running = false
-    private var isDemo = false
-    private var demoTimer: Timer?
-    private var flight = DemoFlight()
     private var steady = SteadyFix()
     private var dir = HeadingTracker()
     private let motion = CMMotionManager()
@@ -66,29 +62,17 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func locationManagerDidPauseLocationUpdates(_ m: CLLocationManager) { wake() }
 
-    /// Demo Flight doesn't need the real GPS, except to keep the app running in the background.
     private func startUpdates() {
-        guard !isDemo || background else { return }
         if lm.authorizationStatus == .notDetermined { lm.requestWhenInUseAuthorization() }
         lm.startUpdatingLocation()
     }
 
-    func start(demo: Bool) {
+    func start() {
         stop()
         running = true
-        isDemo = demo
         startUpdates()
-        if isDemo {
-            flight = DemoFlight()
-            demoTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                guard let self else { return }
-                self.onUpdate?(self.flight.step(dt: 1))
-            }
-            onUpdate?(flight.step(dt: 0))
-        } else {
-            steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
-            startGyro()
-        }
+        steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
+        startGyro()
     }
 
     /// Gyro turns the heading while hovering (GPS course needs speed). Uses only gyro + gravity,
@@ -125,14 +109,12 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func stop() {
         running = false
-        demoTimer?.invalidate(); demoTimer = nil
         lm.stopUpdatingLocation()
         lm.stopUpdatingHeading()
         motion.stopDeviceMotionUpdates()
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
-        guard !isDemo else { return }
         for l in locs {
             guard let fix = steady.take(l) else { continue }
             if fix.gpsTrack, let t = fix.track { dir.gps(t) }
@@ -265,38 +247,5 @@ struct HeadingTracker {
         recent.append((now, d))
         recent.removeAll { now.timeIntervalSince($0.t) > Self.undoWindow }
         value = Nav.norm(v)
-    }
-}
-
-/// Same loop as the web prototype's simulated helicopter.
-struct DemoFlight {
-    let route: [CLLocationCoordinate2D] = [
-        .init(latitude: 49.1939, longitude: -123.1844),   // YVR
-        .init(latitude: 49.1058, longitude: -123.3031),   // Sand Heads lighthouse
-        .init(latitude: 48.7831, longitude: -123.0456),   // East Point, Saturna
-        .init(latitude: 48.9700, longitude: -123.0900),   // Point Roberts
-        .init(latitude: 49.0050, longitude: -123.1500),   // Tsawwassen
-        .init(latitude: 49.0700, longitude: -123.2000),   // Roberts Bank
-        .init(latitude: 49.1500, longitude: -123.2300),   // Sturgeon Bank
-        .init(latitude: 49.1939, longitude: -123.1844),   // YVR
-    ]
-    let knots = 90.0
-    var leg = 0
-    var t = 0.0
-
-    mutating func step(dt: Double) -> OwnShip {
-        var a = route[leg], b = route[leg + 1]
-        var d = max(Nav.distanceNM(a, b), 0.01)
-        t += knots * dt / 3600 / d
-        while t >= 1 {
-            t -= 1
-            leg = (leg + 1) % (route.count - 1)
-            a = route[leg]; b = route[leg + 1]
-            d = max(Nav.distanceNM(a, b), 0.01)
-        }
-        let p = CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * t,
-                                       longitude: a.longitude + (b.longitude - a.longitude) * t)
-        let trk = Nav.bearing(a, b)
-        return OwnShip(coord: p, track: trk, heading: trk, groundSpeed: knots, time: Date())
     }
 }

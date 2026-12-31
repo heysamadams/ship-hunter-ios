@@ -9,6 +9,8 @@ final class AppSettings {
 
     // Ship types shown on the map
     var hiddenTypes: Set<ShipType> { didSet { d.set(hiddenTypes.map(\.rawValue), forKey: "hiddenTypes") } }
+    /// The ship list's own choice of types, kept until it's changed there (Sam). It doesn't change the map.
+    var hiddenInList: Set<ShipType> { didSet { d.set(hiddenInList.map(\.rawValue), forKey: "listhidden") } }
 
     // Map
     var showLanes: Bool { didSet { d.set(showLanes, forKey: "lanes") } }
@@ -26,18 +28,29 @@ final class AppSettings {
     var waypoints: WaypointChoice { didSet { d.set(waypoints.rawValue, forKey: "wayptset") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
-    /// How far ahead the ships' track vectors reach, in minutes: SEAiq's own choices (Sam). 0 = off, 1440 = 1 day.
-    static let shipVectorChoices = [0, 1, 3, 6, 12, 60, 1440]
-    var shipVectorMin: Int { didSet { d.set(shipVectorMin, forKey: "shipvec") } }
+    /// How far ahead the ships' track vectors reach, in minutes: SEAiq's own choices (Sam). 1440 = 1 day.
+    static let shipVectorChoices = [1, 3, 6, 12, 60, 1440]
+    /// A switch and a length, like the helicopter's (Sam).
+    var shipVectorOn: Bool { didSet { saveVectors() } }
+    var shipVectorMin: Int { didSet { saveVectors() } }
     /// The selected ship's own length, or the same as all ships (Sam).
     static let sameAsAllShips = -1
-    var selectedVectorMin: Int { didSet { d.set(selectedVectorMin, forKey: "selvec") } }
+    var selectedVectorOn: Bool { didSet { saveVectors() } }
+    var selectedVectorMin: Int { didSet { saveVectors() } }
+    /// 0 is off, as in build 44, so its settings carry over. The length is kept apart, for when the switch goes on again.
+    private func saveVectors() {
+        d.set(shipVectorOn ? shipVectorMin : 0, forKey: "shipvec"); d.set(shipVectorMin, forKey: "shipveclen")
+        d.set(selectedVectorOn ? selectedVectorMin : 0, forKey: "selvec"); d.set(selectedVectorMin, forKey: "selveclen")
+    }
     /// The length a ship is drawn with, in minutes; 0 = no vector.
-    func vectorMinutes(selected: Bool) -> Int { selected && selectedVectorMin != Self.sameAsAllShips ? selectedVectorMin : shipVectorMin }
+    func vectorMinutes(selected: Bool) -> Int {
+        if selected && !selectedVectorOn { return 0 }
+        if selected && selectedVectorMin != Self.sameAsAllShips { return selectedVectorMin }
+        return shipVectorOn ? shipVectorMin : 0
+    }
     static func vectorTitle(_ min: Int) -> String {
         switch min {
         case sameAsAllShips: "Same as All Ships"
-        case 0: "Off"
         case 1440: "1 Day"
         default: "\(min) min"
         }
@@ -94,9 +107,9 @@ final class AppSettings {
     var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
     /// "Matt's Magenta": a thin outline around the Direct-To box in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
-    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner, and the helicopter's breadcrumbs are crumbs.
+    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner, and Breadcrumbs in Settings is called Gluten-Free Breadcrumbs. The map stays the same (Sam).
     var glutenFree: Bool { didSet { d.set(glutenFree, forKey: "glutenfree") } }
-    /// The helicopter's breadcrumbs in Settings. Gluten-Free also turns their line on the map into crumbs (Sam).
+    /// The helicopter's breadcrumbs in Settings.
     var heliCrumbsName: String { glutenFree ? "Gluten-Free Breadcrumbs" : "Helicopter Breadcrumbs" }
 
     // Selected ship (the bottom panel)
@@ -109,6 +122,10 @@ final class AppSettings {
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
     var speedUnit: SpeedUnit { didSet { d.set(speedUnit.rawValue, forKey: "spdu") } }
+    /// Knots the two-finger measure's time is worked out with when no moving ship is selected (Sam). Ships' speeds, then the helicopter's.
+    var measureSpeed: Int { didSet { d.set(measureSpeed, forKey: "measspd") } }
+    static let measureSpeeds: [Int] = [5, 8, 10, 12, 13, 120, 130]
+    func measureSpeedTitle(_ kn: Int) -> String { String(format: "%.0f ", Double(kn) * speedUnit.factor) + speedUnit.label }
     var timeFormat: TimeFormat { didSet { d.set(timeFormat.rawValue, forKey: "timeu") } }
     var coordFormat: CoordFormat { didSet { d.set(coordFormat.rawValue, forKey: "coord") } }
     var clock12h: Bool { didSet { d.set(clock12h, forKey: "clkf12") } }
@@ -134,11 +151,8 @@ final class AppSettings {
     var cellMaxAgeMin: Int { didSet { d.set(cellMaxAgeMin, forKey: "cxage") } }
     var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax2") } }
 
-    // Testing
-    var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
-
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
-                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
+    static let keys = ["hiddenTypes", "listhidden", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "shipveclen", "selvec", "selveclen", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
+                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "measspd", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
@@ -165,20 +179,20 @@ final class AppSettings {
 
     /// Every setting back to its default. The tail number and API token belong to this iPad and stay, as with an import.
     func restoreDefaults() {
-        demoMode = false
         for k in Self.keys { d.removeObject(forKey: k) }
         reload()
         // Reloading saved each default as if it had been picked here. Clear them again, so later defaults still reach this iPad.
-        for k in Self.keys + ["demo"] { d.removeObject(forKey: k) }
+        for k in Self.keys { d.removeObject(forKey: k) }
     }
 
     /// Takes every value over from what's saved, so the app follows without a restart.
     private func reload() {
         let fresh = AppSettings()
-        hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
+        hiddenTypes = fresh.hiddenTypes; hiddenInList = fresh.hiddenInList; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
         waypoints = fresh.waypoints
-        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorMin = fresh.shipVectorMin; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
+        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorOn = fresh.shipVectorOn; shipVectorMin = fresh.shipVectorMin
+        selectedVectorOn = fresh.selectedVectorOn; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showWeather = fresh.showWeather; weatherLighthouses = fresh.weatherLighthouses; weatherBuoys = fresh.weatherBuoys; weatherAirports = fresh.weatherAirports; weatherLand = fresh.weatherLand; weatherColours = fresh.weatherColours
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
@@ -187,7 +201,7 @@ final class AppSettings {
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta; glutenFree = fresh.glutenFree
-        distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
+        distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; measureSpeed = fresh.measureSpeed; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
         cellOn = fresh.cellOn
@@ -204,6 +218,7 @@ final class AppSettings {
         // Defaults = Sam's own prototype settings (2026-12-18)
         let hidden = d.stringArray(forKey: "hiddenTypes") ?? [ShipType.fishing.rawValue, ShipType.pleasure.rawValue]
         hiddenTypes = Set(hidden.compactMap(ShipType.init(rawValue:)))
+        hiddenInList = Set((d.stringArray(forKey: "listhidden") ?? []).compactMap(ShipType.init(rawValue:)))
         showLanes = b("lanes", true)
         showRupertRoutes = b("rupertroutes", true)     // this and the corridor start on for everyone (Sam), also where Shipping Lanes is off
         showCorridor = b("corridor", true)
@@ -221,8 +236,11 @@ final class AppSettings {
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         let vec = i("shipvec", 6), selVec = i("selvec", Self.sameAsAllShips)     // 6 minutes is what it always was
-        shipVectorMin = Self.shipVectorChoices.contains(vec) ? vec : 6
-        selectedVectorMin = Self.shipVectorChoices.contains(selVec) ? selVec : Self.sameAsAllShips
+        let len = vec == 0 ? i("shipveclen", 6) : vec, selLen = selVec == 0 ? i("selveclen", Self.sameAsAllShips) : selVec
+        shipVectorOn = vec != 0
+        shipVectorMin = Self.shipVectorChoices.contains(len) ? len : 6
+        selectedVectorOn = selVec != 0
+        selectedVectorMin = Self.shipVectorChoices.contains(selLen) ? selLen : Self.sameAsAllShips
         bigMapText = b("bigtext", false)
         for k in ["clf", "cline"] { d.removeObject(forKey: k) }   // the course line could be switched off until build 43; now it always shows (Sam)
         d.removeObject(forKey: "bigpills")   // builds 39 and 40: Bigger Badges could be switched off; now the badges are always bigger (Sam)
@@ -260,6 +278,8 @@ final class AppSettings {
         glutenFree = b("glutenfree", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
+        let ms = i("measspd", 10)      // 10 kn is what it always was
+        measureSpeed = Self.measureSpeeds.contains(ms) ? ms : 10
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes
         coordFormat = CoordFormat(rawValue: s("coord", "dms")) ?? .dms
         clock12h = b("clkf12", false)
@@ -282,7 +302,7 @@ final class AppSettings {
         // alone (Open Waters, 2026-12-25). New key so iPads on the old 400 move up to 2,000.
         d.removeObject(forKey: "cxmax")
         cellMaxShips = i("cxmax2", 2000)
-        demoMode = b("demo", false)
+        d.removeObject(forKey: "demo")     // Demo Flight, a switch until build 44 (Sam: remove it)
         Ship.oldAfter = Double(oldAfterMin) * 60
     }
 }

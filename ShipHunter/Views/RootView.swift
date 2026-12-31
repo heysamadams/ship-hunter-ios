@@ -23,7 +23,6 @@ struct RootView: View {
         .onChange(of: shown, initial: true) { _, now in store.systemDark = now == .dark; store.map.applyAppearance() }
         .modifier(MapSettings())
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
-        .onChange(of: settings.demoMode) { _, _ in store.demoChanged() }
         .modifier(WeatherSettings())
         .modifier(TrailSettings())
         .onChange(of: settings.backgroundOn) { _, _ in store.applyBackground() }
@@ -203,7 +202,7 @@ struct MapScreen: View {
                 if let s = store.selected, !padOpen || sideways(geo) {
                     VStack {
                         Spacer()
-                        // Swipe up for the true headings, swipe down to put them away. With Show True Headings on, they always show.
+                        // Swipe up for the true headings, swipe down to put them away. With Always Show True Headings on, they always show.
                         // No swipe closes the panel: only its X does, or picking another ship (Sam).
                         ShipPanel(ship: s, showTrue: showTrue || settings.showTrueHeadings, width: geo.size.width, sideways: sideways(geo))
                             .background(GeometryReader { g in
@@ -1251,11 +1250,11 @@ struct DataSourcesView: View {
 /// Two-finger measure, drawn like the prototype's `.meas`: white-cased navy line with a crosshair
 /// and circle at each end, and one label along the line, never upside down:
 /// "← 321°T 305°M | 5.9 nm | 0:36 @10 kn | 140°T 125°M →". Each arrow points at the end its
-/// bearing goes to. Settings › Bigger Map Text puts the distance and time on a line above the bearings. Time uses the selected ship's speed, else a standard 10 kn.
+/// bearing goes to. Settings › Bigger Map Text puts the distance and time on a line above the bearings. Time uses the selected ship's speed while it moves, else Settings › Units › Default Measuring Tool Speed (10 kn to start with).
 struct MeasureOverlay: View {
     struct Layout { var lineAng, ang, v, bl, br, d: Double; var mid: CGPoint; var spText, hm: String }
 
-    static func layout(_ m: Measure, _ A: CGPoint, _ B: CGPoint, sog: Double?, unit: SpeedUnit, big: Bool) -> Layout {
+    static func layout(_ m: Measure, _ A: CGPoint, _ B: CGPoint, sog: Double?, standard: Double, unit: SpeedUnit, big: Bool) -> Layout {
         let lineAng = atan2(B.y - A.y, B.x - A.x) * 180 / .pi
         var ang = lineAng
         var La = m.a, Ra = m.b
@@ -1264,7 +1263,7 @@ struct MeasureOverlay: View {
         let gap: CGFloat = big ? 40 : 20                              // two lines when it's big: clear of the crosshairs
         let mid = CGPoint(x: (A.x + B.x) / 2 + cos(nr) * gap, y: (A.y + B.y) / 2 + sin(nr) * gap)
         let d = Nav.distanceNM(m.a, m.b)
-        let sp = (sog ?? 0) > 0.5 ? sog! : 10
+        let sp = (sog ?? 0) > 0.5 ? sog! : standard
         let spv = sp * unit.factor
         let spText = abs(sp - sp.rounded()) < 0.05 ? String(format: "%.0f", spv) : String(format: "%.1f", spv)
         let mins = Int((d / sp * 60).rounded())
@@ -1284,7 +1283,7 @@ struct MeasureOverlay: View {
             let big = settings.bigMapText
             let size: CGFloat = big ? 19 : 13
             let small = Font.system(size: big ? 15 : 10, weight: .bold)
-            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, unit: settings.speedUnit, big: big)
+            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, standard: Double(settings.measureSpeed), unit: settings.speedUnit, big: big)
             let lineAng = g.lineAng, ang = g.ang, mid = g.mid, v = g.v, bl = g.bl, br = g.br
             let dist = f.dist(g.d), spText = g.spText, hm = g.hm
             let ink = dark ? Color(hex: "#E9ECEF") : Color(hex: "#121C28")
@@ -1355,6 +1354,8 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.shipVectorMin) { _, _ in store.map.refreshShips() }
+            .onChange(of: settings.shipVectorOn) { _, _ in store.map.refreshShips() }
+            .onChange(of: settings.selectedVectorOn) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.selectedVectorMin) { _, _ in store.map.refreshShips() }
     }
 }
@@ -1380,7 +1381,6 @@ private struct TrailSettings: ViewModifier {
             .onChange(of: settings.shipTrailOn) { _, _ in store.shipTrailChanged() }
             .onChange(of: settings.heliTrailOn) { _, _ in store.heliTrailChanged() }
             .onChange(of: settings.heliTrailHours) { _, _ in store.clearOldBreadcrumbs(); store.map.refreshTrails() }
-            .onChange(of: settings.glutenFree) { _, _ in store.map.refreshTrails() }     // the helicopter's as crumbs
             .onChange(of: settings.trailHours) { _, _ in store.shipTrailChanged() }
     }
 }

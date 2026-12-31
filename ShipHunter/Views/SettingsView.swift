@@ -67,22 +67,23 @@ struct SettingsView: View {
                 Section {
                     Toggle(isOn: $s.aisOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Hunter AIS")
+                            Text("Ship Hunter Live AIS")
                             Text(s.aisOn ? statusText : "Off · Using CELL Only").font(.footnote).foregroundStyle(.secondary)
                         }
-                    }
-                    NavigationLink { ConnectionView() } label: {
-                        LabeledContent("Ship Hunter Connection",
-                                       value: s.rxProtocol.title + " · " + (s.rxProtocol == .tcp ? "\(s.rxHost) : \(s.rxPort)" : "Port \(s.rxPort)"))
                     }
                     Toggle(isOn: $s.cellOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Cellular AIS")
-                            Text(store.cellStatus).font(.footnote).foregroundStyle(.secondary)
+                            Text("Over the Internet · \(store.cellStatus)").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
+                    NavigationLink("AIS Connections") { ConnectionsView() }
+                    // One count for each source, each in its own bubble on one row (Sam); the same ones as Targets in their Diagnostics
+                    LabeledContent("AIS Targets") {
+                        HStack(spacing: 8) {
+                            CountBubble(name: "Live", count: store.count(.ais))
+                            CountBubble(name: "Cellular", count: store.count(.cell))
+                        }
                     }
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
@@ -97,10 +98,8 @@ struct SettingsView: View {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
+                // In Selected Ship, Ships and Helicopter a track vector is a switch, then its length (Sam).
                 Section("Selected Ship") {
-                    Picker("Track Vector", selection: $s.selectedVectorMin) {
-                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
-                    }
                     Toggle(isOn: $s.showShipStatus) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Ship Status")
@@ -109,21 +108,19 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $s.showShipRoute) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("From and To")
+                            Text("From → To").accessibilityLabel("From and To")
                             Text("As Entered by the Ship’s Crew · At Anchor, Shows the Anchorage").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showTrueHeadings) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Show True Headings")
-                            Text("Extended Ship Details: True Headings and Pilot Station Time").font(.footnote).foregroundStyle(.secondary)
+                            Text("Always Show True Headings")
+                            Text("Disables Swipe to Hide True Headings · Extended Ship Details Always Shown").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.mattsMagenta) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Matt’s Magenta")
-                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
-                        }
+                    Toggle("Track Vector", isOn: $s.selectedVectorOn)
+                    Picker("Track Vector Length", selection: $s.selectedVectorMin) {
+                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
                     }
                 }
 
@@ -131,7 +128,8 @@ struct SettingsView: View {
                 Section("Ships") {
                     Toggle("Ship Names on the Map", isOn: $s.showShipNames)
                     Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
-                    Picker("Ship Track Vectors", selection: $s.shipVectorMin) {
+                    Toggle("Track Vector", isOn: $s.shipVectorOn)
+                    Picker("Track Vector Length", selection: $s.shipVectorMin) {
                         ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
                     }
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
@@ -175,13 +173,20 @@ struct SettingsView: View {
                     }
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
+                    // Last, so Breadcrumbs right below is seen changing its name (Sam)
+                    Toggle(isOn: $s.glutenFree) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Gluten-Free")
+                            Text("Gluten-Free Breadcrumbs").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
 
-                Section("Breadcrumbs") {
+                Section(s.glutenFree ? "Gluten-Free Breadcrumbs" : "Breadcrumbs") {     // the title too (Sam)
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(settings.heliCrumbsName)
@@ -220,21 +225,32 @@ struct SettingsView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Aviation Waypoints")
-                            Text(s.waypoints == .lanes ? "Within 1.5 nm of a Shipping Lane" : "Over Water, Islands and the Shore")
+                            Text(s.waypoints == .lanes ? "Within 1.5 nm of a Shipping Lane" : "Over Water, Islands and Shoreline")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle("Shipping Lanes", isOn: $s.showLanes)
-                    Toggle(isOn: $s.showRupertRoutes) {
+                    Toggle(isOn: $s.showLanes) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Prince Rupert Ship Routes")
-                            Text("From Real Ship Tracks").font(.footnote).foregroundStyle(.secondary)
+                            Text("Shipping Lanes")
+                            Text("South Coast Shipping Lanes").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showCorridor) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Mid-Channel Corridor")
-                            Text("NTS to Kitimat").font(.footnote).foregroundStyle(.secondary)
+                            Text("Recommended Gas Carrier Route, NTS to Kitimat · One Ship at a Time in Shaded Areas").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showRupertRoutes) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Prince Rupert Common Ship Routes")
+                            Text("From Real Ship Tracks").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showPilotStations) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pilot Stations")
+                            Text("Boat and Helicopter Boarding · Tap for Direct-To · NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showSeamarks) {
@@ -243,17 +259,16 @@ struct SettingsView: View {
                             Text("Also Marinas, Anchorages, Rocks and Wrecks").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.showPilotStations) {
+                    Toggle(isOn: $s.showDepth) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Pilot Stations")
-                            Text("NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
+                            Text("Depth Lines")
+                            Text("Light Shading < 50 m · Dark Shading < 20 m").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle("Depth Lines", isOn: $s.showDepth)
                     Toggle(isOn: $s.bigMapText) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Bigger Map Text")
-                            Text("Distance Rings and Measuring").font(.footnote).foregroundStyle(.secondary)
+                            Text("Distance Rings and Measuring Tool").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 } header: { Text("Map") }
@@ -284,43 +299,6 @@ struct SettingsView: View {
                     }
                 } header: { Text("Weather") } footer: { Text("From Environment Canada, airports from the U.S. Aviation Weather Center, over the internet.") }
 
-                Section("gPad") {
-                    Toggle(isOn: $s.scratchpadOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("gPad")
-                            Text("Scratchpad for Gus · Adds a Pencil to the Map").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $s.flightTimerOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Flight Timer and Log")
-                            Text(s.scratchpadOn ? "Ups, Downs, Air Time and Hoists in gPad" : "Requires gPad").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    .disabled(!s.scratchpadOn)
-                }
-
-                Section("Clock") {
-                    Toggle(isOn: $s.clockOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Show Clock")
-                            Text("In the Top Bar, Replaces the Tail Number").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    LabeledContent("Clock Time") {
-                        Picker("Clock Time", selection: $s.clockZulu) {
-                            Text("Local").tag(false)
-                            Text("UTC").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 200)
-                    }
-                    Picker("Clock Format", selection: $s.clock12h) {
-                        Text("24-Hour (14:30)").tag(false)
-                        Text("12-Hour (2:30 PM)").tag(true)
-                    }
-                }
-
                 Section("Display") {
                     LabeledContent("Appearance") {
                         Picker("Appearance", selection: $s.appearance) {
@@ -336,18 +314,57 @@ struct SettingsView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.glutenFree) {
+                    Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Gluten-Free")
-                            Text("Gluten-Free Breadcrumbs").font(.footnote).foregroundStyle(.secondary)
+                            Text("Matt’s Magenta")
+                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
                         }
+                    }
+                    Toggle(isOn: $s.scratchpadOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("gPad")
+                            Text("Scratchpad for Gus · Adds a Pencil to the Map").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.flightTimerOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Flight Timer and Log")
+                            Text(s.scratchpadOn ? "Ups, Downs, Air Time and Hoists in gPad" : "Requires gPad").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!s.scratchpadOn)
+                    Toggle(isOn: $s.clockOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Show Clock")
+                            Text("In the Top Bar, Replaces the Tail Number").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    LabeledContent("Clock Time") {
+                        Picker("Clock Time", selection: $s.clockZulu) {
+                            Text("Local").tag(false)
+                            Text("UTC").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 200)
                     }
                 }
 
                 Section("Units") {
                     Picker("Distance", selection: $s.distanceUnit) { ForEach(DistanceUnit.allCases) { Text($0.title).tag($0) } }
                     Picker("Speed", selection: $s.speedUnit) { ForEach(SpeedUnit.allCases) { Text($0.title).tag($0) } }
+                    Picker(selection: $s.measureSpeed) {
+                        ForEach(AppSettings.measureSpeeds, id: \.self) { Text(s.measureSpeedTitle($0)).tag($0) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Default Measuring Tool Speed")
+                            Text("Used When No Moving Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Picker("Time to Target", selection: $s.timeFormat) { ForEach(TimeFormat.allCases) { Text($0.title).tag($0) } }
+                    Picker("Clock Format", selection: $s.clock12h) {
+                        Text("24-Hour (14:30)").tag(false)
+                        Text("12-Hour (2:30 PM)").tag(true)
+                    }
                     Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
                 }
 
@@ -418,15 +435,6 @@ struct SettingsView: View {
                     Text("Export makes a small file you can AirDrop, text or email. Opening it with Import gives that iPad the same settings. Saved times, recent ships and API keys are not included.")
                 }
 
-                Section("Testing") {
-                    Toggle(isOn: $s.demoMode) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Demo Flight")
-                            Text("Flies a 90 kn Loop From YVR Instead of Using GPS").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
                 Section {
                     RestoreDefaultsButton {
                         settings.restoreDefaults()
@@ -437,9 +445,20 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Ship Hunter 10,000", value: "Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
-                                   " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
-                } header: { Text("About") } footer: { Text(Chart.credits) }
+                    LabeledContent("Ship Hunter 10,000") {
+                        HStack(spacing: 12) {
+                            Text("Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
+                                 " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
+                            // The credits, on the same page as from the map's info button (Sam)
+                            Button { store.showDataSources = true } label: {
+                                Image(systemName: "info.circle").font(.system(size: 22)).foregroundStyle(Color(hex: "#0A7CFF"))
+                                    .contentShape(Rectangle().inset(by: -11))
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Data Sources")
+                        }
+                    }
+                } header: { Text("About") }
             }
             .navigationTitle("Settings")
             .modifier(PageWidth())
@@ -490,7 +509,7 @@ struct SettingsView: View {
     /// One short line in everyday iOS wording (Sam): the switch shows on or off, so this only says what it costs or needs.
     private var backgroundText: String {
         if settings.backgroundOn {
-            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter AIS or \(settings.heliCrumbsName)" }
+            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter Live AIS or \(settings.heliCrumbsName)" }
             if !store.locationAllowed { return "Requires Location Access in iPad Settings" }
         }
         return "May Reduce Battery Life"
@@ -500,9 +519,27 @@ struct SettingsView: View {
         switch store.receiverState {
         case .off: return "Off"
         case .connecting: return "Connecting…"
-        case .connected: return "Connected"
+        case .connected:     // with its ships, like Cellular AIS (Sam): the same count as the Live button and Diagnostics
+            let n = store.count(.ais)
+            return "Connected · \(n) \(n == 1 ? "Ship" : "Ships")"
         case .failed(let why): return "Not Connected · \(why)"
         }
+    }
+}
+
+/// A name and its number in a small grey capsule.
+private struct CountBubble: View {
+    let name: String
+    let count: Int
+
+    var body: some View {
+        Text("\(name) \(count.formatted())")
+            .font(.system(size: 15, weight: .medium).monospacedDigit())
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4)
+            .background(Color.primary.opacity(0.12), in: Capsule())
     }
 }
 
@@ -553,6 +590,25 @@ private struct RestoreDefaultsButton: View {
     private func show(_ next: Step) {
         step = next
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if step == next { step = .idle } }
+    }
+}
+
+/// Settings › Receiver › AIS Connections: how the app reaches the Ship Hunter and the internet's ships, on a page of their own (Sam).
+struct ConnectionsView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        Form {
+            NavigationLink { ConnectionView() } label: {
+                LabeledContent("Ship Hunter Connection",
+                               value: settings.rxProtocol.title + " · " + (settings.rxProtocol == .tcp ? "\(settings.rxHost) : \(settings.rxPort)" : "Port \(settings.rxPort)"))
+            }
+            NavigationLink { CellSourceView() } label: {
+                LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
+            }
+        }
+        .navigationTitle("AIS Connections")
+        .modifier(PageWidth())
     }
 }
 

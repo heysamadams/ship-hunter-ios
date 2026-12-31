@@ -15,7 +15,6 @@ struct ShipListView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var search = ""
     @State private var sort: ShipSort = .distance
-    @State private var hiddenInList = Set<ShipType>()
     @State private var showTypes = false
     @State private var showHidden = false     // the matches of this search whose type is switched off
 
@@ -162,7 +161,7 @@ struct ShipListView: View {
 
             Button { showTypes.toggle() } label: {
                 HStack(spacing: 8) {
-                    Text(hiddenInList.isEmpty ? "All Vessel Types" : "\(ShipType.allCases.count - hiddenInList.count) Vessel Types")
+                    Text(settings.hiddenInList.isEmpty ? "All Vessel Types" : "\(ShipType.allCases.count - settings.hiddenInList.count) Vessel Types")
                         .font(.system(size: 17, weight: .semibold)).foregroundStyle(ink).lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: "#6E737A"))
                 }
@@ -213,16 +212,16 @@ struct ShipListView: View {
             HStack {
                 Text("VESSEL TYPES").font(.system(size: 13, weight: .bold)).tracking(0.8).foregroundStyle(muted)
                 Spacer()
-                Button(hiddenInList.isEmpty ? "Deselect All" : "Select All") {
-                    hiddenInList = hiddenInList.isEmpty ? Set(ShipType.allCases) : []
+                Button(settings.hiddenInList.isEmpty ? "Deselect All" : "Select All") {
+                    settings.hiddenInList = settings.hiddenInList.isEmpty ? Set(ShipType.allCases) : []
                 }
                 .font(.system(size: 15, weight: .bold)).foregroundStyle(Color(hex: "#0A84FF"))
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
             ForEach(ShipType.allCases) { t in
-                let on = !hiddenInList.contains(t)
+                let on = !settings.hiddenInList.contains(t)
                 Button {
-                    if on { hiddenInList.insert(t) } else { hiddenInList.remove(t) }
+                    if on { settings.hiddenInList.insert(t) } else { settings.hiddenInList.remove(t) }
                 } label: {
                     HStack(spacing: 12) {
                         Circle().fill(Color(hex: t.hex)).frame(width: 14, height: 14)
@@ -258,7 +257,7 @@ struct ShipListView: View {
         return q.isEmpty ? [] : PilotStation.all.filter { $0.code.lowercased().hasPrefix(q) || $0.place.lowercased().contains(q) }.sorted { $0.code < $1.code }
     }
     /// Its type is switched off, in Settings or in this page's own list of types.
-    private func typeIsOff(_ s: Ship) -> Bool { settings.hiddenTypes.contains(s.type) || hiddenInList.contains(s.type) }
+    private func typeIsOff(_ s: Ship) -> Bool { settings.hiddenTypes.contains(s.type) || settings.hiddenInList.contains(s.type) }
     private var hiddenMatches: Int { query.isEmpty || showHidden || sort == .recent ? 0 : found.filter(typeIsOff).count }
 
     private var rows: [Ship] {

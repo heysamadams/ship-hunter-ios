@@ -10,13 +10,10 @@ final class FlightTimer {
 
     let log: FlightLog
     private(set) var cooldownStart: Date?
-    @ObservationIgnored private let demo: Bool
 
-    /// Demo Flight has a log of its own that is gone when it's switched off, so made-up flights never end up in the real one.
     init(settings: AppSettings, log: FlightLog? = nil) {
-        demo = settings.demoMode
-        self.log = log ?? FlightLog(settings: settings, file: demo ? nil : FlightLog.savedFile)
-        if !demo { cooldownStart = UserDefaults.standard.object(forKey: "flightCooldown") as? Date }
+        self.log = log ?? FlightLog(settings: settings, file: FlightLog.savedFile)
+        cooldownStart = UserDefaults.standard.object(forKey: "flightCooldown") as? Date
     }
 
     // MARK: - What the row shows
@@ -84,5 +81,5 @@ final class FlightTimer {
         return min(Self.cooldownSeconds, max(0, Int(left.rounded(.up))))
     }
 
-    private func save() { if !demo { UserDefaults.standard.set(cooldownStart, forKey: "flightCooldown") } }
+    private func save() { UserDefaults.standard.set(cooldownStart, forKey: "flightCooldown") }
 }
