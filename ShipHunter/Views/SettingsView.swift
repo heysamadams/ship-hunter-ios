@@ -173,7 +173,7 @@ struct SettingsView: View {
                     }
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
-                    // Last, so its row in Breadcrumbs is seen changing its name right below (Sam)
+                    // Last, so Breadcrumbs right below is seen changing its name (Sam)
                     Toggle(isOn: $s.glutenFree) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Gluten-Free")
@@ -186,7 +186,7 @@ struct SettingsView: View {
                 .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
 
-                Section("Breadcrumbs") {
+                Section(s.glutenFree ? "Gluten-Free Breadcrumbs" : "Breadcrumbs") {     // the title too (Sam)
                     Toggle(isOn: $s.heliTrailOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(settings.heliCrumbsName)
