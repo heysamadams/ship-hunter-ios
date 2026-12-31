@@ -600,10 +600,7 @@ struct WindBadge: View {
         }
     }
 
-    /// Which direction leads in the box, with the other in brackets under it. The arrow on the map is always true (Sam).
-    private static let magneticFirst = false
-
-    /// Where it blows from, then the speeds. Never cut short: all the numbers get smaller together when they don't fit (134).
+    /// Where it blows from in magnetic, with true in brackets under it; the arrow on the map stays true (Sam, 136). Then the speeds. Never cut short: all the numbers get smaller together when they don't fit (134).
     private func wind(_ f: Fmt, _ ink: ReadingInk) -> some View {
         ViewThatFits(in: .horizontal) {
             readings(27, f, ink)
@@ -616,9 +613,8 @@ struct WindBadge: View {
     private func readings(_ size: CGFloat, _ f: Fmt, _ ink: ReadingInk) -> some View {
         let speed = f.groundSpeed(station.speed), gust = station.gust.map { f.groundSpeed($0) }
         let buoy = station.kind == .buoy, magnetic = station.from.map { Nav.toMag($0, at: station.coord) }
-        let first = Self.magneticFirst ? (magnetic, "M") : (station.from, "T"), second = Self.magneticFirst ? (station.from, "T") : (magnetic, "M")
         return HStack(alignment: .top, spacing: 0) {
-            reading("WIND FROM", f.deg(first.0), first.0 == nil ? "" : first.1, second.0.map { "(\(f.deg($0)) \(second.1))" }, ink, size: size).fixedSize()
+            reading("WIND FROM", f.deg(magnetic), magnetic == nil ? "" : "M", station.from.map { "(\(f.deg($0)) T)" }, ink, size: size).fixedSize()
             gap(buoy)
             reading("SPEED", speed.0, speed.1.uppercased(), nil, ink, size: size).fixedSize()
             gap(buoy)
