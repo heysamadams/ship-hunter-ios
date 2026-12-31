@@ -1,12 +1,13 @@
 import Foundation
 import CoreLocation
 
-/// The last reading of one of Environment Canada's weather stations on the B.C. coast: a lighthouse, a buoy or a station on land (Sam).
+/// The last reading of one of Environment Canada's weather stations on the B.C. coast: a lighthouse, a buoy or a station on land (Sam),
+/// or of an airport there.
 /// Directions are true, as published, to match the map (Sam). Speeds are published in km/h and kept in knots.
 struct WindStation: Identifiable, Equatable {
     enum Kind: String, CaseIterable {
-        case lighthouse, buoy, land
-        var title: String { switch self { case .lighthouse: "Lighthouse"; case .buoy: "Buoy"; case .land: "Land Station" } }
+        case lighthouse, buoy, airport, land
+        var title: String { switch self { case .lighthouse: "Lighthouse"; case .buoy: "Buoy"; case .airport: "Airport"; case .land: "Land Station" } }
     }
 
     let id: String
@@ -20,10 +21,11 @@ struct WindStation: Identifiable, Equatable {
     var gust: Double?              // kn
     var waves: Double?             // significant height, m; buoys only
     var keeper: KeeperReport?      // of a staffed lighthouse
+    var airport: AirportReport?    // the whole METAR
     var byKeeper = false           // the wind is the keeper's too: no instrument there
 
     static func == (a: Self, b: Self) -> Bool {
-        a.id == b.id && a.measured == b.measured && a.published == b.published && a.speed == b.speed && a.from == b.from && a.gust == b.gust && a.waves == b.waves && a.keeper == b.keeper
+        a.id == b.id && a.measured == b.measured && a.published == b.published && a.speed == b.speed && a.from == b.from && a.gust == b.gust && a.waves == b.waves && a.keeper == b.keeper && a.airport == b.airport
     }
 
     func age(at now: Date) -> TimeInterval { max(0, now.timeIntervalSince(measured)) }
@@ -43,11 +45,11 @@ struct WindStation: Identifiable, Equatable {
     var band: Int { [10, 20, 28, 34].filter { speed.rounded() >= $0 }.count }
 
     /// Which of two readings of a station to show. The newest, but every few minutes one comes without a direction:
-    /// then the last whole one stays for up to 10 minutes, with its own time.
+    /// then the last whole one stays for up to 10 minutes, with its own time. In a METAR that means variable, so it counts.
     static func pick(_ old: WindStation?, _ new: WindStation) -> WindStation {
         guard let old else { return new }
         if new.measured < old.measured { return old }
-        if new.from == nil, new.speed.rounded() >= 1, old.from != nil, new.measured.timeIntervalSince(old.measured) < 600 { return old }
+        if new.kind != .airport, new.from == nil, new.speed.rounded() >= 1, old.from != nil, new.measured.timeIntervalSince(old.measured) < 600 { return old }
         return new
     }
 }

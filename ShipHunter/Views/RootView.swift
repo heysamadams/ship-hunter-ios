@@ -538,7 +538,12 @@ struct WindBadge: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
 
-    static func size(_ s: WindStation) -> CGSize { CGSize(width: 368, height: s.keeper == nil ? 184 : 296) }
+    static func size(_ s: WindStation) -> CGSize {
+        if let a = s.airport { return CGSize(width: 368, height: 252 + CGFloat(a.lines(metarLetters).count) * 15) }
+        return CGSize(width: 368, height: s.keeper == nil ? 184 : 296)
+    }
+    /// A line of the METAR in the box.
+    private static let metarLetters = 44
 
     /// Below the station, or above it where the ship panel is in the way, and always whole on the open part of the map.
     static func place(_ p: CGPoint, size: CGSize, in open: CGRect) -> CGPoint {
@@ -563,9 +568,10 @@ struct WindBadge: View {
         return VStack(alignment: .leading, spacing: 9) {
             title(ink)
             wind(f, ink)
+            if let a = station.airport { sky(a, ink) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(source(f))
-                Text("Environment Canada")
+                Text(station.kind == .airport ? "NOAA Aviation Weather Center" : "Environment Canada")
             }
             .font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.6)
             if let k = station.keeper {
@@ -584,7 +590,7 @@ struct WindBadge: View {
             StationMark(kind: station.kind).fill(ink.value).frame(width: 27, height: 36).padding(.trailing, 2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(station.name).font(.system(size: 20, weight: .bold)).foregroundStyle(ink.value).lineLimit(1).minimumScaleFactor(0.5)
-                Text(station.kind.title).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label)
+                Text(station.kind == .airport ? "Airport · \(station.id)" : station.kind.title).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(Self.age(station.age(at: store.tick))).font(.system(size: 18, weight: .heavy).monospacedDigit())
@@ -615,7 +621,7 @@ struct WindBadge: View {
         let speed = f.groundSpeed(station.speed), gust = station.gust.map { f.groundSpeed($0) }
         let buoy = station.kind == .buoy, magnetic = station.from.map { Nav.toMag($0, at: station.coord) }
         return HStack(alignment: .top, spacing: 0) {
-            reading("WIND FROM", f.deg(magnetic), magnetic == nil ? "" : "M", station.from.map { "(\(f.deg($0)) T)" }, ink, size: size).fixedSize()
+            reading("WIND FROM", station.airport?.variable == true ? "VRB" : f.deg(magnetic), magnetic == nil ? "" : "M", station.from.map { "(\(f.deg($0)) T)" }, ink, size: size).fixedSize()
             gap(buoy)
             reading("SPEED", speed.0, speed.1.uppercased(), nil, ink, size: size).fixedSize()
             gap(buoy)
@@ -625,6 +631,22 @@ struct WindBadge: View {
                 reading("WAVES", station.waves.map { String(format: "%.1f", $0) } ?? "–", station.waves == nil ? "" : "m", nil, ink, size: size).fixedSize()
             }
         }
+    }
+
+    /// An airport's ceiling, visibility and altimeter, and the METAR they come from as it was sent (Sam).
+    @ViewBuilder private func sky(_ a: AirportReport, _ ink: ReadingInk) -> some View {
+        let ceiling: (String, String) = switch a.ceiling {
+        case .feet(let h): (h.formatted(.number.locale(Locale(identifier: "en_CA"))), "FT")
+        case .clear: ("None", "")
+        case .notReported: ("–", "")
+        }
+        HStack(alignment: .top, spacing: 26) {
+            reading("CEILING", ceiling.0, ceiling.1, nil, ink).fixedSize()
+            reading("VISIBILITY", a.visibility ?? "–", a.visibility == nil ? "" : "SM", nil, ink)
+            reading("ALTIMETER", a.altimeter ?? "–", "", nil, ink).fixedSize()
+        }
+        Text(a.lines(Self.metarLetters).joined(separator: "\n")).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(ink.label)
+            .minimumScaleFactor(0.7)
     }
 
     /// Four readings fill the box, three stand together at its left.
@@ -679,7 +701,7 @@ struct WindBadge: View {
     }
 }
 
-/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy, or a windsock for a station on land.
+/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy, an airport as on aviation charts, or a windsock for a station on land.
 /// Drawn 24 by 32 units.
 struct StationMark: Shape {
     let kind: WindStation.Kind
@@ -713,6 +735,16 @@ struct StationMark: Shape {
                 wave.addQuadCurve(to: CGPoint(x: x + 4.8, y: 28.6), control: CGPoint(x: x + 2.4, y: i % 2 == 0 ? 26 : 31.2))
             }
             stroke(wave)
+        case .airport:
+            // The runway is left open in the circle: its corners run the other way round.
+            let c = CGPoint(x: 12, y: 16)
+            p.addArc(center: c, radius: 8, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
+            p.closeSubpath()
+            let turn = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: 40 * .pi / 180)
+            p.addLines([(-1.5, -5.7), (-1.5, 5.7), (1.5, 5.7), (1.5, -5.7)].map { CGPoint(x: $0.0, y: $0.1).applying(turn) })
+            p.closeSubpath()
+            area([(10.6, 5), (13.4, 5), (13.4, 8.2), (10.6, 8.2)]); area([(10.6, 23.8), (13.4, 23.8), (13.4, 27), (10.6, 27)])
+            area([(1, 14.6), (4.2, 14.6), (4.2, 17.4), (1, 17.4)]); area([(19.8, 14.6), (23, 14.6), (23, 17.4), (19.8, 17.4)])
         case .land:
             line((4.4, 6.6), (4.4, 25.6)); line((1.9, 25.8), (6.9, 25.8))
             area([(6.4, 7.2), (11, 8.2), (11, 15.4), (6.4, 16.4)])

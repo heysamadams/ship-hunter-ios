@@ -760,7 +760,7 @@ final class AppStore {
     /// The weather stations on the map now.
     var windShown: [WindStation] {
         let kinds = settings.weatherKinds
-        return KeeperReport.join(wind.stations, wind.reports, now: tick).filter { kinds.contains($0.kind) }
+        return AirportReport.withoutDoubles(KeeperReport.join(wind.stations, wind.reports, now: tick).filter { kinds.contains($0.kind) }, now: tick)
     }
 
     /// The one whose readings are open. It follows new readings by itself.

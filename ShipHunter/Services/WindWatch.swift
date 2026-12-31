@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// Fetches the wind at the weather stations straight from Environment Canada, about once a minute while the app is on screen.
+/// Fetches the wind at the weather stations straight from Environment Canada, about once a minute while the app is on screen,
+/// and the airports' METARs from the U.S. Aviation Weather Center every 2 minutes (aviationweather.gov/data/api: no key, up to 100 requests a minute).
 /// Their rules (eccc-msc.github.io/open-data): no key, a User-Agent, and no more than about one request a second.
 @MainActor @Observable
 final class WindWatch {
@@ -16,12 +17,13 @@ final class WindWatch {
 
     @ObservationIgnored private var bulletins: Set<String> = []      // the keepers' bulletins already read
     @ObservationIgnored private var bulletinsAsked = Date.distantPast
+    @ObservationIgnored private var airportsAsked = Date.distantPast
 
     /// Only what Settings › Weather shows is fetched. With nothing switched on, or off screen, nothing is.
     func run(_ wanted: Set<WindStation.Kind>) {
         task?.cancel()
         kinds = wanted
-        asked = [:]; newest = nil; hourRead = nil
+        asked = [:]; newest = nil; hourRead = nil; airportsAsked = .distantPast
         guard !wanted.isEmpty else { task = nil; return }
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -41,6 +43,12 @@ final class WindWatch {
         if !kinds.isDisjoint(with: [.lighthouse, .land]) {
             if !(await readShore()) { fine = false }
             if Task.isCancelled { return true }
+        }
+        // A special one is out 1 to 3 minutes after it's measured, the hourly ones about 8. All of them in one answer of about 3 KB.
+        if kinds.contains(.airport), Date().timeIntervalSince(airportsAsked) >= 110 {
+            let (data, _) = await get(AirportReport.url)
+            if Task.isCancelled { return true }
+            if let got = data.flatMap({ try? AirportReport.read($0) }) { take(got); airportsAsked = Date() } else { fine = false }
         }
         if kinds.contains(.buoy) {
             var misses = 0
