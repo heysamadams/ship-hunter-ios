@@ -538,7 +538,7 @@ struct WindBadge: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
 
-    static func size(_ s: WindStation) -> CGSize { CGSize(width: 336, height: s.keeper == nil ? 184 : 296) }
+    static func size(_ s: WindStation) -> CGSize { CGSize(width: 368, height: s.keeper == nil ? 184 : 296) }
 
     /// Below the station, or above it where the ship panel is in the way, and always whole on the open part of the map.
     static func place(_ p: CGPoint, size: CGSize, in open: CGRect) -> CGPoint {
@@ -581,6 +581,7 @@ struct WindBadge: View {
 
     private func title(_ ink: ReadingInk) -> some View {
         HStack(spacing: 8) {
+            StationMark(kind: station.kind).fill(ink.value).frame(width: 26, height: 26).padding(.trailing, 2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(station.name).font(.system(size: 20, weight: .bold)).foregroundStyle(ink.value).lineLimit(1).minimumScaleFactor(0.5)
                 Text(station.kind.title).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label)
@@ -675,6 +676,41 @@ struct WindBadge: View {
             if let below { Text(below).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.label).lineLimit(2) }     // "Light Freezing Drizzle, Fog"
         }
         .lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
+/// What kind of station it is, left of its name (Sam): a lighthouse, a buoy, or a windsock for a station on land. Drawn in a 24-unit square.
+struct StationMark: Shape {
+    let kind: WindStation.Kind
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        func area(_ points: [(CGFloat, CGFloat)]) { p.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }); p.closeSubpath() }
+        func line(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat)) {
+            var l = Path()
+            l.move(to: CGPoint(x: a.0, y: a.1)); l.addLine(to: CGPoint(x: b.0, y: b.1))
+            p.addPath(l.strokedPath(StrokeStyle(lineWidth: 1.8, lineCap: .round)))
+        }
+        switch kind {
+        case .lighthouse:
+            area([(8.6, 5), (12, 1.8), (15.4, 5)])
+            area([(10, 5.9), (14, 5.9), (14, 8.5), (10, 8.5)])
+            area([(8.4, 9.4), (15.6, 9.4), (16, 12.9), (8, 12.9)])
+            area([(7.8, 14.6), (16.2, 14.6), (17.1, 22), (6.9, 22)])
+            line((6, 6.1), (2.6, 4.7)); line((6, 8.1), (2.6, 9.5))
+            line((18, 6.1), (21.4, 4.7)); line((18, 8.1), (21.4, 9.5))
+        case .buoy:
+            p.addEllipse(in: CGRect(x: 10, y: 1.6, width: 4, height: 4))
+            area([(10.9, 6.8), (13.1, 6.8), (16, 14.4), (8, 14.4)])
+            area([(3.6, 15.6), (20.4, 15.6), (18.2, 19), (5.8, 19)])
+            line((3.2, 21.8), (20.8, 21.8))
+        case .land:
+            line((4.4, 2.6), (4.4, 21.6)); line((1.9, 21.8), (6.9, 21.8))
+            area([(6.4, 3.2), (11, 4.2), (11, 11.4), (6.4, 12.4)])
+            area([(12.4, 4.5), (16.4, 5.4), (16.4, 10.2), (12.4, 11.1)])
+            area([(17.8, 5.7), (21.8, 6.5), (21.8, 9.1), (17.8, 9.9)])
+        }
+        return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24)).offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }
 
