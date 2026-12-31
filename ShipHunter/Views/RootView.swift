@@ -298,7 +298,7 @@ struct TopStrip: View {
     /// The icon's colours are the first version's and the prototype's (#E9ECEF at night, #1B2230 by day),
     /// on a glass button as tall as the pills. It is 2 pt wider than it is high: the glass lights its top and bottom edges only,
     /// which made a true square look too tall (Sam).
-    /// While following, the whole button is solid blue with a white icon: a light blue tint was too hard to see at night (pilots, by way of Sam).
+    /// While following, the whole button is blue Liquid Glass, mostly solid, with a white icon (Sam): a light blue tint was too hard to see at night (pilots, by way of Sam).
     private var locateButton: some View {
         let on = store.followMe
         return GlassIconButton(name: "Follow Helicopter", size: size, extraWidth: 2,
