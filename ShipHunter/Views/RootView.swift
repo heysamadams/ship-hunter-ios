@@ -126,7 +126,7 @@ struct MapScreen: View {
                     Spacer()
                 }
 
-                // Above the pencil (Sam), or in the corner when gPad is off.
+                // Small, down in the corner (Sam)
                 VStack {
                     Spacer()
                     HStack {
@@ -134,32 +134,27 @@ struct MapScreen: View {
                         CreditsButton()
                     }
                 }
-                .padding(.trailing, rightCover(geo) + 20)   // its middle over the pencil's
-                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 88 : 16))
+                .padding(.trailing, rightCover(geo) + 14)
+                .padding(.bottom, cover(geo) + 14)
 
-                // Left button stack rides just above the ship panel
+                // The left buttons ride just above the ship panel, with the pencil beside − and the running timer to its right (Sam).
                 VStack {
                     Spacer()
-                    HStack {
+                    HStack(alignment: .bottom, spacing: 12) {
                         // In a low window there is no room for + and − above the pad; pinching still zooms.
                         LeftButtons(showZoom: !(padOpen && geo.size.width > geo.size.height && !sideways(geo)))
-                        Spacer()
+                            .zIndex(1)   // its Day/Night menu opens over the pencil
+                        if settings.scratchpadOn {
+                            HStack(spacing: 12) {
+                                ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
+                                if settings.flightTimerOn { LiveAirTime(timer: store.flightTimer) }
+                            }
+                            .frame(height: LeftButtons.cellHeight)   // its middle level with the middle of −
+                        }
+                        Spacer(minLength: 0)
                     }
                     .padding(.leading, 12)
                     .padding(.bottom, cover(geo) + 16)
-                }
-
-                if settings.scratchpadOn {
-                    VStack {
-                        Spacer()
-                        HStack(spacing: 10) {
-                            Spacer()
-                            if settings.flightTimerOn { LiveAirTime(timer: store.flightTimer) }
-                            ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
-                        }
-                    }
-                    .padding(.trailing, rightCover(geo) + 12)
-                    .padding(.bottom, cover(geo) + 16)   // level with + and − (Sam)
                 }
 
                 if let p = store.clearCrumbsAt {
@@ -827,7 +822,7 @@ struct OrientationButton: View {
     }
 }
 
-/// Round pencil button in the bottom right corner (Sam's pick, 2026-12-22): opens and closes the scratchpad.
+/// Round pencil button on the left beside − (Sam, 2026-12-31; it was in the bottom right corner): opens and closes gPad.
 /// Rides above the ship panel and the pad. Blue while the pad is open.
 struct ScratchpadButton: View {
     let open: Bool
@@ -841,7 +836,7 @@ struct ScratchpadButton: View {
                                       : (scheme == .dark ? .white : Color(hex: "#1C1C1E")))
                 .frame(width: 60, height: 60)
                 .liquidGlass(30)
-                .contentShape(Rectangle().inset(by: -14))
+                .contentShape(Rectangle().inset(by: -6))   // half the way to −, so neither takes the other's taps
         }
         .buttonStyle(.plain)
         .accessibilityLabel(open ? "Close gPad" : "gPad")
@@ -867,7 +862,7 @@ struct LiveAirTime: View {
                         .padding(.horizontal, 16)
                         .frame(height: 40)
                         .liquidGlass(30)
-                        .contentShape(Rectangle().inset(by: -8))   // easier to hit than it looks
+                        .contentShape(Rectangle().inset(by: -6))   // easier to hit than it looks
                 }
                 .buttonStyle(.plain)
                 .clearsTimer(timer, shape: Capsule())
@@ -881,6 +876,7 @@ struct LiveAirTime: View {
 /// Prototype .zoombtns: two Liquid Glass groups (radius 18) of 56×54 buttons with hairline separators:
 /// [Settings gear, map style] and [+, −]. The course line has no button: pilots switched it off by accident (Sam).
 struct LeftButtons: View {
+    static let cellHeight: CGFloat = 54
     var showZoom = true
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
@@ -922,7 +918,7 @@ struct LeftButtons: View {
 
     private func cell<L: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
         Button(action: action) {
-            label().foregroundStyle(ink).frame(width: 56, height: 54).contentShape(Rectangle())
+            label().foregroundStyle(ink).frame(width: 56, height: Self.cellHeight).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -1062,10 +1058,10 @@ struct CreditsButton: View {
                     .transition(.opacity)
             }
             Button { store.showDataSources = true } label: {
-                Image(systemName: "info").font(.system(size: 18, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .liquidGlass(22)
-                    .contentShape(Circle())
+                Image(systemName: "info").font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 22)
+                    .liquidGlass(11)
+                    .contentShape(Rectangle().inset(by: -11))   // small to look at (Sam), still 44 points to tap
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Data Sources")
