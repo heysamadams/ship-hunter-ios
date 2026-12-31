@@ -70,7 +70,7 @@ final class AppStore {
     }
     var showDataSources = false
     var cellFeedName: String { "Raw AIS" }
-    var rxDiag = RxDiag()            // receiver (Pico) counters for Settings → Ship Hunter Connection → Diagnostics
+    var rxDiag = RxDiag()            // receiver (Pico) counters for Settings → AIS Connections → Ship Hunter Connection → Diagnostics
     var cellDiag = CellDiag()        // copied from the stream once a second for the Diagnostics page
     var cellStreamLimit = 0          // streams the token allows at once (from Open Waters' welcome), 0 = unknown
     var cellAreaLimit = 0.0          // square degrees the token allows

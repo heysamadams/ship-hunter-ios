@@ -67,13 +67,9 @@ struct SettingsView: View {
                 Section {
                     Toggle(isOn: $s.aisOn) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Hunter AIS")
+                            Text("Ship Hunter Live AIS")
                             Text(s.aisOn ? statusText : "Off · Using CELL Only").font(.footnote).foregroundStyle(.secondary)
                         }
-                    }
-                    NavigationLink { ConnectionView() } label: {
-                        LabeledContent("Ship Hunter Connection",
-                                       value: s.rxProtocol.title + " · " + (s.rxProtocol == .tcp ? "\(s.rxHost) : \(s.rxPort)" : "Port \(s.rxPort)"))
                     }
                     Toggle(isOn: $s.cellOn) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -81,9 +77,7 @@ struct SettingsView: View {
                             Text(store.cellStatus).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    NavigationLink { CellSourceView() } label: {
-                        LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
-                    }
+                    NavigationLink("AIS Connections") { ConnectionsView() }
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
@@ -489,7 +483,7 @@ struct SettingsView: View {
     /// One short line in everyday iOS wording (Sam): the switch shows on or off, so this only says what it costs or needs.
     private var backgroundText: String {
         if settings.backgroundOn {
-            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter AIS or \(settings.heliCrumbsName)" }
+            if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter Live AIS or \(settings.heliCrumbsName)" }
             if !store.locationAllowed { return "Requires Location Access in iPad Settings" }
         }
         return "May Reduce Battery Life"
@@ -552,6 +546,25 @@ private struct RestoreDefaultsButton: View {
     private func show(_ next: Step) {
         step = next
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if step == next { step = .idle } }
+    }
+}
+
+/// Settings › Receiver › AIS Connections: how the app reaches the Ship Hunter and the internet's ships, on a page of their own (Sam).
+struct ConnectionsView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        Form {
+            NavigationLink { ConnectionView() } label: {
+                LabeledContent("Ship Hunter Connection",
+                               value: settings.rxProtocol.title + " · " + (settings.rxProtocol == .tcp ? "\(settings.rxHost) : \(settings.rxPort)" : "Port \(settings.rxPort)"))
+            }
+            NavigationLink { CellSourceView() } label: {
+                LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
+            }
+        }
+        .navigationTitle("AIS Connections")
+        .modifier(PageWidth())
     }
 }
 
