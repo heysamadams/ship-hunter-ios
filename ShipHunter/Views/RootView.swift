@@ -1355,6 +1355,8 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.showDepth) { _, _ in store.map.applyLayerToggles() }
             .onChange(of: settings.hiddenTypes) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.shipVectorMin) { _, _ in store.map.refreshShips() }
+            .onChange(of: settings.shipVectorOn) { _, _ in store.map.refreshShips() }
+            .onChange(of: settings.selectedVectorOn) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.selectedVectorMin) { _, _ in store.map.refreshShips() }
     }
 }

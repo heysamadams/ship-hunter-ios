@@ -26,18 +26,29 @@ final class AppSettings {
     var waypoints: WaypointChoice { didSet { d.set(waypoints.rawValue, forKey: "wayptset") } }
     var showShipNames: Bool { didSet { d.set(showShipNames, forKey: "labels") } }
     var bigShipNames: Bool { didSet { d.set(bigShipNames, forKey: "bignames") } }
-    /// How far ahead the ships' track vectors reach, in minutes: SEAiq's own choices (Sam). 0 = off, 1440 = 1 day.
-    static let shipVectorChoices = [0, 1, 3, 6, 12, 60, 1440]
-    var shipVectorMin: Int { didSet { d.set(shipVectorMin, forKey: "shipvec") } }
+    /// How far ahead the ships' track vectors reach, in minutes: SEAiq's own choices (Sam). 1440 = 1 day.
+    static let shipVectorChoices = [1, 3, 6, 12, 60, 1440]
+    /// A switch and a length, like the helicopter's (Sam).
+    var shipVectorOn: Bool { didSet { saveVectors() } }
+    var shipVectorMin: Int { didSet { saveVectors() } }
     /// The selected ship's own length, or the same as all ships (Sam).
     static let sameAsAllShips = -1
-    var selectedVectorMin: Int { didSet { d.set(selectedVectorMin, forKey: "selvec") } }
+    var selectedVectorOn: Bool { didSet { saveVectors() } }
+    var selectedVectorMin: Int { didSet { saveVectors() } }
+    /// 0 is off, as in build 44, so its settings carry over. The length is kept apart, for when the switch goes on again.
+    private func saveVectors() {
+        d.set(shipVectorOn ? shipVectorMin : 0, forKey: "shipvec"); d.set(shipVectorMin, forKey: "shipveclen")
+        d.set(selectedVectorOn ? selectedVectorMin : 0, forKey: "selvec"); d.set(selectedVectorMin, forKey: "selveclen")
+    }
     /// The length a ship is drawn with, in minutes; 0 = no vector.
-    func vectorMinutes(selected: Bool) -> Int { selected && selectedVectorMin != Self.sameAsAllShips ? selectedVectorMin : shipVectorMin }
+    func vectorMinutes(selected: Bool) -> Int {
+        if selected && !selectedVectorOn { return 0 }
+        if selected && selectedVectorMin != Self.sameAsAllShips { return selectedVectorMin }
+        return shipVectorOn ? shipVectorMin : 0
+    }
     static func vectorTitle(_ min: Int) -> String {
         switch min {
         case sameAsAllShips: "Same as All Ships"
-        case 0: "Off"
         case 1440: "1 Day"
         default: "\(min) min"
         }
@@ -137,7 +148,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "shipveclen", "selvec", "selveclen", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -178,7 +189,8 @@ final class AppSettings {
         hiddenTypes = fresh.hiddenTypes; showLanes = fresh.showLanes; showRupertRoutes = fresh.showRupertRoutes; showCorridor = fresh.showCorridor; showSeamarks = fresh.showSeamarks
         showPilotStations = fresh.showPilotStations; showAirspace = fresh.showAirspace
         waypoints = fresh.waypoints
-        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorMin = fresh.shipVectorMin; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
+        showShipNames = fresh.showShipNames; bigShipNames = fresh.bigShipNames; shipVectorOn = fresh.shipVectorOn; shipVectorMin = fresh.shipVectorMin
+        selectedVectorOn = fresh.selectedVectorOn; selectedVectorMin = fresh.selectedVectorMin; bigMapText = fresh.bigMapText; showDepth = fresh.showDepth
         showWeather = fresh.showWeather; weatherLighthouses = fresh.weatherLighthouses; weatherBuoys = fresh.weatherBuoys; weatherAirports = fresh.weatherAirports; weatherLand = fresh.weatherLand; weatherColours = fresh.weatherColours
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
@@ -221,8 +233,11 @@ final class AppSettings {
         showShipNames = b("labels", true)
         bigShipNames = b("bignames", false)
         let vec = i("shipvec", 6), selVec = i("selvec", Self.sameAsAllShips)     // 6 minutes is what it always was
-        shipVectorMin = Self.shipVectorChoices.contains(vec) ? vec : 6
-        selectedVectorMin = Self.shipVectorChoices.contains(selVec) ? selVec : Self.sameAsAllShips
+        let len = vec == 0 ? i("shipveclen", 6) : vec, selLen = selVec == 0 ? i("selveclen", Self.sameAsAllShips) : selVec
+        shipVectorOn = vec != 0
+        shipVectorMin = Self.shipVectorChoices.contains(len) ? len : 6
+        selectedVectorOn = selVec != 0
+        selectedVectorMin = Self.shipVectorChoices.contains(selLen) ? selLen : Self.sameAsAllShips
         bigMapText = b("bigtext", false)
         for k in ["clf", "cline"] { d.removeObject(forKey: k) }   // the course line could be switched off until build 43; now it always shows (Sam)
         d.removeObject(forKey: "bigpills")   // builds 39 and 40: Bigger Badges could be switched off; now the badges are always bigger (Sam)
