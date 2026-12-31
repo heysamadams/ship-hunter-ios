@@ -319,6 +319,12 @@ struct SettingsView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: $s.glutenFree) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Gluten-Free")
+                            Text("Gluten-Free Breadcrumbs").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 Section("Units") {

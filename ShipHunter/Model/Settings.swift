@@ -93,6 +93,8 @@ final class AppSettings {
     var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
     /// "Matt's Magenta": a thin outline around the Direct-To box in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
+    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner. Changes nothing else.
+    var glutenFree: Bool { didSet { d.set(glutenFree, forKey: "glutenfree") } }
 
     // Selected ship (the bottom panel)
     /// Settings › Selected Ship: the true headings are always there. Off, it shows magnetic only, and a swipe up adds true (Sam).
@@ -132,7 +134,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -181,7 +183,7 @@ final class AppSettings {
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta
+        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta; glutenFree = fresh.glutenFree
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
@@ -251,6 +253,7 @@ final class AppSettings {
         padShowsLog = b("padlog", true)
         d.removeObject(forKey: "padlogfirst")   // build 39: the order of Write and Log could be changed
         mattsMagenta = b("mattmag", false)
+        glutenFree = b("glutenfree", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes
