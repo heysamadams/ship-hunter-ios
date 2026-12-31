@@ -170,27 +170,6 @@ struct SettingsView: View {
                 .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
 
-                Section("Breadcrumbs") {
-                    Toggle(isOn: $s.heliTrailOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Helicopter Breadcrumbs")
-                            Text("Start Above 5 kn, Pause Below 5 kn").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
-                        ForEach([1, 2, 4, 6], id: \.self) { Text($0 == 1 ? "1 Hour" : "\($0) Hours").tag($0) }
-                    }
-                    Toggle(isOn: $s.shipTrailOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ship Breadcrumbs")
-                            Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
-                        ForEach(AppSettings.shipTrailChoices, id: \.self) { Text("\($0) Hours").tag($0) }
-                    }
-                }
-
                 // Not built yet, hidden until it is (Sam): Usual Ship Routes.
                 // Offline Map and Save Area on Screen for Offline Use aren't needed: the whole map is in the app.
                 Section {
@@ -383,6 +362,27 @@ struct SettingsView: View {
                         }
                         .listRowBackground(confirmClear ? SH.red : nil)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    }
+                }
+
+                Section("Breadcrumbs") {
+                    Toggle(isOn: $s.heliTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Helicopter Breadcrumbs")
+                            Text("Start Above 5 kn, Pause Below 5 kn").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Clear Helicopter Breadcrumbs After", selection: $s.heliTrailHours) {
+                        ForEach([1, 2, 4, 6], id: \.self) { Text($0 == 1 ? "1 Hour" : "\($0) Hours").tag($0) }
+                    }
+                    Toggle(isOn: $s.shipTrailOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ship Breadcrumbs")
+                            Text("For the Selected Ship").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Picker("Ship Breadcrumbs Length", selection: $s.trailHours) {
+                        ForEach(AppSettings.shipTrailChoices, id: \.self) { Text("\($0) Hours").tag($0) }
                     }
                 }
 
