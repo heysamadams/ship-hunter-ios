@@ -137,6 +137,19 @@ enum MapImages {
         }
     }
 
+    /// No wind: the weather charts' double circle in place of the arrow and a 0 (Sam). It stands where the speed does, left of the middle.
+    static func windCalm(dark: Bool) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 40, height: 24)).image { _ in
+            let c = CGPoint(x: 12.5, y: 12)
+            func circle(_ r: CGFloat) -> UIBezierPath { UIBezierPath(arcCenter: c, radius: r, startAngle: 0, endAngle: 2 * .pi, clockwise: true) }
+            windEdge(dark).setFill(); circle(9.8).fill()
+            let ink = dark ? UIColor.white : UIColor(hex: "#0B2545")
+            let ring = circle(7.5)
+            ink.setStroke(); ring.lineWidth = 2; ring.stroke()
+            ink.setFill(); circle(3).fill()
+        }
+    }
+
     private static func windEdge(_ dark: Bool) -> UIColor { dark ? UIColor(hex: "#0B0D10") : .white }
 
     /// The wind speed beside the arrow.
