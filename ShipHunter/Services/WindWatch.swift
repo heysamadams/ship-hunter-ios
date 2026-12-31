@@ -11,7 +11,8 @@ final class WindWatch {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var kinds: Set<WindStation.Kind> = []
     @ObservationIgnored private var asked: [String: Date] = [:]      // when each buoy was last asked for older readings too
-    @ObservationIgnored private var hourRead: Date?                  // when the last hour's readings were fetched along
+    @ObservationIgnored private var newest: Date?                    // when the newest reading fetched so far was published; nil = start with a full picture
+    @ObservationIgnored private var hourRead: Date?                  // when the hour's readings were last fetched along
 
     @ObservationIgnored private var bulletins: Set<String> = []      // the keepers' bulletins already read
     @ObservationIgnored private var bulletinsAsked = Date.distantPast
@@ -20,7 +21,7 @@ final class WindWatch {
     func run(_ wanted: Set<WindStation.Kind>) {
         task?.cancel()
         kinds = wanted
-        asked = [:]; hourRead = nil
+        asked = [:]; newest = nil; hourRead = nil
         guard !wanted.isEmpty else { task = nil; return }
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -38,19 +39,8 @@ final class WindWatch {
     private func round() async -> Bool {
         var fine = true
         if !kinds.isDisjoint(with: [.lighthouse, .land]) {
-            let now = Date(), hour = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
-            func iso(_ d: Date) -> String { ISO8601DateFormatter().string(from: d) }
-            // The stations that report every minute, or every quarter of an hour, and then the hourly ones, which all measure on the hour.
-            var spans = [iso(now.addingTimeInterval(-600)) + "/.."]
-            if hourRead == nil { spans.append(iso(hour.addingTimeInterval(-3600))) }
-            if hourRead.map({ $0 < hour.addingTimeInterval(1800) }) ?? true { spans.append(iso(hour)) }
-            var all = true
-            for s in spans {
-                if let got = await shore(s) { take(got) } else { all = false }
-                await pause()
-                if Task.isCancelled { return true }
-            }
-            if all { hourRead = now } else { fine = false }
+            if !(await readShore()) { fine = false }
+            if Task.isCancelled { return true }
         }
         if kinds.contains(.buoy) {
             var misses = 0
@@ -74,6 +64,43 @@ final class WindWatch {
             if await readKeepers() { bulletinsAsked = Date() } else { fine = false }
         }
         return fine
+    }
+
+    /// The lighthouses and stations on land. First a full picture. Then every minute only what was published last, in one small answer:
+    /// some stations report every minute, most once an hour on the hour, out up to 20 minutes later.
+    private func readShore() async -> Bool {
+        let now = Date(), hour = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
+        func iso(_ d: Date) -> String { ISO8601DateFormatter().string(from: d) }
+        let since = iso(now.addingTimeInterval(-WindStation.goneAfter)) + "/.."
+        // Off for more than 10 minutes, by the signal: start again.
+        if let last = newest, now.timeIntervalSince(last) < 600 {
+            guard var got = await shore(since, newest: 80) else { return false }
+            // More came out than fits in there: ask again for enough.
+            if got.count >= 80, let first = got.published?.lowerBound, first > last.addingTimeInterval(-30) {
+                await pause()
+                guard let more = await shore(since, newest: 600) else { return false }
+                got = more
+            }
+            take(got.stations)
+            newest = max(last, got.published?.upperBound ?? last)
+            // Once an hour, when they are all out, the whole hour again, so a reading that slipped through isn't missed for long.
+            if let read = hourRead, read < hour.addingTimeInterval(1500), now >= hour.addingTimeInterval(1500) {
+                await pause()
+                guard let all = await shore(iso(hour)) else { return false }
+                take(all.stations); hourRead = now
+            }
+            return true
+        }
+        var last: Date?
+        for span in [iso(now.addingTimeInterval(-600)) + "/..", iso(hour.addingTimeInterval(-3600)), iso(hour)] {
+            guard let got = await shore(span) else { return false }
+            take(got.stations)
+            if let p = got.published?.upperBound { last = max(last ?? p, p) }
+            await pause()
+            if Task.isCancelled { return true }
+        }
+        newest = last; hourRead = now
+        return true
     }
 
     /// The lighthouse keepers' reports. New ones come every three hours or so, and special ones in between when the weather turns:
@@ -113,12 +140,15 @@ final class WindWatch {
 
     private func pause() async { try? await Task.sleep(for: .seconds(1)) }
 
-    private func shore(_ span: String) async -> [WindStation]? {
+    /// The readings measured in a span of time; with `newest`, only that many, the last ones published.
+    private func shore(_ span: String, newest: Int? = nil) async -> WindStation.Answer? {
         var u = URLComponents(string: "https://api.weather.gc.ca/collections/swob-realtime/items")!
-        u.queryItems = [("f", "json"), ("limit", "2000"), ("bbox", "-137,48,-122,55.5"), ("data_pvdr-value", "MSC"), ("datetime", span),
-                        ("properties", WindStation.shoreFields.joined(separator: ","))].map { URLQueryItem(name: $0.0, value: $0.1) }
+        var ask = [("f", "json"), ("limit", String(newest ?? 2000)), ("bbox", "-137,48,-122,55.5"), ("data_pvdr-value", "MSC"), ("datetime", span),
+                   ("properties", WindStation.shoreFields.joined(separator: ","))]
+        if newest != nil { ask.append(("sortby", "-processed_date_tm")) }
+        u.queryItems = ask.map { URLQueryItem(name: $0.0, value: $0.1) }
         guard let url = u.url, let data = await get(url).data else { return nil }
-        return await Task.detached { try? WindStation.shore(data) }.value     // hundreds of readings: not on the main thread
+        return await Task.detached { try? WindStation.answer(data) }.value     // hundreds of readings: not on the main thread
     }
 
     /// No data with `ok`: the server answered that there is no such reading, yet.

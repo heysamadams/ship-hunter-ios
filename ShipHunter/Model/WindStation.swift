@@ -34,8 +34,10 @@ struct WindStation: Identifiable, Equatable {
     func isOld(at now: Date) -> Bool { age(at: now) > Self.oldAfter }
     func isGone(at now: Date) -> Bool { age(at: now) > Self.goneAfter }
 
+    var isCalm: Bool { speed.rounded() < 1 }
+
     /// The way the arrow points: where the wind blows to. None in a calm, or when the station gives no direction.
-    var arrow: Double? { speed.rounded() < 1 ? nil : from.map { Nav.norm($0 + 180) } }
+    var arrow: Double? { isCalm ? nil : from.map { Nav.norm($0 + 180) } }
 
     /// Settings › Weather › Coloured Wind Speed: 0 under 10 kn, 1 from 10, 2 from 20, 3 from 28, 4 from 34 (gale).
     var band: Int { [10, 20, 28, 34].filter { speed.rounded() >= $0 }.count }
@@ -72,8 +74,13 @@ extension WindStation {
     static let shoreFields = ["stn_nam-value", "tc_id-value", "obs_date_tm", "processed_date_tm"] +
         ["avg_wnd_spd_10m_pst10mts", "avg_wnd_dir_10m_pst10mts", "max_wnd_spd_10m_pst10mts"].flatMap { [$0, $0 + "-qa"] } + ["avg_wnd_spd_10m_pst10mts-uom"]
 
-    /// The readings in an answer of api.weather.gc.ca, one a station. Without a wind speed there is nothing to show.
-    static func shore(_ data: Data, now: Date = Date()) throws -> [WindStation] {
+    /// An answer of api.weather.gc.ca: the stations in it, how many readings it held and when those were published.
+    struct Answer { let stations: [WindStation]; let count: Int; let published: ClosedRange<Date>? }
+
+    static func shore(_ data: Data, now: Date = Date()) throws -> [WindStation] { try answer(data, now: now).stations }
+
+    /// One reading a station. Without a wind speed there is nothing to show.
+    static func answer(_ data: Data, now: Date = Date()) throws -> Answer {
         guard let doc = try JSONSerialization.jsonObject(with: data) as? [String: Any], let rows = doc["features"] as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
         let read = rows.compactMap { row -> WindStation? in
             guard let p = row["properties"] as? [String: Any], let c = (row["geometry"] as? [String: Any])?["coordinates"] as? [Double], c.count >= 2,
@@ -93,7 +100,8 @@ extension WindStation {
         }
         var best: [String: WindStation] = [:]
         for r in read.sorted(by: { $0.measured < $1.measured }) { best[r.id] = pick(best[r.id], r) }
-        return Array(best.values)
+        let out = rows.compactMap { (($0["properties"] as? [String: Any])?["processed_date_tm"] as? String).flatMap(time) }
+        return Answer(stations: Array(best.values), count: rows.count, published: out.min().flatMap { a in out.max().map { a...$0 } })
     }
 
     static func time(_ s: String) -> Date? {
