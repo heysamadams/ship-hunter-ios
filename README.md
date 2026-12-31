@@ -132,7 +132,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
     next take-off. Each breadcrumb clears after 1, 2, 4 or 6 hours (4 to start with). To clear them early, tap them on the map, then Clear Breadcrumbs, which shows
     for 5 seconds; in flight they go on from there. A ship near the line wins the tap. Positions the iPad only guesses, as indoors, leave none.
     Stored only on the iPad; switching them off erases them.
-    With Settings › Helicopter › Gluten-Free on they are little crumbs on the map instead of the green line, and the setting and its section are called Gluten-Free Breadcrumbs.
+    With Settings › Helicopter › Gluten-Free on, the setting and its section are called Gluten-Free Breadcrumbs. The line on the map stays the same.
   - Selected ship (light blue), while it's selected: 3, 6, 12, 18 or 24 hours (12 to start with). They start with one Open Waters request per tap
     (a few KB, about 10 for 24 hours), then grow from what the app hears.
     Without internet they only go back to when the app first heard the ship. Kept in memory, not saved.

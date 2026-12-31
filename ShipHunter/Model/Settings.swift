@@ -107,9 +107,9 @@ final class AppSettings {
     var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
     /// "Matt's Magenta": a thin outline around the Direct-To box in the colour of the course line, which runs straight to the ship too.
     var mattsMagenta: Bool { didSet { d.set(mattsMagenta, forKey: "mattmag") } }
-    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner, and the helicopter's breadcrumbs are crumbs.
+    /// "Gluten-Free": a joke (Sam). On, the loading screen has a gluten-free symbol in its bottom right corner, and Breadcrumbs in Settings is called Gluten-Free Breadcrumbs. The map stays the same (Sam).
     var glutenFree: Bool { didSet { d.set(glutenFree, forKey: "glutenfree") } }
-    /// The helicopter's breadcrumbs in Settings. Gluten-Free also turns their line on the map into crumbs (Sam).
+    /// The helicopter's breadcrumbs in Settings.
     var heliCrumbsName: String { glutenFree ? "Gluten-Free Breadcrumbs" : "Helicopter Breadcrumbs" }
 
     // Selected ship (the bottom panel)
