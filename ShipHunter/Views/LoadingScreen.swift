@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The logo on the app icon's blue while the map gets ready (Sam). It looks exactly like the launch screen in ShipHunter-Info.plist,
 /// which iOS shows from the tap until the app draws its first picture, so the two read as one.
-/// Only the gluten-free symbol (Settings › Display, off by default) isn't in that picture: it can't follow a setting.
+/// Only the gluten-free symbol (Settings › Helicopter, off by default) isn't in that picture: it can't follow a setting.
 struct LoadingScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(AppSettings.self) private var settings

@@ -173,6 +173,13 @@ struct SettingsView: View {
                     }
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
+                    // Last, so its row in Breadcrumbs is seen changing its name right below (Sam)
+                    Toggle(isOn: $s.glutenFree) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Gluten-Free")
+                            Text("Gluten-Free Breadcrumbs").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
@@ -327,12 +334,6 @@ struct SettingsView: View {
                     Picker("Clock Format", selection: $s.clock12h) {
                         Text("24-Hour (14:30)").tag(false)
                         Text("12-Hour (2:30 PM)").tag(true)
-                    }
-                    Toggle(isOn: $s.glutenFree) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Gluten-Free")
-                            Text("Gluten-Free Breadcrumbs").font(.footnote).foregroundStyle(.secondary)
-                        }
                     }
                 }
 
