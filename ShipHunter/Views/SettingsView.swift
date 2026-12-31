@@ -78,6 +78,7 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink("AIS Connections") { ConnectionsView() }
+                    LabeledContent("AIS Targets", value: store.liveCount.formatted())     // the same count as the Live button (Sam)
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
@@ -91,7 +92,7 @@ struct SettingsView: View {
                     Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
-                // Selected Ship, Ships and Helicopter start with the same rows in the same order: a switch, then its length or sizes (Sam).
+                // In Selected Ship, Ships and Helicopter a track vector is a switch, then its length (Sam).
                 Section("Selected Ship") {
                     Toggle("Track Vector", isOn: $s.selectedVectorOn)
                     Picker("Track Vector Length", selection: $s.selectedVectorMin) {
@@ -125,12 +126,12 @@ struct SettingsView: View {
 
                 // Every ship on the map. Apart from Map, which got crowded (Sam)
                 Section("Ships") {
+                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
                     Toggle("Track Vector", isOn: $s.shipVectorOn)
                     Picker("Track Vector Length", selection: $s.shipVectorMin) {
                         ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
                     }
-                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
-                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
                     Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
                         ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
@@ -164,14 +165,14 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
+                    Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
                     Toggle("Track Vector", isOn: $s.trackVectorOn)
                     Picker("Track Vector Length", selection: $s.trackVectorNM) {
                         ForEach([1.0, 2, 5, 10, 25, 50], id: \.self) { Text("\(Int($0)) nm").tag($0) }
                     }
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
-                    Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }
-                    Picker("Pan Mode", selection: $s.panMode) { ForEach(PanMode.allCases) { Text($0.title).tag($0) } }
                 }
                 .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
