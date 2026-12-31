@@ -74,7 +74,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.cellOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Cellular AIS")
-                            Text(store.cellStatus).font(.footnote).foregroundStyle(.secondary)
+                            Text("Over the Internet · \(store.cellStatus)").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     NavigationLink("AIS Connections") { ConnectionsView() }
