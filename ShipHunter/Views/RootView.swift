@@ -63,6 +63,9 @@ struct MapScreen: View {
     /// gPad on the right of an iPad on its side: 714 pt on an iPad mini, nearly as wide as upright, so the log keeps all its columns.
     private func padWidth(_ geo: GeometryProxy) -> CGFloat { min(714, (geo.size.width * 0.63).rounded()) }
 
+    /// gPad open in a window that's wider than high, but too small for gPad on the right: little of the map stays open above it.
+    private func lowPad(_ geo: GeometryProxy) -> Bool { padOpen && geo.size.width > geo.size.height && !sideways(geo) }
+
     /// How much of the right of the map gPad covers.
     private func rightCover(_ geo: GeometryProxy) -> CGFloat { padOpen && sideways(geo) ? padWidth(geo) : 0 }
 
@@ -113,9 +116,15 @@ struct MapScreen: View {
                                 if let why = store.noPosition { NoPositionPill(why: why).transition(.opacity) }
                             }
                             if store.asksTail { WhichHelicopter().transition(.opacity) }
-                            if store.showMarks { SavedTimesPopover().transition(.opacity) }
+                            HStack(alignment: .top, spacing: 12) {
+                                // Side by side where the open map is too low for one above the other.
+                                MapButtons(flat: lowPad(geo) || (rightCover(geo) > 0 && store.asksTail && store.noPosition != nil))
+                                    .zIndex(1)   // its Day/Night menu opens over the saved times
+                                if store.showMarks { SavedTimesPopover().transition(.opacity) }
+                            }
+                            .padding(.top, 8)   // a little more room under the Live button (Sam)
                         }
-                        Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if store.followMe || store.trackUp || store.mapBearing != 0 {
                             OrientationButton()
                         }
@@ -126,7 +135,7 @@ struct MapScreen: View {
                     Spacer()
                 }
 
-                // Above the pencil (Sam), or in the corner when gPad is off.
+                // Small, down in the corner (Sam)
                 VStack {
                     Spacer()
                     HStack {
@@ -134,32 +143,28 @@ struct MapScreen: View {
                         CreditsButton()
                     }
                 }
-                .padding(.trailing, rightCover(geo) + 20)   // its middle over the pencil's
-                .padding(.bottom, cover(geo) + (settings.scratchpadOn ? 88 : 16))
+                .padding(.trailing, rightCover(geo) + 14)
+                .padding(.bottom, cover(geo) + 14)
 
-                // Left button stack rides just above the ship panel
+                // + and − with the pencil under them and the running timer on its right (Sam), just above the ship panel
                 VStack {
                     Spacer()
                     HStack {
-                        // In a low window there is no room for + and − above the pad; pinching still zooms.
-                        LeftButtons(showZoom: !(padOpen && geo.size.width > geo.size.height && !sideways(geo)))
-                        Spacer()
+                        VStack(alignment: .leading, spacing: 12) {
+                            // In a low window there is no room for + and − above the pad; pinching still zooms.
+                            if !lowPad(geo) { ZoomButtons() }
+                            if settings.scratchpadOn {
+                                HStack(spacing: 12) {
+                                    ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
+                                    if settings.flightTimerOn { LiveAirTime(timer: store.flightTimer) }
+                                }
+                                .frame(height: MapCell.height)   // keeps its height when the timer comes and goes
+                            }
+                        }
+                        Spacer(minLength: 0)
                     }
                     .padding(.leading, 12)
                     .padding(.bottom, cover(geo) + 16)
-                }
-
-                if settings.scratchpadOn {
-                    VStack {
-                        Spacer()
-                        HStack(spacing: 10) {
-                            Spacer()
-                            if settings.flightTimerOn { LiveAirTime(timer: store.flightTimer) }
-                            ScratchpadButton(open: padOpen) { setPad(!padOpen, geo) }
-                        }
-                    }
-                    .padding(.trailing, rightCover(geo) + 12)
-                    .padding(.bottom, cover(geo) + 16)   // level with + and − (Sam)
                 }
 
                 if let p = store.clearCrumbsAt {
@@ -827,7 +832,7 @@ struct OrientationButton: View {
     }
 }
 
-/// Round pencil button in the bottom right corner (Sam's pick, 2026-12-22): opens and closes the scratchpad.
+/// Pencil button on the left under + and − (Sam, 2026-12-31), in their size and shape: opens and closes gPad.
 /// Rides above the ship panel and the pad. Blue while the pad is open.
 struct ScratchpadButton: View {
     let open: Bool
@@ -839,9 +844,9 @@ struct ScratchpadButton: View {
             Icon24(.pencil)
                 .foregroundStyle(open ? (scheme == .dark ? SH.blueNight : Color(hex: "#007AFF"))
                                       : (scheme == .dark ? .white : Color(hex: "#1C1C1E")))
-                .frame(width: 60, height: 60)
-                .liquidGlass(30)
-                .contentShape(Rectangle().inset(by: -14))
+                .frame(width: 56, height: MapCell.height)
+                .liquidGlass(18)
+                .contentShape(Rectangle().inset(by: -6))   // half the way to −, so neither takes the other's taps
         }
         .buttonStyle(.plain)
         .accessibilityLabel(open ? "Close gPad" : "gPad")
@@ -867,7 +872,7 @@ struct LiveAirTime: View {
                         .padding(.horizontal, 16)
                         .frame(height: 40)
                         .liquidGlass(30)
-                        .contentShape(Rectangle().inset(by: -8))   // easier to hit than it looks
+                        .contentShape(Rectangle().inset(by: -6))   // easier to hit than it looks
                 }
                 .buttonStyle(.plain)
                 .clearsTimer(timer, shape: Capsule())
@@ -878,53 +883,70 @@ struct LiveAirTime: View {
     }
 }
 
-/// Prototype .zoombtns: two Liquid Glass groups (radius 18) of 56×54 buttons with hairline separators:
-/// [Settings gear, map style] and [+, −]. The course line has no button: pilots switched it off by accident (Sam).
-struct LeftButtons: View {
-    var showZoom = true
-    @Environment(AppStore.self) private var store
+/// One 56×54 button of the map's left side.
+struct MapCell<L: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: L
     @Environment(\.colorScheme) private var scheme
 
-    private var ink: Color { scheme == .dark ? .white : Color(hex: "#1C1C1E") }
-    private var sep: Color { scheme == .dark ? Color(red: 235/255, green: 235/255, blue: 245/255).opacity(0.14) : Color(red: 60/255, green: 60/255, blue: 67/255).opacity(0.22) }
-
     var body: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 0) {
-                cell { store.showStyleMenu = false; store.screen = .settings } label: { Icon24(.gear) }
-                line
-                cell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
-            }
-            .liquidGlass(18)
-            .overlay(alignment: .bottomLeading) {
-                if store.showStyleMenu {
-                    // prototype #stylemenu: opens to the right of the column (12 pt gap), bottom level with the map button
-                    StyleMenu { store.showStyleMenu = false }
-                        .fixedSize()
-                        .offset(x: 56 + 12)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomLeading)))
-                }
-            }
-            .animation(.snappy(duration: 0.2), value: store.showStyleMenu)   // a tap on the map closes it too
-
-            if showZoom {
-                VStack(spacing: 0) {
-                    cell { store.map.zoom(by: 1) } label: { Icon24(.plus) }
-                    line
-                    cell { store.map.zoom(by: -1) } label: { Icon24(.minus) }
-                }
-                .liquidGlass(18)
-            }
-        }
-    }
-
-    private var line: some View { Rectangle().fill(sep).frame(width: 56, height: 0.5) }
-
-    private func cell<L: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
         Button(action: action) {
-            label().foregroundStyle(ink).frame(width: 56, height: 54).contentShape(Rectangle())
+            label.foregroundStyle(scheme == .dark ? .white : Color(hex: "#1C1C1E"))
+                .frame(width: 56, height: MapCell<EmptyView>.height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+extension MapCell where L == EmptyView { static var height: CGFloat { 54 } }
+
+/// The hairline between two of them.
+private struct MapCellLine: View {
+    var upright = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Rectangle()
+            .fill(scheme == .dark ? Color(red: 235/255, green: 235/255, blue: 245/255).opacity(0.14) : Color(red: 60/255, green: 60/255, blue: 67/255).opacity(0.22))
+            .frame(width: upright ? 0.5 : 56, height: upright ? MapCell.height : 0.5)
+    }
+}
+
+/// The map style with Settings under it, below the Live button (Sam). The course line has no button: pilots switched it off by accident (Sam).
+struct MapButtons: View {
+    var flat = false
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        let group = flat ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        group {
+            MapCell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
+            MapCellLine(upright: flat)
+            MapCell { store.showStyleMenu = false; store.screen = .settings } label: { Icon24(.gear) }
+        }
+        .liquidGlass(18)
+        .overlay(alignment: .topTrailing) {
+            if store.showStyleMenu {
+                // Opens to the right of the buttons (12 pt gap), its top level with theirs
+                StyleMenu { store.showStyleMenu = false }
+                    .fixedSize()
+                    .alignmentGuide(.trailing) { d in d[.leading] - 12 }
+                    .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading)))
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: store.showStyleMenu)   // a tap on the map closes it too
+    }
+}
+
+struct ZoomButtons: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MapCell { store.map.zoom(by: 1) } label: { Icon24(.plus) }
+            MapCellLine()
+            MapCell { store.map.zoom(by: -1) } label: { Icon24(.minus) }
+        }
+        .liquidGlass(18)
     }
 }
 
@@ -1062,10 +1084,10 @@ struct CreditsButton: View {
                     .transition(.opacity)
             }
             Button { store.showDataSources = true } label: {
-                Image(systemName: "info").font(.system(size: 18, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .liquidGlass(22)
-                    .contentShape(Circle())
+                Image(systemName: "info").font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 22)
+                    .liquidGlass(11)
+                    .contentShape(Rectangle().inset(by: -11))   // small to look at (Sam), still 44 points to tap
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Data Sources")
