@@ -350,7 +350,7 @@ struct SettingsView: View {
                         ForEach(AppSettings.measureSpeeds, id: \.self) { Text(s.measureSpeedTitle($0)).tag($0) }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Measuring Tool Speed")
+                            Text("Default Measuring Tool Speed")
                             Text("Used When No Moving Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
                         }
                     }

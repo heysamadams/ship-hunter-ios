@@ -1250,7 +1250,7 @@ struct DataSourcesView: View {
 /// Two-finger measure, drawn like the prototype's `.meas`: white-cased navy line with a crosshair
 /// and circle at each end, and one label along the line, never upside down:
 /// "← 321°T 305°M | 5.9 nm | 0:36 @10 kn | 140°T 125°M →". Each arrow points at the end its
-/// bearing goes to. Settings › Bigger Map Text puts the distance and time on a line above the bearings. Time uses the selected ship's speed while it moves, else Settings › Units › Measuring Tool Speed (10 kn to start with).
+/// bearing goes to. Settings › Bigger Map Text puts the distance and time on a line above the bearings. Time uses the selected ship's speed while it moves, else Settings › Units › Default Measuring Tool Speed (10 kn to start with).
 struct MeasureOverlay: View {
     struct Layout { var lineAng, ang, v, bl, br, d: Double; var mid: CGPoint; var spText, hm: String }
 
