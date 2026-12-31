@@ -346,6 +346,14 @@ struct SettingsView: View {
                 Section("Units") {
                     Picker("Distance", selection: $s.distanceUnit) { ForEach(DistanceUnit.allCases) { Text($0.title).tag($0) } }
                     Picker("Speed", selection: $s.speedUnit) { ForEach(SpeedUnit.allCases) { Text($0.title).tag($0) } }
+                    Picker(selection: $s.measureSpeed) {
+                        ForEach(AppSettings.measureSpeeds, id: \.self) { Text(s.measureSpeedTitle($0)).tag($0) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Measuring Tool Speed")
+                            Text("Used When No Moving Ship Is Selected").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Picker("Time to Target", selection: $s.timeFormat) { ForEach(TimeFormat.allCases) { Text($0.title).tag($0) } }
                     Picker("Clock Format", selection: $s.clock12h) {
                         Text("24-Hour (14:30)").tag(false)

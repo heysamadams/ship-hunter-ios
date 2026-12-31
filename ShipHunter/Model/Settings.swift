@@ -122,6 +122,10 @@ final class AppSettings {
     // Units
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
     var speedUnit: SpeedUnit { didSet { d.set(speedUnit.rawValue, forKey: "spdu") } }
+    /// Knots the two-finger measure's time is worked out with when no moving ship is selected (Sam). Ships' speeds, then the helicopter's.
+    var measureSpeed: Double { didSet { d.set(measureSpeed, forKey: "measspd") } }
+    static let measureSpeeds: [Double] = [5, 8, 10, 12, 15, 20, 100, 110, 120, 130, 140, 150]
+    func measureSpeedTitle(_ kn: Double) -> String { String(format: "%.0f ", kn * speedUnit.factor) + speedUnit.label }
     var timeFormat: TimeFormat { didSet { d.set(timeFormat.rawValue, forKey: "timeu") } }
     var coordFormat: CoordFormat { didSet { d.set(coordFormat.rawValue, forKey: "coord") } }
     var clock12h: Bool { didSet { d.set(clock12h, forKey: "clkf12") } }
@@ -148,7 +152,7 @@ final class AppSettings {
     var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax2") } }
 
     static let keys = ["hiddenTypes", "listhidden", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "shipveclen", "selvec", "selveclen", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
-                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
+                       "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "measspd", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
@@ -197,7 +201,7 @@ final class AppSettings {
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta; glutenFree = fresh.glutenFree
-        distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
+        distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; measureSpeed = fresh.measureSpeed; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
         cellOn = fresh.cellOn
@@ -274,6 +278,8 @@ final class AppSettings {
         glutenFree = b("glutenfree", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
+        let ms = x("measspd", 10)      // 10 kn is what it always was
+        measureSpeed = Self.measureSpeeds.contains(ms) ? ms : 10
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes
         coordFormat = CoordFormat(rawValue: s("coord", "dms")) ?? .dms
         clock12h = b("clkf12", false)
