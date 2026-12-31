@@ -584,7 +584,9 @@ struct ConnectionsView: View {
             NavigationLink { CellSourceView() } label: {
                 LabeledContent("Cellular AIS Connection", value: "Open Waters · Live")
             }
-            LabeledContent("AIS Targets", value: store.liveCount.formatted())     // the same count as the Live button (Sam)
+            // One count for each source (Sam), the same ones as Targets in their Diagnostics
+            LabeledContent("Live AIS Targets", value: store.count(.ais).formatted())
+            LabeledContent("Cellular AIS Targets", value: store.count(.cell).formatted())
         }
         .navigationTitle("AIS Connections")
         .modifier(PageWidth())
