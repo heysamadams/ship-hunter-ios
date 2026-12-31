@@ -150,10 +150,21 @@ struct SettingsView: View {
                             }
                         }
                     } else {
-                        LabeledContent("Tail Number") {
-                            Picker("Tail Number", selection: Binding(get: { s.tailNumber }, set: { store.pick(tail: $0) })) { ForEach(TailNumber.allCases) { Text($0.rawValue).tag($0) } }
-                                .pickerStyle(.segmented)
-                                .frame(width: 240)
+                        LabeledContent {
+                            Picker("Tail Number", selection: Binding(get: { store.tailChoice },
+                                                                     set: { if let t = $0 { store.pick(tail: t) } else { store.pickTailAutomatically() } })) {
+                                Text("Automatic").tag(TailNumber?.none)
+                                ForEach(TailNumber.allCases) { Text($0.rawValue).tag(TailNumber?.some($0)) }
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(width: 330)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tail Number")
+                                Text(store.tailChoice == nil ? "Now \(s.tailNumber.rawValue) · Set by the Ship Hunter"
+                                     : store.spareHunter ? "For the Spare Ship Hunter" : "Until the App Is Opened Again")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     Picker("Locate", selection: $s.locateMode) { ForEach(LocateMode.allCases) { Text($0.title).tag($0) } }

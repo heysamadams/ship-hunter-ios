@@ -81,7 +81,7 @@ final class AppStore {
 
     /// The tail number the connected hunter gives. Nil without a hunter, or with one that doesn't know its helicopter.
     private(set) var hunterTail: TailNumber?
-    @ObservationIgnored private var tailByHand = false
+    private var tailByHand = false
     /// The connected hunter is the spare one. The app asks once which helicopter it's in, and remembers it, also after a restart,
     /// until another hunter is heard (Sam).
     private(set) var spareHunter = false
@@ -525,12 +525,12 @@ final class AppStore {
     private func hear(alive line: String) {
         if line == TailNumber.spareHunterLine {
             if !spareHunter { spareHunter = true; hunterTail = nil }
-            tailByHand = false
+            if tailByHand { tailByHand = false }     // only when it changes: this comes every 2 s, and Settings follows it
             return
         }
         if let t = TailNumber(hunterLine: line) {
             if hunterTail != t { hunterTail = t }
-            tailByHand = false
+            if tailByHand { tailByHand = false }
             if settings.tailNumber != t { settings.tailNumber = t }
         } else if line == TailNumber.plainHunterLine {
             if !tailByHand, settings.tailNumber != .gtvd { settings.tailNumber = .gtvd }
@@ -547,6 +547,13 @@ final class AppStore {
         settings.tailNumber = t
     }
     func askTailLater() { askLater = true }
+
+    /// What Settings shows as picked. Nil is Automatic (Sam): the hunter decides, and without one the last helicopter stays.
+    var tailChoice: TailNumber? { (spareHunter ? sparePicked : tailByHand) ? settings.tailNumber : nil }
+    /// Back to Automatic without opening the app again. The spare hunter doesn't know its helicopter, so with that one the app asks again.
+    func pickTailAutomatically() {
+        if spareHunter { sparePicked = false; askLater = false } else { tailByHand = false }
+    }
 
     private func addLog(_ src: Source, _ s: Ship, _ r: Report?, raw: String) {
         logCounts[src, default: 0] += 1

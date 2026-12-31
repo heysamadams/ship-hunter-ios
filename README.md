@@ -69,9 +69,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Locate button in the top bar: follow the helicopter in Track Up (Forward or Centred). Panning stops following.
   The compass button switches between Track Up and North Up. On a map turned by hand it goes to North Up first.
 - Everything that floats over the map is Apple's Liquid Glass (iPadOS 26; a drawn look before that): the bars, pills, buttons, pop-ups and gPad.
-- Top bar (always there): tail number, COG (°M, then °T), GS (whole numbers) and the locate button. Settings › Helicopter › Tail Number picks C-GTVV or C-GTVD by hand.
+- Top bar (always there): tail number, COG (°M, then °T), GS (whole numbers) and the locate button. Settings › Helicopter › Tail Number is Automatic, or C-GTVV or C-GTVD by hand. Automatic: the hunter sets it, and without one the last helicopter stays.
   A hunter that gives its tail number (`$PSHOK,GTVV*70` or `$PSHOK,GTVD*62`, over TCP) sets it by itself, and the row then only shows it.
-  The plain `$PSHOK*4F` means C-GTVD, whose Pico can't be changed for now (Sam), so C-GTVV's needs the program with its tail number. A pick by hand wins over the plain one until the app is opened again.
+  The plain `$PSHOK*4F` means C-GTVD, whose Pico can't be changed for now (Sam), so C-GTVV's needs the program with its tail number. A pick by hand wins over the plain one until the app is opened again, or until Automatic is picked; with the spare hunter, Automatic makes the app ask again.
   With the spare hunter (`$PSHOK,SPARE*36`) the app asks once, in a row under the Live button, and remembers the answer until another hunter is heard. It can be changed in Settings at any time.
   With a hunter that sends none of these, it stays as picked.
   Tap the tail number to save a time, hold it to see saved times. Settings › Clock › Show Clock shows the clock there instead.
