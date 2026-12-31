@@ -222,7 +222,7 @@ final class AppStore {
         location.onAuth = { [weak self] in self?.noteLocation($0) }
         noteLocation(location.status)
         applyBackground()
-        if settings.heliTrailOn && !settings.demoMode { heliTrail = FlightTrail(saved: Trail.loadHelicopter()) }
+        if settings.heliTrailOn { heliTrail = FlightTrail(saved: Trail.loadHelicopter()) }
         restartReceiver()
         restartLocation()
         restartCell()
@@ -307,22 +307,12 @@ final class AppStore {
         }
     }
 
-    func restartLocation() { location.start(demo: settings.demoMode) }
+    func restartLocation() { location.start() }
 
     /// Where the map opens until the GPS has a position: where iOS last knew the iPad to be.
-    var lastPlace: CLLocationCoordinate2D? { settings.demoMode ? nil : location.lastPlace }
+    var lastPlace: CLLocationCoordinate2D? { location.lastPlace }
 
     // MARK: - Breadcrumb trails
-
-    /// Demo Flight has its own trail and flight log, so a made-up flight never ends up in the real ones.
-    func demoChanged() {
-        flightTimer = FlightTimer(settings: settings)
-        findLandings()
-        if settings.demoMode { if settings.heliTrailOn { heliTrail.trail.saveHelicopter() }; heliTrail = FlightTrail() }
-        else { heliTrail = settings.heliTrailOn ? FlightTrail(saved: Trail.loadHelicopter()) : FlightTrail() }
-        restartLocation()
-        map.refreshTrails()
-    }
 
     /// Switched off, nothing is recorded and the saved trail is erased.
     func heliTrailChanged() {
@@ -331,11 +321,11 @@ final class AppStore {
         map.refreshTrails()
     }
 
-    /// Clear Breadcrumbs, after a tap on the helicopter's on the map (Sam). Demo Flight clears its own, never the real ones.
+    /// Clear Breadcrumbs, after a tap on the helicopter's on the map (Sam).
     func clearHeliTrail() {
         clearCrumbsAt = nil
         heliTrail.clear()
-        if !settings.demoMode { Trail.eraseHelicopter() }
+        Trail.eraseHelicopter()
         map.refreshTrails()
         showToast("Breadcrumbs Cleared")
     }
@@ -351,7 +341,7 @@ final class AppStore {
 
     private func saveHeliTrail() {
         trailSaved = Date()
-        if settings.heliTrailOn && !settings.demoMode { heliTrail.trail.saveHelicopter() }
+        if settings.heliTrailOn { heliTrail.trail.saveHelicopter() }
     }
 
     private func recordTrail(_ id: Int, _ r: Report?) {
@@ -908,7 +898,6 @@ final class AppStore {
     /// Why there is no helicopter position, for the note beside the Live pill.
     enum NoPosition { case locationOff, noGPS }
     var noPosition: NoPosition? {
-        if settings.demoMode { return nil }
         if locationRefused { return .locationOff }
         return gpsLost || (me == nil && locationAllowed && tick.timeIntervalSince(startedAt) > 20) ? .noGPS : nil
     }

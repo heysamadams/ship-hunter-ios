@@ -287,7 +287,21 @@ struct SettingsView: View {
                     }
                 } header: { Text("Weather") } footer: { Text("From Environment Canada, airports from the U.S. Aviation Weather Center, over the internet.") }
 
-                Section("gPad") {
+                Section("Display") {
+                    LabeledContent("Appearance") {
+                        Picker("Appearance", selection: $s.appearance) {
+                            ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 300)
+                    }
+                    Toggle(isOn: $s.keepScreenOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Keep Screen On")
+                            Text(s.keepScreenOn ? "On · Screen Will Not Go to Sleep" : "Off · Screen May Sleep")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle(isOn: $s.scratchpadOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("gPad")
@@ -301,9 +315,6 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(!s.scratchpadOn)
-                }
-
-                Section("Clock") {
                     Toggle(isOn: $s.clockOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Show Clock")
@@ -321,23 +332,6 @@ struct SettingsView: View {
                     Picker("Clock Format", selection: $s.clock12h) {
                         Text("24-Hour (14:30)").tag(false)
                         Text("12-Hour (2:30 PM)").tag(true)
-                    }
-                }
-
-                Section("Display") {
-                    LabeledContent("Appearance") {
-                        Picker("Appearance", selection: $s.appearance) {
-                            ForEach(Appearance.allCases) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 300)
-                    }
-                    Toggle(isOn: $s.keepScreenOn) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Keep Screen On")
-                            Text(s.keepScreenOn ? "On · Screen Will Not Go to Sleep" : "Off · Screen May Sleep")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
                     }
                     Toggle(isOn: $s.glutenFree) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -421,15 +415,6 @@ struct SettingsView: View {
                     Text("Export makes a small file you can AirDrop, text or email. Opening it with Import gives that iPad the same settings. Saved times, recent ships and API keys are not included.")
                 }
 
-                Section("Testing") {
-                    Toggle(isOn: $s.demoMode) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Demo Flight")
-                            Text("Flies a 90 kn Loop From YVR Instead of Using GPS").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
                 Section {
                     RestoreDefaultsButton {
                         settings.restoreDefaults()
@@ -440,9 +425,20 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Ship Hunter 10,000", value: "Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
-                                   " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
-                } header: { Text("About") } footer: { Text(Chart.credits) }
+                    LabeledContent("Ship Hunter 10,000") {
+                        HStack(spacing: 12) {
+                            Text("Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") +
+                                 " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")")
+                            // The credits, on the same page as from the map's info button (Sam)
+                            Button { store.showDataSources = true } label: {
+                                Image(systemName: "info.circle").font(.system(size: 22)).foregroundStyle(Color(hex: "#0A7CFF"))
+                                    .contentShape(Rectangle().inset(by: -11))
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Data Sources")
+                        }
+                    }
+                } header: { Text("About") }
             }
             .navigationTitle("Settings")
             .modifier(PageWidth())

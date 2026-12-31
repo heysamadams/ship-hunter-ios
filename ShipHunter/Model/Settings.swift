@@ -145,9 +145,6 @@ final class AppSettings {
     var cellMaxAgeMin: Int { didSet { d.set(cellMaxAgeMin, forKey: "cxage") } }
     var cellMaxShips: Int { didSet { d.set(cellMaxShips, forKey: "cxmax2") } }
 
-    // Testing
-    var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
-
     static let keys = ["hiddenTypes", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "shipveclen", "selvec", "selveclen", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
@@ -176,11 +173,10 @@ final class AppSettings {
 
     /// Every setting back to its default. The tail number and API token belong to this iPad and stay, as with an import.
     func restoreDefaults() {
-        demoMode = false
         for k in Self.keys { d.removeObject(forKey: k) }
         reload()
         // Reloading saved each default as if it had been picked here. Clear them again, so later defaults still reach this iPad.
-        for k in Self.keys + ["demo"] { d.removeObject(forKey: k) }
+        for k in Self.keys { d.removeObject(forKey: k) }
     }
 
     /// Takes every value over from what's saved, so the app follows without a restart.
@@ -297,7 +293,7 @@ final class AppSettings {
         // alone (Open Waters, 2026-12-25). New key so iPads on the old 400 move up to 2,000.
         d.removeObject(forKey: "cxmax")
         cellMaxShips = i("cxmax2", 2000)
-        demoMode = b("demo", false)
+        d.removeObject(forKey: "demo")     // Demo Flight, a switch until build 44 (Sam: remove it)
         Ship.oldAfter = Double(oldAfterMin) * 60
     }
 }

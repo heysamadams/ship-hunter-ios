@@ -23,7 +23,6 @@ struct RootView: View {
         .onChange(of: shown, initial: true) { _, now in store.systemDark = now == .dark; store.map.applyAppearance() }
         .modifier(MapSettings())
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
-        .onChange(of: settings.demoMode) { _, _ in store.demoChanged() }
         .modifier(WeatherSettings())
         .modifier(TrailSettings())
         .onChange(of: settings.backgroundOn) { _, _ in store.applyBackground() }
