@@ -1283,7 +1283,7 @@ struct MeasureOverlay: View {
             let big = settings.bigMapText
             let size: CGFloat = big ? 19 : 13
             let small = Font.system(size: big ? 15 : 10, weight: .bold)
-            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, standard: settings.measureSpeed, unit: settings.speedUnit, big: big)
+            let g = Self.layout(m, A, B, sog: store.selected?.report?.sog, standard: Double(settings.measureSpeed), unit: settings.speedUnit, big: big)
             let lineAng = g.lineAng, ang = g.ang, mid = g.mid, v = g.v, bl = g.bl, br = g.br
             let dist = f.dist(g.d), spText = g.spText, hm = g.hm
             let ink = dark ? Color(hex: "#E9ECEF") : Color(hex: "#121C28")

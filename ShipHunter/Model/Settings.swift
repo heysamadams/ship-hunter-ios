@@ -123,9 +123,9 @@ final class AppSettings {
     var distanceUnit: DistanceUnit { didSet { d.set(distanceUnit.rawValue, forKey: "units") } }
     var speedUnit: SpeedUnit { didSet { d.set(speedUnit.rawValue, forKey: "spdu") } }
     /// Knots the two-finger measure's time is worked out with when no moving ship is selected (Sam). Ships' speeds, then the helicopter's.
-    var measureSpeed: Double { didSet { d.set(measureSpeed, forKey: "measspd") } }
-    static let measureSpeeds: [Double] = [5, 8, 10, 12, 15, 20, 100, 110, 120, 130, 140, 150]
-    func measureSpeedTitle(_ kn: Double) -> String { String(format: "%.0f ", kn * speedUnit.factor) + speedUnit.label }
+    var measureSpeed: Int { didSet { d.set(measureSpeed, forKey: "measspd") } }
+    static let measureSpeeds: [Int] = [5, 8, 10, 12, 15, 20, 100, 110, 120, 130, 140, 150]
+    func measureSpeedTitle(_ kn: Int) -> String { String(format: "%.0f ", Double(kn) * speedUnit.factor) + speedUnit.label }
     var timeFormat: TimeFormat { didSet { d.set(timeFormat.rawValue, forKey: "timeu") } }
     var coordFormat: CoordFormat { didSet { d.set(coordFormat.rawValue, forKey: "coord") } }
     var clock12h: Bool { didSet { d.set(clock12h, forKey: "clkf12") } }
@@ -278,7 +278,7 @@ final class AppSettings {
         glutenFree = b("glutenfree", false)
         distanceUnit = DistanceUnit(rawValue: s("units", "nm")) ?? .nm
         speedUnit = SpeedUnit(rawValue: s("spdu", "kn")) ?? .kn
-        let ms = x("measspd", 10)      // 10 kn is what it always was
+        let ms = i("measspd", 10)      // 10 kn is what it always was
         measureSpeed = Self.measureSpeeds.contains(ms) ? ms : 10
         timeFormat = TimeFormat(rawValue: s("timeu", "min")) ?? .minutes
         coordFormat = CoordFormat(rawValue: s("coord", "dms")) ?? .dms
