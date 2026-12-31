@@ -525,7 +525,7 @@ struct WindBadge: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var scheme
 
-    static func size(_ s: WindStation) -> CGSize { CGSize(width: 344, height: s.keeper == nil ? 188 : 300) }
+    static func size(_ s: WindStation) -> CGSize { CGSize(width: 336, height: s.keeper == nil ? 184 : 296) }
 
     /// Below the station, or above it where the ship panel is in the way, and always whole on the open part of the map.
     static func place(_ p: CGPoint, size: CGSize, in open: CGRect) -> CGPoint {
@@ -556,11 +556,11 @@ struct WindBadge: View {
             }
             .font(.system(size: 13, weight: .medium)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.8)
             if let k = station.keeper {
-                Rectangle().fill(ink.muted.opacity(0.35)).frame(height: 1).padding(.trailing, 8)
+                Rectangle().fill(ink.muted.opacity(0.35)).frame(height: 1)
                 keeper(k, f, ink)
             }
         }
-        .padding(.leading, 16).padding(.trailing, 8)
+        .padding(.horizontal, 16)
         .frame(width: Self.size(station).width, height: Self.size(station).height)
         .liquidGlass(22)
         .contentShape(Rectangle())
@@ -575,44 +575,39 @@ struct WindBadge: View {
             Spacer(minLength: 0)
             Text(Self.age(station.age(at: store.tick))).font(.system(size: 18, weight: .heavy).monospacedDigit())
                 .foregroundStyle(station.isOld(at: store.tick) ? Self.old : ink.value).fixedSize()
+                .padding(.horizontal, 11).padding(.vertical, 6)
+                .background(ink.value.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             Button { store.windTap = nil } label: {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(ink.value)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.value)
+                    .frame(width: 34, height: 34).background(ink.value.opacity(0.1), in: Circle())
+                    .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
     }
 
-    /// Where it blows from in magnetic over true, each with its letter in the app's own colours (Sam), then the speeds.
+    /// Where it blows from in true, like the arrow on the map, with magnetic in brackets under it (Sam), then the speeds.
     private func wind(_ f: Fmt, _ ink: ReadingInk) -> some View {
         let speed = f.groundSpeed(station.speed), gust = station.gust.map { f.groundSpeed($0) }
+        let buoy = station.kind == .buoy
         return HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 1) {
-                label("WIND FROM", ink)
-                direction(f.deg(station.from.map { Nav.toMag($0, at: station.coord) }), "M", SH.magBadge, ink)
-                direction(f.deg(station.from), "T", Color(hex: "#14427F"), ink)
-            }
-            .frame(width: 104, alignment: .leading)
+            reading("WIND FROM", f.deg(station.from), station.from == nil ? "" : "T",
+                    station.from.map { "(\(f.deg(Nav.toMag($0, at: station.coord))) M)" }, ink)
+            gap(buoy)
             reading("SPEED", speed.0, speed.1.uppercased(), nil, ink)
+            gap(buoy)
             reading("GUST", gust?.0 ?? "–", gust?.1.uppercased() ?? "", nil, ink)
-            if station.kind == .buoy {
+            if buoy {
+                gap(buoy)
                 reading("WAVES", station.waves.map { String(format: "%.1f", $0) } ?? "–", station.waves == nil ? "" : "m", nil, ink)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func direction(_ value: String, _ letter: String, _ color: Color, _ ink: ReadingInk) -> some View {
-        HStack(spacing: 4) {
-            Text(value).font(.system(size: 24, weight: .heavy).monospacedDigit()).foregroundStyle(ink.value)
-            if value != "–" {
-                Text(letter).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
-                    .background(color, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-            }
-        }
-        .lineLimit(1).fixedSize()
-    }
+    /// Four readings fill the box, three stand together at its left.
+    private func gap(_ fill: Bool) -> some View { Spacer(minLength: 8).frame(maxWidth: fill ? .infinity : 26) }
 
     private func source(_ f: Fmt) -> String {
         if station.byKeeper {
@@ -631,9 +626,9 @@ struct WindBadge: View {
             }
             .font(.system(size: 13, weight: .medium)).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
-                reading("VISIBILITY", k.visibility, "MI", k.weather, ink)
-                reading("SEA", k.seaFeet.map(String.init) ?? "–", k.seaFeet == nil ? "" : "FT", k.sea, ink)
-                reading("SWELL", k.swellFrom ?? "–", "", k.swell, ink)
+                reading("VISIBILITY", k.visibility, "MI", k.weather, ink).frame(maxWidth: .infinity, alignment: .leading)
+                reading("SEA", k.seaFeet.map(String.init) ?? "–", k.seaFeet == nil ? "" : "FT", k.sea, ink).frame(maxWidth: .infinity, alignment: .leading)
+                reading("SWELL", k.swellFrom ?? "–", "", k.swell, ink).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -660,7 +655,6 @@ struct WindBadge: View {
             if let below { Text(below).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.label) }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
