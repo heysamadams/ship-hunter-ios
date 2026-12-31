@@ -302,17 +302,17 @@ struct TopStrip: View {
         .background { PanelGlass(shape: Rectangle()).ignoresSafeArea(edges: .top) }   // up behind the status bar
     }
 
-    /// The icon's colours are the first version's and the prototype's (#E9ECEF at night, #1B2230 by day, blue while following),
+    /// The icon's colours are the first version's and the prototype's (#E9ECEF at night, #1B2230 by day),
     /// on a glass button as tall as the pills. It is 2 pt wider than it is high: the glass lights its top and bottom edges only,
     /// which made a true square look too tall (Sam).
+    /// While following, the whole button is blue Liquid Glass, mostly solid, with a white icon (Sam): a light blue tint was too hard to see at night (pilots, by way of Sam).
     private var locateButton: some View {
         let on = store.followMe
-        let blue = dark ? SH.blueNight : Color(red: 0.039, green: 0.518, blue: 1)
         return GlassIconButton(name: "Follow Helicopter", size: size, extraWidth: 2,
-                               tint: on ? blue.opacity(dark ? 0.16 : 0.10) : nil,
+                               tint: on ? SH.blue : nil,
                                action: { store.locateTapped() }) {
             CrosshairGlyph(side: 30 * size.k)
-                .foregroundStyle(on ? blue : Color(hex: dark ? "#E9ECEF" : "#1B2230"))
+                .foregroundStyle(on ? .white : Color(hex: dark ? "#E9ECEF" : "#1B2230"))
         }
         .frame(width: size.pillHeight)   // the extra width is split over both sides, so the space beside it stays even
     }

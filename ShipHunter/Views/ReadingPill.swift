@@ -249,7 +249,7 @@ struct GlassIconButton<Icon: View>: View {
     let size: ReadingSize
     var round = false        // Apple's standard close button: a 44 pt circle
     var extraWidth: CGFloat = 0
-    var tint: Color? = nil   // a see-through colour over the glass while the button is on
+    var tint: Color? = nil   // colours the glass itself while the button is on, like the flight timer's buttons
     let action: () -> Void
     @ViewBuilder let icon: () -> Icon
 
@@ -259,8 +259,7 @@ struct GlassIconButton<Icon: View>: View {
         Button(action: action) {
             icon()
                 .frame(width: side + extraWidth * size.k, height: side)
-                .background(tint ?? .clear, in: shape)
-                .modifier(PillBody(shape: shape, isButton: true))
+                .modifier(PillBody(shape: shape, tint: tint, isButton: true))
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
