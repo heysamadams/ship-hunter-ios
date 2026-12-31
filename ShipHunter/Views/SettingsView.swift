@@ -766,7 +766,7 @@ struct ReceiverDiagnosticsView: View {
                     sub: "List of NMEA prefixes that weren't recognized")
             }
             Section("AIS") {
-                row("Targets", store.count(.ais).formatted(), sub: "Ships heard in the last 7 minutes")
+                row("Targets", store.count(.ais).formatted(), sub: "Ships heard in the last 10 minutes")
                 row("Idle Time", d.lastReport.map { diagDuration(max(0, now.timeIntervalSince($0))) } ?? "NA", sub: "Time since last AIS message")
                 row("AIS Reports Received", d.reports.formatted())
                 row("Texts", d.texts.formatted(), sub: "Number of AIS texts")
