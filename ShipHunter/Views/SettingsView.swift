@@ -145,19 +145,11 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Depth Lines", isOn: $s.showDepth)
-                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
-                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
-                    Picker("Ship Track Vectors", selection: $s.shipVectorMin) {
-                        ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
-                    }
                     Toggle(isOn: $s.bigMapText) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Bigger Map Text")
                             Text("Distance Rings and Measuring").font(.footnote).foregroundStyle(.secondary)
                         }
-                    }
-                    Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
-                        ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 } header: { Text("Map") }
 
@@ -176,6 +168,18 @@ struct SettingsView: View {
                             Text("From and To")
                             Text("As Entered by the Ship’s Crew · At Anchor, Shows the Anchorage").font(.footnote).foregroundStyle(.secondary)
                         }
+                    }
+                }
+
+                // Every ship on the map. Apart from Map, which got crowded (Sam)
+                Section("Ships") {
+                    Toggle("Ship Names on the Map", isOn: $s.showShipNames)
+                    Toggle("Bigger Ship Names", isOn: $s.bigShipNames).disabled(!s.showShipNames)
+                    Picker("Ship Track Vectors", selection: $s.shipVectorMin) {
+                        ForEach(AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
+                    }
+                    Picker("Mark Ships as Old After", selection: $s.oldAfterMin) {
+                        ForEach([3, 5, 10], id: \.self) { Text("\($0) min").tag($0) }
                     }
                 }
 
@@ -204,13 +208,11 @@ struct SettingsView: View {
                     }
                     Toggle("Distance Rings", isOn: $s.ringsOn)
                     Picker("Distance Ring Sizes", selection: $s.ringSet) { ForEach(RingSet.allCases) { Text($0.title).tag($0) } }
-                    Toggle("Course Line (Button on the Map)", isOn: $s.courseLineFeature)
                 }
                 .onChange(of: s.trackVectorOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.trackVectorNM) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringsOn) { _, _ in store.map.refreshOverlays() }
                 .onChange(of: s.ringSet) { _, _ in store.map.refreshOverlays() }
-                .onChange(of: s.courseLineFeature) { _, _ in store.map.refreshOverlays() }
 
                 Section("Breadcrumbs") {
                     Toggle(isOn: $s.heliTrailOn) {
@@ -257,7 +259,7 @@ struct SettingsView: View {
                     Toggle(isOn: $s.mattsMagenta) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Matt’s Magenta")
-                            Text("Outlines the Direct-To Course in the Color of the Line to the Ship").font(.footnote).foregroundStyle(.secondary)
+                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     LabeledContent("Clock Time") {

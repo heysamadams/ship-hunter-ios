@@ -56,8 +56,6 @@ final class AppSettings {
     var trackVectorNM: Double { didSet { d.set(trackVectorNM, forKey: "ptr") } }
     var ringsOn: Bool { didSet { d.set(ringsOn, forKey: "rings") } }
     var ringSet: RingSet { didSet { d.set(ringSet.rawValue, forKey: "rset") } }
-    var courseLineFeature: Bool { didSet { d.set(courseLineFeature, forKey: "clf") } }
-    var courseLineOn: Bool { didSet { d.set(courseLineOn, forKey: "cline") } }
     // Breadcrumb trails: the helicopter's always, a ship's while it is selected (Sam)
     var shipTrailOn: Bool { didSet { d.set(shipTrailOn, forKey: "trship") } }
     var heliTrailOn: Bool { didSet { d.set(heliTrailOn, forKey: "trheli") } }
@@ -121,7 +119,7 @@ final class AppSettings {
     // Testing
     var demoMode: Bool { didSet { d.set(demoMode, forKey: "demo") } }
 
-    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "clf", "cline", "trship", "trheli", "trhclr", "trhrs",
+    static let keys = ["hiddenTypes", "clktop", "mattmag", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "selvec", "bigtext", "depth", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "timeu", "coord", "clkf12",
                        "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
 
@@ -166,7 +164,7 @@ final class AppSettings {
         showTrueHeadings = fresh.showTrueHeadings; showShipStatus = fresh.showShipStatus; showShipRoute = fresh.showShipRoute
         oldAfterMin = fresh.oldAfterMin
         locateMode = fresh.locateMode; panMode = fresh.panMode; trackVectorOn = fresh.trackVectorOn; trackVectorNM = fresh.trackVectorNM
-        ringsOn = fresh.ringsOn; ringSet = fresh.ringSet; courseLineFeature = fresh.courseLineFeature; courseLineOn = fresh.courseLineOn
+        ringsOn = fresh.ringsOn; ringSet = fresh.ringSet
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
         scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta
@@ -207,6 +205,7 @@ final class AppSettings {
         shipVectorMin = Self.shipVectorChoices.contains(vec) ? vec : 6
         selectedVectorMin = Self.shipVectorChoices.contains(selVec) ? selVec : Self.sameAsAllShips
         bigMapText = b("bigtext", false)
+        for k in ["clf", "cline"] { d.removeObject(forKey: k) }   // the course line could be switched off until build 43; now it always shows (Sam)
         d.removeObject(forKey: "bigpills")   // builds 39 and 40: Bigger Badges could be switched off; now the badges are always bigger (Sam)
         showTrueHeadings = b("northstorm", true)     // on to start with (Sam)
         showShipStatus = b("shipstat", false)
@@ -220,8 +219,6 @@ final class AppSettings {
         trackVectorNM = x("ptr", 5)
         ringsOn = b("rings", true)
         ringSet = RingSet(rawValue: s("rset", "auto")) ?? .auto
-        courseLineFeature = b("clf", true)
-        courseLineOn = b("cline", true)
         shipTrailOn = b("trship", false)     // both breadcrumbs start switched off (Sam)
         heliTrailOn = b("trheli", false)
         trailHours = Self.shipTrailChoices.contains(i("trhrs", 12)) ? i("trhrs", 12) : 12     // 12 to start with (Sam); earlier test builds had 2

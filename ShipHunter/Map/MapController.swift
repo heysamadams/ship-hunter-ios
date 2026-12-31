@@ -106,48 +106,51 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             style.addLayer(l)
         }
 
+        image("src-ais") { MapImages.dot(hex: Source.ais.hex) }
+        image("src-cell") { MapImages.dot(hex: Source.cell.hex) }
+        // Ship track vectors: type colour (prototype), length from Settings
+        func vectors(_ id: String, _ which: String) {
+            let l = MLNLineStyleLayer(identifier: id, source: svec)
+            l.predicate = NSPredicate(format: which)
+            l.lineColor = NSExpression(forKeyPath: "color")
+            l.lineWidth = NSExpression(forConstantValue: 4)
+            l.lineOpacity = NSExpression(forConstantValue: 0.9)
+            l.lineCap = NSExpression(forConstantValue: "round")
+            style.addLayer(l)
+        }
+        func symbols(_ id: String, _ src: MLNShapeSource, _ which: String, image: NSExpression, rotate: Bool = false, offset: CGVector? = nil, fromZoom: Float = 0) {
+            let l = MLNSymbolStyleLayer(identifier: id, source: src)
+            l.predicate = NSPredicate(format: which)
+            configureIcon(l, image: image, rotate: rotate)
+            if let offset { l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: offset)) }
+            l.minimumZoomLevel = fromZoom
+            style.addLayer(l)
+        }
+        let icon = NSExpression(forKeyPath: "icon"), dot = NSExpression(forKeyPath: "src"), oldRing = NSExpression(forConstantValue: "old-ring")
+        // Source dot (prototype .mk .src): 12 pt, white 2 pt edge, blue = AIS (our receiver),
+        // green = CELL; upper right of the ship, hidden when zoomed out past 10.
+        let dotAt = CGVector(dx: 18, dy: -16)
+
+        // All ships but the selected one, which is only ever in `ships`
+        vectors("shipvec", "sel == NO")
+        symbols("parkedLayer", parked, "sel == NO", image: icon, rotate: true, fromZoom: 12)
+        symbols("shipLayer", ships, "sel == NO", image: icon, rotate: true)
+        // Old signal: above the icon and the selected ship's disc, which used to hide it (Sam)
+        symbols("oldring", ships, "old == YES AND sel == NO", image: oldRing)
+        symbols("psrc", parked, "sel == NO", image: dot, offset: dotAt, fromZoom: 12)
+        symbols("ssrc", ships, "sel == NO", image: dot, offset: dotAt, fromZoom: 10)
+
+        // The course line: above the other ships, below the selected one (Sam).
         // Magenta as thick as ForeFlight's route line (6 pt). Black edge 0.8 pt a side, thinner than theirs (Sam)
         style.addLayer(line("courseO", kind: "course", color: .black, width: 7.6, under: false))
         style.addLayer(line("course", kind: "course", color: .shMagenta, width: 6, under: false))
 
-        // Ship track vectors: type colour (prototype), length from Settings
-        let sv = MLNLineStyleLayer(identifier: "shipvec", source: svec)
-        sv.lineColor = NSExpression(forKeyPath: "color")
-        sv.lineWidth = NSExpression(forConstantValue: 4)
-        sv.lineOpacity = NSExpression(forConstantValue: 0.9)
-        sv.lineCap = NSExpression(forConstantValue: "round")
-        style.addLayer(sv)
-
-        // Ships
-        let sel = MLNSymbolStyleLayer(identifier: "selring", source: ships)
-        sel.predicate = NSPredicate(format: "sel == YES")
-        configureIcon(sel, image: NSExpression(forConstantValue: "sel-ring"), rotate: false)
-        style.addLayer(sel)
-
-        for (id, src, minZ) in [("parkedLayer", parked, 12.0), ("shipLayer", ships, 0.0)] {
-            let l = MLNSymbolStyleLayer(identifier: id, source: src)
-            configureIcon(l, image: NSExpression(forKeyPath: "icon"), rotate: true)
-            l.minimumZoomLevel = Float(minZ)
-            style.addLayer(l)
-        }
-
-        // Old signal: above the icon and the selected ship's disc, which used to hide it (Sam)
-        let oldRing = MLNSymbolStyleLayer(identifier: "oldring", source: ships)
-        oldRing.predicate = NSPredicate(format: "old == YES")
-        configureIcon(oldRing, image: NSExpression(forConstantValue: "old-ring"), rotate: false)
-        style.addLayer(oldRing)
-
-        // Source dot (prototype .mk .src): 12 pt, white 2 pt edge, blue = AIS (our receiver),
-        // green = CELL; upper right of the ship, hidden when zoomed out past 10.
-        image("src-ais") { MapImages.dot(hex: Source.ais.hex) }
-        image("src-cell") { MapImages.dot(hex: Source.cell.hex) }
-        for (id, src, minZ) in [("psrc", parked, 12.0), ("ssrc", ships, 10.0)] {
-            let l = MLNSymbolStyleLayer(identifier: id, source: src)
-            configureIcon(l, image: NSExpression(forKeyPath: "src"), rotate: false)
-            l.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 18, dy: -16)))
-            l.minimumZoomLevel = Float(minZ)
-            style.addLayer(l)
-        }
+        // The selected ship, on top of the line
+        vectors("selvec", "sel == YES")
+        symbols("selring", ships, "sel == YES", image: NSExpression(forConstantValue: "sel-ring"))
+        symbols("selship", ships, "sel == YES", image: icon, rotate: true)
+        symbols("seloldring", ships, "old == YES AND sel == YES", image: oldRing)
+        symbols("selsrc", ships, "sel == YES", image: dot, offset: dotAt, fromZoom: 10)
 
         // Distance rings: above the course line and the ship icons (Sam)
         style.addLayer(line("ringsO", kind: "ring", color: .black, width: 3.2, under: true))
@@ -280,7 +283,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     // MARK: - Ships
 
-    /// Settings › Bigger Ship Names.
+    /// Settings › Ships › Bigger Ship Names.
     func shipNameSizeChanged() {
         let old = pictures("lbl-")
         refreshShips()
@@ -322,7 +325,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             if ahead > 0, isMoving, !s.isOld, let cog = r.cog {
                 var c = [r.coord, Nav.destination(r.coord, nm: r.sog * Double(ahead) / 60, bearing: cog)]
                 let l = MLNPolylineFeature(coordinates: &c, count: 2)
-                l.attributes = ["color": s.type.hex]
+                l.attributes = ["color": s.type.hex, "sel": sel]
                 vecs.append(l)
             }
             if s.isMarinaClutter && !sel { parked.append(f) } else { moving.append(f) }
@@ -447,7 +450,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             lines.append(l)
         }
         // Course line to the selected ship or the pilot station Direct-To goes to (starts at the rotor hub, ~8 pt ahead of the icon centre)
-        if s.courseLineFeature, s.courseLineOn, !lost, let to = store.target {
+        if !lost, let to = store.target {
             let mpp = mv.metersPerPoint(atLatitude: me.coord.latitude)
             let start = Nav.destination(me.coord, nm: 8 * mpp / 1852, bearing: track)
             var c = [start, to.coord]
@@ -665,7 +668,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.measure != nil { store.measure = nil; return }   // measure stays until the next tap
         let p = g.location(in: mv)
         let rect = CGRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48)
-        let feats = mv.visibleFeatures(in: rect, styleLayerIdentifiers: ["shipLayer", "parkedLayer"])
+        let feats = mv.visibleFeatures(in: rect, styleLayerIdentifiers: ["selship", "shipLayer", "parkedLayer"])
         let nearest = feats.min { a, b in
             hypot(mv.convert(a.coordinate, toPointTo: mv).x - p.x, mv.convert(a.coordinate, toPointTo: mv).y - p.y) <
             hypot(mv.convert(b.coordinate, toPointTo: mv).x - p.x, mv.convert(b.coordinate, toPointTo: mv).y - p.y)
