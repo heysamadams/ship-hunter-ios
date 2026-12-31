@@ -94,10 +94,6 @@ struct SettingsView: View {
 
                 // In Selected Ship, Ships and Helicopter a track vector is a switch, then its length (Sam).
                 Section("Selected Ship") {
-                    Toggle("Track Vector", isOn: $s.selectedVectorOn)
-                    Picker("Track Vector Length", selection: $s.selectedVectorMin) {
-                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
-                    }
                     Toggle(isOn: $s.showShipStatus) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Ship Status")
@@ -106,7 +102,7 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $s.showShipRoute) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("From and To")
+                            Text("From → To").accessibilityLabel("From and To")
                             Text("As Entered by the Ship’s Crew · At Anchor, Shows the Anchorage").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -116,11 +112,9 @@ struct SettingsView: View {
                             Text("Extended Ship Details: True Headings and Pilot Station Time").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.mattsMagenta) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Matt’s Magenta")
-                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
-                        }
+                    Toggle("Track Vector", isOn: $s.selectedVectorOn)
+                    Picker("Track Vector Length", selection: $s.selectedVectorMin) {
+                        ForEach([AppSettings.sameAsAllShips] + AppSettings.shipVectorChoices, id: \.self) { Text(AppSettings.vectorTitle($0)).tag($0) }
                     }
                 }
 
@@ -334,6 +328,12 @@ struct SettingsView: View {
                     Picker("Clock Format", selection: $s.clock12h) {
                         Text("24-Hour (14:30)").tag(false)
                         Text("12-Hour (2:30 PM)").tag(true)
+                    }
+                    Toggle(isOn: $s.mattsMagenta) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Matt’s Magenta")
+                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }
 

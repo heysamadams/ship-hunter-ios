@@ -77,7 +77,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   With a hunter that sends none of these, it stays as picked.
   Tap the tail number to save a time, hold it to see saved times. Settings › Display › Show Clock shows the clock there instead.
 - Ship's row (glass, always there with a ship selected; it can't be swiped away): ship's name, Direct-To (a D with an arrow; the straight bearing to the ship, °M), DST (whole numbers from 100 up) and ETE (60 minutes at most, then 60+). The pills line up with the row above: COG over Direct-To, true COG over DST, GS over ETE.
-  Settings › Selected Ship › Matt's Magenta (off by default) puts a thin outline in the colour of the course line around the Direct-To box.
+  Settings › Display › Matt's Magenta (off by default) puts a thin outline in the colour of the course line around the Direct-To box.
 - Direct-To a pilot station: tap its circle on the map, then the "Direct-To RSZ" button that shows by the finger (gone after 5 seconds; a ship under the finger wins), or search the ship list for its code or place.
   The course line, Direct-To, DST and ETE then go to the middle of the circle, and the second row shows the station with an X. A selected ship keeps its panel. The X, or picking a ship, takes Direct-To back to the ship.
   Only pilot stations, no other places. RSZ, REZ and PTS are estimated positions, see the map above.
@@ -97,8 +97,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
   Settings › Selected Ship › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
-  Settings › Selected Ship (both off by default): Ship Status, and under it the smaller From and To line, show between the name and the X.
-  From and To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
+  Settings › Selected Ship (both off by default): Ship Status, and under it the smaller From → To line, show between the name and the X.
+  From → To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.
   Under SOG, beside the true pills: the Station button. It lists the pilot stations within 100 nm of the ship, nearest first (up to 200 nm where there is none that near, as in Kitimat).
   Pick one, and the time until the ship is there takes the button's place ("RSZ 42 min", "1 h 25"), with the button's two arrows beside the code; tap it to pick another or None. The app remembers the pick for the last 100 ships.
