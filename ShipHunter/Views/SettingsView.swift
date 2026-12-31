@@ -298,6 +298,12 @@ struct SettingsView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle(isOn: $s.mattsMagenta) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Matt’s Magenta")
+                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle(isOn: $s.scratchpadOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("gPad")
@@ -325,22 +331,16 @@ struct SettingsView: View {
                         .pickerStyle(.segmented)
                         .frame(width: 200)
                     }
-                    Picker("Clock Format", selection: $s.clock12h) {
-                        Text("24-Hour (14:30)").tag(false)
-                        Text("12-Hour (2:30 PM)").tag(true)
-                    }
-                    Toggle(isOn: $s.mattsMagenta) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Matt’s Magenta")
-                            Text("Magenta Outline Around the Direct-To Box").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
                 }
 
                 Section("Units") {
                     Picker("Distance", selection: $s.distanceUnit) { ForEach(DistanceUnit.allCases) { Text($0.title).tag($0) } }
                     Picker("Speed", selection: $s.speedUnit) { ForEach(SpeedUnit.allCases) { Text($0.title).tag($0) } }
                     Picker("Time to Target", selection: $s.timeFormat) { ForEach(TimeFormat.allCases) { Text($0.title).tag($0) } }
+                    Picker("Clock Format", selection: $s.clock12h) {
+                        Text("24-Hour (14:30)").tag(false)
+                        Text("12-Hour (2:30 PM)").tag(true)
+                    }
                     Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
                 }
 
