@@ -96,7 +96,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   The numbers in the top bars and the ship panel are 40 pt, in pills 50 high. The space under the pills is the same in the helicopter's row and the ship's row (8 pt).
 - Ship panel: icon, name and an X to close it, then four evenly spaced pills: the age with its source (AIS or CELL), and the ship's HDG and COG (°M) and SOG. Swipe up on it to add true HDG and COG under the magnetic ones;
   swipe down to put them away. Only the X, or picking another ship, deselects the ship: no swipe or tap on the map does.
-  Settings › Selected Ship › Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
+  Settings › Selected Ship › Always Show True Headings (on by default) keeps the true ones there always; the swipes are for when it is off.
   Settings › Selected Ship (both off by default): Ship Status, and under it the smaller From → To line, show between the name and the X.
   From → To is what the crew typed: "KR PUS – CA VAN" when they gave both ports, only "CA VAN" when they gave one.
   While a ship is at anchor within 500 m of an official anchorage, that line shows the anchorage instead, like "English Bay E04", unless it could be in either of two.

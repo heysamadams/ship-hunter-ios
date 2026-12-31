@@ -202,7 +202,7 @@ struct MapScreen: View {
                 if let s = store.selected, !padOpen || sideways(geo) {
                     VStack {
                         Spacer()
-                        // Swipe up for the true headings, swipe down to put them away. With Show True Headings on, they always show.
+                        // Swipe up for the true headings, swipe down to put them away. With Always Show True Headings on, they always show.
                         // No swipe closes the panel: only its X does, or picking another ship (Sam).
                         ShipPanel(ship: s, showTrue: showTrue || settings.showTrueHeadings, width: geo.size.width, sideways: sideways(geo))
                             .background(GeometryReader { g in

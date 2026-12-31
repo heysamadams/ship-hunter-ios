@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Bottom ship panel: grab bar, then ship icon, name and the X, then the age with its source (AIS/CELL) and the ship's HDG, COG and SOG.
-/// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with Settings › Selected Ship › Show True Headings): then a T pill sits under each M pill.
+/// Magnetic only, unless `showTrue` is on (a swipe up on the panel, or always with Settings › Selected Ship › Always Show True Headings): then a T pill sits under each M pill.
 /// With them, under SOG, comes the Station button: pick a pilot station, and how long until the ship is there takes its place (Sam).
 /// The ship's status, over a smaller line with where it comes from and goes to or the anchorage it's in, can stand between its name and the X (Settings › Selected Ship).
 /// Distance, time and the bearing to the ship are in the top menu (`TopStrip`).

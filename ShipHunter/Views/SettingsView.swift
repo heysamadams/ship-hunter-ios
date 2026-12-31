@@ -108,8 +108,8 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $s.showTrueHeadings) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Show True Headings")
-                            Text("Extended Ship Details: True Headings and Pilot Station Time").font(.footnote).foregroundStyle(.secondary)
+                            Text("Always Show True Headings")
+                            Text("Disables Swipe to Hide True Headings · Extended Ship Details").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle("Track Vector", isOn: $s.selectedVectorOn)
