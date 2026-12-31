@@ -60,6 +60,8 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
 - Weather: wind at Environment Canada's lighthouses, buoys and stations on land in B.C., as a small arrow with the speed in knots beside the station, so the buoy or light stays in view (Sam).
   The arrow points where the wind blows to, in true, and turns with the map. From zoom 8, under the ships. A tap opens the readings: wind from in magnetic with true in brackets under it, speed, gust, waves, when it was measured and published,
   and at staffed lighthouses the keeper's visibility and sea state with their own time. Straight from api.weather.gc.ca and dd.weather.gc.ca about once a minute while the app is on screen (`Services/WindWatch.swift`). No wind shows as a dot and a 0.
+  When one of these services moves to another address, change it in `weather.json` in the ship-hunter repository (heysamadams.github.io/ship-hunter/weather.json): the app looks there when it opens and every 6 hours, keeps the last good
+  addresses, and has today's built in (`Model/WeatherAddresses.swift`). Only addresses of the Canadian and U.S. governments' weather services are accepted.
   After 90 minutes a reading fades, after 3 hours it is off the map (a keeper's report after 4). Stations above 300 m are left out.
   Airports have the same arrows (`Model/AirportReport.swift`): 29 on the coast and just over the border, every 2 minutes from the U.S. Aviation Weather Center (aviationweather.gov), because Environment Canada's copy of them is marked
   "provided by NAV CANADA. All rights reserved". The box adds ceiling, visibility, altimeter and the METAR as sent. Where a land station stands at an airport, only the airport's arrow shows.
