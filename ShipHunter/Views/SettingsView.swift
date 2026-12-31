@@ -223,11 +223,10 @@ struct SettingsView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle("Shipping Lanes", isOn: $s.showLanes)
-                    Toggle(isOn: $s.showRupertRoutes) {
+                    Toggle(isOn: $s.showLanes) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Prince Rupert Common Ship Routes")
-                            Text("From Real Ship Tracks").font(.footnote).foregroundStyle(.secondary)
+                            Text("Shipping Lanes")
+                            Text("South Coast Shipping Lanes").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showCorridor) {
@@ -236,16 +235,22 @@ struct SettingsView: View {
                             Text("NTS to Kitimat").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle(isOn: $s.showSeamarks) {
+                    Toggle(isOn: $s.showRupertRoutes) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Buoys and Lights")
-                            Text("Also Marinas, Anchorages, Rocks and Wrecks").font(.footnote).foregroundStyle(.secondary)
+                            Text("Prince Rupert Common Ship Routes")
+                            Text("From Real Ship Tracks").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $s.showPilotStations) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Pilot Stations")
                             Text("NTS Always Shows").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $s.showSeamarks) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Buoys and Lights")
+                            Text("Also Marinas, Anchorages, Rocks and Wrecks").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Toggle("Depth Lines", isOn: $s.showDepth)
