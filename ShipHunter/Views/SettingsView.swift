@@ -78,9 +78,8 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink("AIS Connections") { ConnectionsView() }
-                    // One count for each source (Sam), the same ones as Targets in their Diagnostics
-                    LabeledContent("Live AIS Targets", value: store.count(.ais).formatted())
-                    LabeledContent("Cellular AIS Targets", value: store.count(.cell).formatted())
+                    // One count for each source, on one line to save space (Sam); the same ones as Targets in their Diagnostics
+                    LabeledContent("AIS Targets", value: "Live \(store.count(.ais).formatted()) · Cellular \(store.count(.cell).formatted())")
                     NavigationLink { DiagnosticsView() } label: {
                         LabeledContent("Incoming AIS Messages", value: (store.logCounts.values.reduce(0, +)).formatted())
                     }
