@@ -3,7 +3,7 @@ import SwiftUI
 /// The card at the bottom of the iPhone's map without the flight view: the search, or the picked ship. Both have three heights, as in Apple Maps (Sam).
 @MainActor @Observable
 final class PhoneCard {
-    var searchLevel = 0         // kept while a ship is open: its X goes back to the search as it was
+    var searchLevel = 0         // of the search; a ship swiped away leaves it at the lowest
     var shipLevel = 0
     var search = ""
     var searching = false       // the keyboard is up
@@ -32,14 +32,18 @@ struct PhoneCardView: View {
         let ship = store.selected
         let heights = ship.map { PhoneShipCard.heights($0, settings) } ?? (PhoneCard.searchLow, PhoneCard.searchHalf)
         let steps: [PresentationDetent] = [.height(heights.0), .height(heights.1), .large]
+        // The ship's card has no X (Sam): swiped down to the height of the search, it goes and the search is back.
+        let away = PresentationDetent.height(PhoneCard.searchLow)
         let level = Binding(get: { steps[ship == nil ? card.searchLevel : card.shipLevel] },
                             set: { new in
+                                if store.selected != nil && new == away { close(); return }
                                 guard let i = steps.firstIndex(of: new) else { return }
                                 if store.selected == nil { card.searchLevel = i; if i < 2 { card.searching = false } } else { card.shipLevel = i }
                             })
         Group {
             if let ship {
                 PhoneShipCard(ship: ship, level: card.shipLevel)
+                    .accessibilityAction(.escape) { close() }
             } else {
                 PhoneShipList(card: card, short: card.searchLevel == 0) { s in
                     if card.searchLevel == 2 { card.searchLevel = 1 }
@@ -53,7 +57,7 @@ struct PhoneCardView: View {
                 .padding(.top, 16)
             }
         }
-        .presentationDetents(Set(steps), selection: level)
+        .presentationDetents(Set(ship == nil ? steps : steps + [away]), selection: level)
         .presentationDragIndicator(.visible)
         .presentationBackgroundInteraction(.enabled(upThrough: steps[1]))
         .presentationContentInteraction(.resizes)
@@ -63,6 +67,11 @@ struct PhoneCardView: View {
         // From here while the card is up: the page under it can't show a second sheet.
         .sheet(isPresented: Binding(get: { store.showDataSources && store.phoneCardShows }, set: { store.showDataSources = $0 })) { DataSourcesView() }
         .preferredColorScheme(settings.colorScheme)
+    }
+
+    private func close() {
+        card.searchLevel = 0
+        store.select(nil)
     }
 
     private func open(_ s: Ship) {
@@ -402,7 +411,7 @@ struct PhoneShipCard: View {
         VStack(spacing: 10) {
             VStack(spacing: 0) {
                 header
-                // Its own line, so Follow and the X leave the ship's name enough room.
+                // Its own line, so the star and Follow leave the ship's name enough room.
                 if let line = ship.phoneLine(settings) {
                     Text(line).font(.system(size: 14, weight: .semibold)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.75)
                         .frame(maxWidth: .infinity, alignment: .leading).frame(height: Self.lineHeight, alignment: .bottom)
@@ -450,7 +459,6 @@ struct PhoneShipCard: View {
             HStack(spacing: 8) {
                 PhoneStar(ship: ship, width: 34, height: 44).padding(.trailing, -4)      // can be starred from here too (Sam)
                 if Self.canFollow(ship) { followButton }
-                PhoneCloseButton { store.select(nil) }
             }
         }
         .frame(height: 44)

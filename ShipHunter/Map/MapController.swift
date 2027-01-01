@@ -755,7 +755,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             hypot(mv.convert(b.coordinate, toPointTo: mv).x - p.x, mv.convert(b.coordinate, toPointTo: mv).y - p.y)
         }
         if markToShow != nil { markToShow = nil; refreshOverlays() }
-        // A tap on the open map keeps the ship selected: only the panel's X, or picking another ship, lets go of it (Sam).
+        // A tap on the open map keeps the ship selected: only the panel's X (on the iPhone's card a swipe down), or picking another ship, lets go of it (Sam).
         if let id = (nearest?.attribute(forKey: "id") as? NSNumber)?.intValue {
             store.select(id)
             // Without the iPhone's flight view the map centres on it, at the same zoom (Sam). In flight the map stays, as on the iPad.
