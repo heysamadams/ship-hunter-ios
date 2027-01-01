@@ -94,6 +94,7 @@ private struct LastHeard: View {
     }
 
     /// Counts up by itself, also on a locked phone: "42 s", then "3 m". Only iOS's own formats do that, and they say "42 seconds" and "3 minutes".
+    /// The dimmed always-on screen leaves the seconds out: "less than 1 minute", drawn "< 1 m".
     /// ShipHunterAgo.otf draws those words as one letter (Sam), so they have to be English. Without the font the full words show.
     private var ago: Text {
         guard let heard = state.heard else { return Text("–") }
