@@ -1385,6 +1385,7 @@ private struct TrailSettings: ViewModifier {
             .onChange(of: settings.shipTrailOn) { _, _ in store.shipTrailChanged() }
             .onChange(of: settings.heliTrailOn) { _, _ in store.heliTrailChanged() }
             .onChange(of: settings.heliTrailHours) { _, _ in store.clearOldBreadcrumbs(); store.map.refreshTrails() }
+            .onChange(of: settings.glutenFree) { _, _ in store.map.refreshTrails() }     // the helicopter's as a dashed line
             .onChange(of: settings.trailHours) { _, _ in store.shipTrailChanged() }
     }
 }
