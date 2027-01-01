@@ -64,7 +64,7 @@ struct PhoneCardView: View {
     }
 
     private func open(_ s: Ship) {
-        store.select(s.id)
+        store.shipList.pick(s)
         if let c = s.report?.coord { store.followMe = false; store.map.show(c) }
     }
 }
@@ -94,7 +94,7 @@ struct PhoneShipList: View {
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
     private var fill: Color { scheme == .dark ? .white.opacity(0.12) : .black.opacity(0.07) }
     private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
-    private var query: String { card.search.trimmingCharacters(in: .whitespaces).lowercased() }
+    private var query: String { ShipList.query(card.search) }
 
     var body: some View {
         let _ = store.tick
@@ -119,6 +119,9 @@ struct PhoneShipList: View {
             .scrollDismissesKeyboard(.immediately)
         }
         .onChange(of: card.search) { _, _ in showHidden = false }
+        // Downloads only while the list shows, not with just the search at the bottom of the map.
+        .task(id: short) { if !short { await store.shipList.keepFresh() } }
+        .task(id: short ? "" : card.search) { await store.shipList.findOnline(short ? "" : card.search) }
         .onChange(of: focused) { _, on in card.searching = on }
         .onChange(of: card.searching) { _, on in if !on { focused = false } }
     }
@@ -203,16 +206,16 @@ struct PhoneShipList: View {
 
     // MARK: Ships
 
-    private var heard: [Ship] { store.ships.values.filter { $0.report != nil } }
-    /// Its type is switched off, in Settings or in this list's own choice.
-    private func typeIsOff(_ s: Ship) -> Bool { settings.hiddenTypes.contains(s.type) || settings.hiddenInList.contains(s.type) }
-    private func byDistance(_ l: [Ship]) -> [Ship] {
-        l.map { ($0, store.distanceNM(to: $0) ?? .infinity) }.sorted { $0.1 < $1.1 }.map(\.0)
-    }
-
-    /// The ones you've tapped last (Sam), then everything around.
+    /// The starred ones and the ones you've tapped last (Sam), then everything around.
     @ViewBuilder private var lists: some View {
-        let recent = store.recent.compactMap { store.ships[$0] }.filter { $0.report != nil && !typeIsOff($0) }.prefix(3)
+        let all = store.shipList.listing(sort: .distance).rows
+        let starred = all.filter { store.shipList.isStarred($0.id) }
+        let near = all.filter { !store.shipList.isStarred($0.id) }
+        let recent = store.shipList.listing(sort: .recent).rows.filter { !store.shipList.isStarred($0.id) }.prefix(3)
+        if !starred.isEmpty {
+            title("Starred Ships")
+            ForEach(starred) { s in row(s) }
+        }
         if !recent.isEmpty {
             HStack {
                 title("Recent Ships")
@@ -221,7 +224,6 @@ struct PhoneShipList: View {
             }
             ForEach(recent) { s in row(s) }
         }
-        let near = byDistance(heard.filter { !typeIsOff($0) })
         title(store.liveMe == nil ? "Ships" : "Ships Nearby")
         if near.isEmpty { note("No Ships Yet") }
         ForEach(short ? Array(near.prefix(8)) : near) { s in row(s) }
@@ -229,23 +231,34 @@ struct PhoneShipList: View {
 
     @ViewBuilder private var matches: some View {
         let q = query
-        let found = byDistance(heard.filter { $0.displayName.lowercased().contains(q) || String($0.id).contains(q) })
-        let shown = showHidden ? found : found.filter { !typeIsOff($0) }, hidden = found.count - shown.count
+        let shown = store.shipList.listing(search: card.search, sort: .distance, showHidden: showHidden)
         let stations = PilotStation.all.filter { $0.code.lowercased().hasPrefix(q) || $0.place.lowercased().contains(q) }.sorted { $0.code < $1.code }
         Color.clear.frame(height: 8)
         ForEach(stations, id: \.code) { s in stationRow(s) }
-        ForEach(shown) { s in row(s) }
-        if hidden > 0 {
+        ForEach(shown.rows) { s in row(s) }
+        if !shown.online.isEmpty {
+            title("Found Online")
+            ForEach(shown.online) { o in row(o.ship, near: o.near) }
+        }
+        if shown.hidden > 0 {
             // A ship picked from here stays on the map while it's selected, whatever its type.
             Button { showHidden = true } label: {
-                Text("\(hidden) \(hidden == 1 ? "Match" : "Matches") Hidden by Vessel Type · Show")
+                Text("\(shown.hidden) \(shown.hidden == 1 ? "Match" : "Matches") Hidden by Vessel Type · Show")
                     .font(.system(size: 16, weight: .bold)).foregroundStyle(blue)
                     .frame(maxWidth: .infinity).frame(height: 52)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-        } else if shown.isEmpty && stations.isEmpty {
-            note("No Ships Found")
+        } else if shown.rows.isEmpty && shown.online.isEmpty && stations.isEmpty {
+            note(nothing)
+        }
+    }
+
+    private var nothing: String {
+        switch store.shipList.online {
+        case .running: return "Searching Online…"
+        case .failed: return "No Ships Found · Can't Search Online Now"
+        case .none, .done: return "No Ships Found"
         }
     }
 
@@ -257,14 +270,34 @@ struct PhoneShipList: View {
         Text(t).font(.system(size: 16, weight: .semibold)).foregroundStyle(ink.label).frame(maxWidth: .infinity).padding(24)
     }
 
-    private func row(_ s: Ship) -> some View {
+    /// `near` is for a ship found online by its name: where it is, instead of what it's doing.
+    private func row(_ s: Ship, near: String? = nil) -> some View {
         let f = Fmt(s: settings), moving = (s.report?.sog ?? 0) >= 0.5, sp = f.speed(s.report?.sog ?? 0)
         return Button { card.searching = false; pick(s) } label: {
-            line(s.displayName, s.type.title + " · " + (moving ? "\(sp.0) \(sp.1)" : s.stoppedText) + " · ", old: s.isOld, age: f.ago(s.age), to: store.gpsLost ? nil : store.distanceNM(to: s), f) {
+            line(s.displayName, s.type.title + " · " + (near ?? (moving ? "\(sp.0) \(sp.1)" : s.stoppedText)) + " · ", old: s.isOld, age: f.ago(s.age), to: store.gpsLost ? nil : store.distanceNM(to: s), f) {
                 PhoneShipBadge(ship: s, size: 36)
             }
+            .padding(.trailing, Self.starWidth - 10)
+            .overlay(alignment: .top) { rule }
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) { star(s).offset(x: 10) }      // on top of the row, which is a button itself
+    }
+
+    private static let starWidth: CGFloat = 46
+
+    /// As in the iPad's ship list: starred ships stay at the top (Sam).
+    private func star(_ s: Ship) -> some View {
+        let on = store.shipList.isStarred(s.id)
+        return Button { withAnimation(.snappy(duration: 0.3)) { store.shipList.toggleStar(s) } } label: {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(on ? Color(hex: "#FFB300") : ink.label.opacity(0.7))
+                .frame(width: Self.starWidth, height: 59)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Remove Star from \(s.displayName)" : "Star \(s.displayName)")
     }
 
     private func stationRow(_ s: PilotStation) -> some View {
@@ -272,6 +305,7 @@ struct PhoneShipList: View {
             line(s.code, "Pilot Station · " + s.place, old: false, age: "", to: store.liveMe.map { Nav.distanceNM($0.coord, s.coord) }, Fmt(s: settings)) {
                 Image(systemName: "mappin.and.ellipse").font(.system(size: 20, weight: .semibold)).foregroundStyle(ink.value).frame(width: 36, height: 36)
             }
+            .overlay(alignment: .top) { rule }
         }
         .buttonStyle(.plain)
     }
@@ -293,7 +327,6 @@ struct PhoneShipList: View {
         }
         .frame(height: 59)
         .contentShape(Rectangle())
-        .overlay(alignment: .top) { rule }
     }
 }
 
@@ -458,7 +491,7 @@ struct PhoneShipPage: View {
             }
             .padding(.horizontal, 12)
             PhoneShipList(card: card) { s in
-                store.select(s.id)
+                store.shipList.pick(s)
                 if let c = s.report?.coord { store.followMe = false; store.map.show(c) }
                 store.screen = .map
             } station: { s in

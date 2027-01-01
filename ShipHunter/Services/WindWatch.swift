@@ -18,6 +18,8 @@ final class WindWatch {
     @ObservationIgnored private var bulletins: Set<String> = []      // the keepers' bulletins already read
     @ObservationIgnored private var bulletinsAsked = Date.distantPast
     @ObservationIgnored private var airportsAsked = Date.distantPast
+    @ObservationIgnored private var addresses = WeatherAddresses.saved()
+    @ObservationIgnored private var addressesAsked = Date.distantPast
 
     /// Only what Settings › Weather shows is fetched. With nothing switched on, or off screen, nothing is.
     func run(_ wanted: Set<WindStation.Kind>) {
@@ -28,7 +30,10 @@ final class WindWatch {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 let began = Date()
+                await self?.readAddresses()
+                if Task.isCancelled { return }
                 let fine = await self?.round() ?? true
+                if !fine { self?.troubled = true }
                 // Without a signal, try again sooner than the next minute.
                 try? await Task.sleep(for: .seconds(max(5, (fine ? 60 : 25) - Date().timeIntervalSince(began))))
             }
@@ -36,6 +41,23 @@ final class WindWatch {
     }
 
     func stop() { task?.cancel(); task = nil }
+
+    /// Something couldn't be fetched since the addresses were last looked up. Mostly that's the signal, but a service may have moved.
+    @ObservationIgnored private var troubled = false
+
+    /// Looks for moved services: when the weather starts, then every 6 hours, and every 15 minutes while something can't be fetched.
+    /// Without an answer the last addresses stay.
+    private func readAddresses() async {
+        guard Date().timeIntervalSince(addressesAsked) >= (troubled ? 900 : 6 * 3600) else { return }
+        let (data, _) = await get(WeatherAddresses.file)
+        if Task.isCancelled { return }
+        addressesAsked = Date(); troubled = false
+        guard let data, let new = WeatherAddresses.read(data) else { return }
+        WeatherAddresses.save(data)
+        guard new != addresses else { return }
+        addresses = new
+        asked = [:]; newest = nil; hourRead = nil; airportsAsked = .distantPast; bulletinsAsked = .distantPast     // a full picture from the new place
+    }
 
     /// False when nothing could be fetched.
     private func round() async -> Bool {
@@ -46,7 +68,7 @@ final class WindWatch {
         }
         // A special one is out 1 to 3 minutes after it's measured, the hourly ones about 8. All of them in one answer of about 3 KB.
         if kinds.contains(.airport), Date().timeIntervalSince(airportsAsked) >= 110 {
-            let (data, _) = await get(AirportReport.url)
+            let (data, _) = await get(AirportReport.url(addresses.airports))
             if Task.isCancelled { return true }
             if let got = data.flatMap({ try? AirportReport.read($0) }) { take(got); airportsAsked = Date() } else { fine = false }
         }
@@ -57,7 +79,7 @@ final class WindWatch {
                 if times.isEmpty { continue }
                 var answered = true
                 for t in times {
-                    let (data, ok) = await get(b.url(t))
+                    let (data, ok) = await get(b.url(t, addresses.buoys))
                     if Task.isCancelled { return true }
                     if !ok { answered = false; misses += 1; break }
                     await pause()
@@ -115,14 +137,14 @@ final class WindWatch {
     /// every 4 minutes a short list says which there are, and only those not read yet are fetched.
     private func readKeepers() async -> Bool {
         let from = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-KeeperReport.goneAfter))
-        var u = URLComponents(string: "https://api.weather.gc.ca/collections/bulletins-realtime/items")!
+        var u = URLComponents(string: addresses.bulletins) ?? URLComponents()
         u.queryItems = [("f", "json"), ("limit", "200"), ("issuer_code", "CWVR"), ("type", "SX"), ("datetime", from + "/..")].map { URLQueryItem(name: $0.0, value: $0.1) }
         guard let url = u.url, let data = await get(url).data, let list = try? JSONDecoder().decode(BulletinList.self, from: data) else { return false }
         var all = true
         for b in list.features where KeeperReport.isReport(b.id) && !bulletins.contains(b.id) {
             await pause()
             if Task.isCancelled { return false }
-            guard let url = URL(string: b.properties.url), url.scheme == "https", url.host == "dd.weather.gc.ca" else { continue }
+            guard let url = URL(string: b.properties.url), WeatherAddresses.allowed(url, WeatherAddresses.canada) else { continue }
             let (text, ok) = await get(url)
             guard let text else { if !ok { all = false }; continue }
             bulletins.insert(b.id)
@@ -150,7 +172,7 @@ final class WindWatch {
 
     /// The readings measured in a span of time; with `newest`, only that many, the last ones published.
     private func shore(_ span: String, newest: Int? = nil) async -> WindStation.Answer? {
-        var u = URLComponents(string: "https://api.weather.gc.ca/collections/swob-realtime/items")!
+        var u = URLComponents(string: addresses.stations) ?? URLComponents()
         var ask = [("f", "json"), ("limit", String(newest ?? 2000)), ("bbox", "-137,48,-122,55.5"), ("data_pvdr-value", "MSC"), ("datetime", span),
                    ("properties", WindStation.shoreFields.joined(separator: ","))]
         if newest != nil { ask.append(("sortby", "-processed_date_tm")) }
@@ -160,7 +182,8 @@ final class WindWatch {
     }
 
     /// No data with `ok`: the server answered that there is no such reading, yet.
-    private func get(_ url: URL) async -> (data: Data?, ok: Bool) {
+    private func get(_ url: URL?) async -> (data: Data?, ok: Bool) {
+        guard let url else { return (nil, false) }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         req.timeoutInterval = 15
         req.setValue(CellFeed.userAgent, forHTTPHeaderField: "User-Agent")

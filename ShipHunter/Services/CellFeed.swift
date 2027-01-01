@@ -15,6 +15,7 @@ struct CellVessel {
     var length: Double?
     var sourceKind: String   // Open Waters `source` before the colon: aishub, udp, station, ...
     var report: Report
+    var near: String? = nil  // the town or region it's near, only in an answer to a search by name
     var more = Particulars()
 }
 
@@ -67,7 +68,31 @@ struct CellFeed {
         return try await get("https://ais.openwaters.io/v1/vessels?mmsi=\(list)", maxAgeMin: nil, token: token)
     }
 
-    private func get(_ url: String, maxAgeMin: Int?, token: String) async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
+    /// The ship list's wider area, downloaded while the list is open. Ships that lie still for days, which the app wouldn't show, are left out
+    /// of the answer: about 75 KB for 100 nm around Vancouver instead of 110.
+    func list(box: (Double, Double, Double, Double), maxAgeMin: Int, token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
+        let bbox = [box.0, box.1, box.2, box.3].map { String(format: "%.3f", $0) }.joined(separator: ",")
+        return try await get("https://ais.openwaters.io/v1/vessels?bbox=\(bbox)&max_age_moving=\(maxAgeMin)m&max_age=\(max(maxAgeMin, 30))m",
+                             maxAgeMin: maxAgeMin, token: token, byPosition: true)
+    }
+
+    /// Where these ships were last heard, however long ago.
+    func places(mmsi: [Int], token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
+        let list = mmsi.map { String(format: "%09d", $0) }.joined(separator: ",")
+        return try await get("https://ais.openwaters.io/v1/vessels?mmsi=\(list)", maxAgeMin: nil, token: token, byPosition: true)
+    }
+
+    /// Ships anywhere whose name (or MMSI, for digits) starts with this, heard in the last 30 days, nearest first, 50 at most.
+    func find(_ name: String, around: CLLocationCoordinate2D?, token: String = "") async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
+        var safe = CharacterSet.alphanumerics
+        safe.insert(charactersIn: "-.")
+        var url = "https://ais.openwaters.io/v1/vessels?q=\(name.addingPercentEncoding(withAllowedCharacters: safe) ?? "")&kind=vessel&max_age=720h"
+        if let c = around { url += String(format: "&around=%.3f,%.3f", c.latitude, c.longitude) }
+        return try await get(url, maxAgeMin: nil, token: token, byPosition: true)
+    }
+
+    /// `byPosition`: a ship's time is that of its position. Otherwise it's the last message of any kind, which can be much newer.
+    private func get(_ url: String, maxAgeMin: Int?, token: String, byPosition: Bool = false) async throws -> (vessels: [CellVessel], credits: [String: String], bytes: Int) {
         var req = URLRequest(url: URL(string: url)!)
         req.timeoutInterval = 15
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
@@ -89,7 +114,7 @@ struct CellFeed {
             let q = f.properties
             let kind = String((q.source ?? "").split(separator: ":").first ?? "")
             guard CellLicence.allowed(kind), q.kind == "vessel", let mmsi = q.mmsi, let c = f.geometry?.coordinates, c.count >= 2,
-                  let seenStr = q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr) else { return nil }
+                  let seenStr = (byPosition ? q.position_at : nil) ?? q.seen, let seen = iso.date(from: seenStr) ?? isoPlain.date(from: seenStr) else { return nil }
             let cog = (q.cog ?? 360) >= 360 ? nil : q.cog
             let sog = (q.sog ?? 102.3) >= 102 ? 0 : (q.sog ?? 0)
             let hdg = (q.heading ?? 511) < 360 ? q.heading : nil     // a ship that sends no heading has none; it isn't its course
@@ -98,7 +123,7 @@ struct CellFeed {
             guard now.timeIntervalSince(seen) < max(maxAge, ship.staysFor) else { return nil }
             return CellVessel(mmsi: mmsi, name: q.name, typeCode: q.type, destination: q.destination?.trimmingCharacters(in: .whitespaces),
                               navStatus: q.nav_status, length: q.length, sourceKind: kind,
-                              report: report,
+                              report: report, near: q.near,
                               more: Particulars(imo: q.imo, callSign: q.callsign, beam: q.beam, draught: q.draught))
         }
         // One credit line per data source (keyed by source kind, as the answer keys them), each with
@@ -191,19 +216,21 @@ struct CellFeed {
         var sog: Double?
         var heading: Double?
         var seen: String?
+        var position_at: String?
+        var near: String?
         var source: String?
         var imo: Int?
         var callsign: String?
         var beam: Double?
         var draught: Double?
 
-        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen, source, imo, callsign, beam, draught }
+        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen, position_at, near, source, imo, callsign, beam, draught }
         /// Lenient: a field with an unexpected type is treated as missing instead of failing the whole batch.
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             func v<T: Decodable>(_ k: K) -> T? { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil }
             kind = v(.kind); mmsi = v(.mmsi); name = v(.name); type = v(.type); destination = v(.destination)
-            nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen); source = v(.source)
+            nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen); position_at = v(.position_at); near = v(.near); source = v(.source)
             imo = v(.imo); callsign = v(.callsign); beam = v(.beam); draught = v(.draught)
         }
     }

@@ -130,11 +130,16 @@ struct Fmt {
         guard a.isFinite else { return ("–", "") }
         let s = max(0, Int(a))
         if s < 60 { return ("\(s)", "s") }
-        return s < 3600 ? ("\(s / 60)", "m") : ("\(s / 3600)", "h")
+        return s < 3600 ? ("\(s / 60)", "m") : s < 48 * 3600 ? ("\(s / 3600)", "h") : ("\(s / 86400)", "d")
     }
     func ago(_ a: TimeInterval) -> String {
         guard a.isFinite else { return "–" }
-        return a < 60 ? "\(Int(a)) s Ago" : "\(Int(a / 60)) min Ago"
+        return a < 60 ? "\(Int(a)) s Ago" : shortAge(a) + " Ago"
+    }
+    /// "15 min", and "3 h" or "2 d" for starred ships and ones found by name, which can be from long ago.
+    func shortAge(_ a: TimeInterval) -> String {
+        guard a.isFinite else { return "–" }
+        return a < 2 * 3600 ? "\(Int(a / 60)) min" : a < 48 * 3600 ? "\(Int(a / 3600)) h" : "\(Int(a / 86400)) d"
     }
     /// With the iPad's own 24-Hour Time switched the other way, iOS changes "HH" and "h" in a format back, whatever Clock Format says here.
     /// It doesn't with this locale. AM and PM stay as the iPad writes them.

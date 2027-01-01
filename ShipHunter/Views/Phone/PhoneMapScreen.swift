@@ -103,10 +103,13 @@ struct PhoneMapScreen: View {
             }
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 8) {
+                    // "Precise Location Off" is too long to stand beside it.
+                    let below = store.noPosition == .notPrecise
                     HStack(spacing: 8) {
                         LivePill(action: store.flying ? nil : { store.select(nil); card.searchLevel = max(1, card.searchLevel) })
-                        if let why = store.noPosition { NoPositionPill(why: why).transition(.opacity) }
+                        if let why = store.noPosition, !below { NoPositionPill(why: why).transition(.opacity) }
                     }
+                    if below { NoPositionPill(why: .notPrecise).transition(.opacity) }
                     if store.asksTail { WhichHelicopter().transition(.opacity) }
                     MapButtons()
                 }
