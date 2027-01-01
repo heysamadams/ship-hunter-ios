@@ -10,9 +10,9 @@ final class PhoneCard {
     /// What moves the map's buttons: the search's height or the ship's.
     var level: [Int] { [searchLevel, shipLevel] }
 
-    static let searchLow: CGFloat = 72, searchHalf: CGFloat = 400
+    static let searchLow: CGFloat = 76, searchHalf: CGFloat = 400
     /// From iOS 26 on the system draws a card this low smaller than asked and lets it float, which leaves it about this high above the safe area.
-    private static var searchLowTop: CGFloat { if #available(iOS 26.0, *) { 56 } else { searchLow } }
+    private static var searchLowTop: CGFloat { if #available(iOS 26.0, *) { 59 } else { searchLow } }
 
     /// From the safe area up. Full is as high as half for the map, which is behind the card then.
     func cover(ship: Ship?, settings: AppSettings) -> CGFloat {
@@ -50,7 +50,7 @@ struct PhoneCardView: View {
                     store.followMe = false
                     store.map.show(s.coord, minZoom: 11)
                 }
-                .padding(.top, 18)
+                .padding(.top, 16)
             }
         }
         .presentationDetents(Set(steps), selection: level)
@@ -94,20 +94,15 @@ struct PhoneShipList: View {
     @State private var showHidden = false     // the matches of this search whose type is switched off
 
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
-    private var fill: Color { scheme == .dark ? .white.opacity(0.12) : .black.opacity(0.07) }
     private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
     private var query: String { ShipList.query(card.search) }
 
     var body: some View {
         let _ = store.tick
         VStack(spacing: 0) {
-            // At the lowest height the glass card is the search bar itself (Sam: it "doesn't look quite right" with grey pills inside another pill).
-            HStack(spacing: short ? 0 : 8) {
-                field
-                if short { Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 24) }
-                typesButton
-            }
-            .padding(.horizontal, 12)
+            // Apple Maps' measures (Sam's screenshot): 44 high, 16 all around at the lowest height, 8 between, each with a glass edge of its own.
+            HStack(spacing: 8) { field; typesButton }
+                .padding(.horizontal, 16)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if query.isEmpty { lists } else { matches }
@@ -137,9 +132,9 @@ struct PhoneShipList: View {
 
     private var field: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(ink.label)
+            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(ink.value)
             TextField("Search Ships", text: $card.search, prompt: Text("Search Ships").foregroundStyle(ink.label))
-                .font(.system(size: short ? 20 : 18, weight: .semibold)).foregroundStyle(ink.value)
+                .font(.system(size: 17, weight: .medium)).foregroundStyle(ink.value)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($focused)
@@ -149,26 +144,23 @@ struct PhoneShipList: View {
                     .accessibilityLabel("Clear Search")
             }
         }
-        .padding(.horizontal, 15).frame(height: 46)
-        .background(short ? .clear : fill, in: Capsule())
-        .contentShape(Capsule())
+        .padding(.horizontal, 14).frame(height: 44)
+        .liquidGlass(22)
         .onTapGesture { focused = true }
     }
 
     /// Only for this list and the search; the ships on the map have their own choice in Settings, as on the iPad (Sam).
     private var typesButton: some View {
         Button { showTypes = true } label: {
-            HStack(spacing: 6) {
-                Text(settings.hiddenInList.isEmpty ? "All Types" : "\(ShipType.allCases.count - settings.hiddenInList.count) Types")
-                    .font(.system(size: short ? 19 : 16, weight: .bold)).lineLimit(1).fixedSize()
-                Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
-            }
-            .foregroundStyle(ink.value)
-            .padding(.horizontal, 12).frame(height: 46)
-            .background(short ? .clear : fill, in: Capsule())
-            .contentShape(Capsule())
+            // Blue while some types are off, so nobody wonders where a ship is.
+            Image(systemName: "line.3.horizontal.decrease").font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(settings.hiddenInList.isEmpty ? ink.value : blue)
+                .frame(width: 44, height: 44)
+                .liquidGlass(22)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Ship Types")
+        .accessibilityValue(settings.hiddenInList.isEmpty ? "All" : "\(ShipType.allCases.count - settings.hiddenInList.count) of \(ShipType.allCases.count)")
         .popover(isPresented: $showTypes) {
             types.presentationCompactAdaptation(.popover).preferredColorScheme(settings.colorScheme)
         }
