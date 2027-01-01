@@ -12,19 +12,9 @@ struct FollowStatusBundle: WidgetBundle {
 struct FollowStatus: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FollowAttributes.self) { context in
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    ShipShape().fill(shipColor(context.state)).frame(width: 34, height: 12)
-                    Text(context.state.ship).minimumScaleFactor(0.7)
-                    Spacer(minLength: 8)
-                    Text("→ " + context.state.station).fontWeight(.bold).foregroundStyle(.secondary).fixedSize()
-                }
-                .font(.system(size: 18, weight: .heavy)).lineLimit(1)
-                Times(state: context.state, old: context.isStale)
-            }
-            .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 16)
+            LockScreenCard(state: context.state, old: context.isStale)
             .activityBackgroundTint(.clear)          // the Lock Screen's own glass shows
-            .activitySystemActionForegroundColor(.primary)
+            .activitySystemActionForegroundColor(.white)
             .widgetURL(FollowLink.url)
         } dynamicIsland: { context in
             // Its background is always black, Apple's rule.
@@ -33,10 +23,11 @@ struct FollowStatus: Widget {
                     ShipShape().fill(shipColor(context.state)).frame(width: 40, height: 14).padding(.leading, 6).padding(.top, 8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.state.station).font(.system(size: 17, weight: .heavy)).padding(.trailing, 6).padding(.top, 4)
+                    LastHeard(state: context.state, old: context.isStale).padding(.trailing, 6).padding(.top, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Times(state: context.state, old: context.isStale).padding(.horizontal, 6)
+                    // As on the Lock Screen. The name stands here because there's no room for it beside the camera.
+                    Arrival(state: context.state, ship: context.state.ship).padding(.horizontal, 6)
                 }
             } compactLeading: {
                 HStack(spacing: 5) {
@@ -55,39 +46,81 @@ struct FollowStatus: Widget {
     }
 }
 
-/// Time Remaining on the left, Estimated on the right as in Flightradar24 (Sam), and a plain bar under them.
-private struct Times: View {
+/// Flightradar24's card the way Sam wants it, "really clean": the ship on top with AIS or CELL and when it was last heard,
+/// then everything about its arrival on the right side. The left side stays empty.
+private struct LockScreenCard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
-                    label(state.arrived ? "Arrived" : "Time Remaining")
-                    Remaining(state: state).font(.system(size: 32, weight: .heavy))
-                }
-                Spacer(minLength: 12)
-                VStack(alignment: .trailing, spacing: 0) {
-                    label(state.arrived ? "At " + state.station : "Estimated")
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(state.clock).font(.system(size: 32, weight: .heavy)).monospacedDigit()
-                        if !state.half.isEmpty { Text(state.half).font(.system(size: 16, weight: .bold)) }
-                    }
-                }
-                .fixedSize()
+        VStack(spacing: 4) {
+            HStack(spacing: 9) {
+                ShipShape().fill(shipColor(state)).frame(width: 30, height: 10)
+                Text(state.ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+                LastHeard(state: state, old: old)
             }
             .lineLimit(1)
-            if old && !state.arrived {
-                // No news for a while: no bar that seems to know better.
-                label("Ship Last Heard " + state.heard)
-            } else {
-                bar.progressViewStyle(.linear).tint(Color.primary)      // plain, not the ship's color (Sam)
+            .padding(.horizontal, 13).frame(height: 36)
+            .background(.black.opacity(0.28), in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 6, bottomTrailingRadius: 6, topTrailingRadius: 22, style: .continuous))
+
+            Arrival(state: state)
+            .padding(.horizontal, 13).padding(.top, 8).padding(.bottom, 9)
+            .background(.black.opacity(0.28), in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 22, bottomTrailingRadius: 22, topTrailingRadius: 6, style: .continuous))
+        }
+        .foregroundStyle(.white)
+        .padding(4)
+    }
+}
+
+/// AIS or CELL in the app's colors, and the time the ship was last heard. Orange once that's a while ago.
+private struct LastHeard: View {
+    let state: FollowAttributes.ContentState
+    let old: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(state.source).font(.system(size: 11, weight: .heavy))
+                .padding(.horizontal, 5).frame(height: 17)
+                .background(hexColor(state.sourceColor), in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+            Text(state.heard).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(old && !state.arrived ? .orange : .white)
+        }
+        .foregroundStyle(.white).lineLimit(1).fixedSize()
+    }
+}
+
+/// Where it's going, when it's there, and how long that takes: all on the right side.
+private struct Arrival: View {
+    let state: FollowAttributes.ContentState
+    var ship = ""
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+                Text(state.place).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
+            }
+            Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half)).monospacedDigit()
+            ArrivalBar(state: state).tint(Color.white).padding(.vertical, 5)
+            if !state.arrived {
+                (Text("Arriving in ") + remaining).monospacedDigit().multilineTextAlignment(.trailing)
             }
         }
+        .font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    private func label(_ t: String) -> some View { Text(t).font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary) }
+    /// Counts down by itself.
+    private var remaining: Text {
+        guard let end = state.arrival, end > state.start else { return Text("–") }
+        return Text(timerInterval: state.start...end, countsDown: true)
+    }
+}
+
+/// The bar of a held Dynamic Island and of the Lock Screen: plain, not the ship's color (Sam). Runs by itself.
+private struct ArrivalBar: View {
+    let state: FollowAttributes.ContentState
+    var body: some View { bar.progressViewStyle(.linear) }
 
     @ViewBuilder private var bar: some View {
         if let end = state.arrival, end > state.start, !state.arrived {
@@ -149,8 +182,10 @@ private struct ShipShape: Shape {
 }
 
 /// The ship type's color, a little lighter so the dark ones show on black.
-private func shipColor(_ s: FollowAttributes.ContentState) -> Color {
-    let v = UInt32(s.color.dropFirst(), radix: 16) ?? 0x7C8590
-    func part(_ shift: UInt32) -> Double { let c = Double((v >> shift) & 255) / 255; return c + (1 - c) * 0.25 }
+private func shipColor(_ s: FollowAttributes.ContentState) -> Color { hexColor(s.color, lighter: 0.25) }
+
+private func hexColor(_ hex: String, lighter: Double = 0) -> Color {
+    let v = UInt32(hex.dropFirst(), radix: 16) ?? 0x7C8590
+    func part(_ shift: UInt32) -> Double { let c = Double((v >> shift) & 255) / 255; return c + (1 - c) * lighter }
     return Color(red: part(16), green: part(8), blue: part(0))
 }

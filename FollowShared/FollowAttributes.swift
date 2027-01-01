@@ -6,12 +6,15 @@ struct FollowAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var ship: String
         var color: String          // the ship type's, as "#RRGGBB"
-        var station: String
+        var station: String        // "TAZ"
+        var place: String          // "Tango Alpha"
         var start: Date            // when Follow was tapped: where the bar begins
         var arrival: Date?         // nil while there is no time to tell: the ship lies still, or heads somewhere else
         var clock: String          // the arrival in local time, written as in the app: "3:07"
         var half: String           // and "PM", or nothing with a 24-hour clock
-        var heard: String          // when the ship was last heard, for a status that got old
+        var source: String         // "AIS" or "CELL", with its color as in the app
+        var sourceColor: String
+        var heard: String          // when the ship was last heard: "2:36 PM"
         var arrived = false
     }
     var mmsi: Int
