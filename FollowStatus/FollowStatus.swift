@@ -85,7 +85,8 @@ private struct LastHeard: View {
 
     var body: some View {
         // One text, so that the clock stays beside the time: a text that counts by itself takes all the room it can get.
-        (Text(Image(systemName: "clock")).font(.system(size: 13)) + Text(" ").font(font) + ago.font(font) + Text(state.heard == nil ? "" : " ago").font(font))
+        // The clock is a letter of our font (◴), as a symbol inside a text came out black on the Lock Screen (Sam's screenshot).
+        (Text("◴ ").font(font) + ago.font(font) + Text(state.heard == nil ? "" : " ago").font(font))
             .foregroundStyle(old && !state.arrived ? .orange : .white)
             .environment(\.locale, english)
             .lineLimit(1).minimumScaleFactor(0.7).multilineTextAlignment(.trailing)
@@ -136,7 +137,7 @@ private struct Arrival: View {
             ArrivalBar(state: state).tint(Color.white).padding(.vertical, 2)      // the bar brings some room of its own
             if !state.arrived {
                 HStack(spacing: 10) {
-                    if !state.speed.isEmpty { Text("Speed " + state.speed).fixedSize() }
+                    if !state.speed.isEmpty { Text(state.speed).fixedSize() }
                     (Text("Arriving in ") + remaining(state, size: 16)).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .monospacedDigit()
