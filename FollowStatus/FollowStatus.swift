@@ -52,7 +52,7 @@ struct FollowStatus: Widget {
 }
 
 /// Flightradar24's card the way Sam wants it, "really clean": the ship on top with AIS or CELL and when it was last heard,
-/// then everything about its arrival on the right side. The left side stays empty.
+/// then everything about its arrival on the right side, and on the left only the distance remaining and the speed.
 private struct LockScreenCard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
@@ -78,7 +78,7 @@ private struct LockScreenCard: View {
     }
 }
 
-/// AIS or CELL in the app's colors, and the time the ship was last heard. Orange once that's a while ago.
+/// AIS or CELL in the app's colors, and how long ago the ship was last heard, as on the app's pill (Sam). Orange once that's a while ago.
 private struct LastHeard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
@@ -87,13 +87,25 @@ private struct LastHeard: View {
             Text(state.source).font(.system(size: 11, weight: .heavy))
                 .padding(.horizontal, 5).frame(height: 17)
                 .background(hexColor(state.sourceColor), in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
-            Text(state.heard).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(old && !state.arrived ? .orange : .white)
+                .fixedSize()
+            ago.font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(old && !state.arrived ? .orange : .white)
+                .multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
         }
-        .foregroundStyle(.white).lineLimit(1).fixedSize()
+        .foregroundStyle(.white).lineLimit(1)
+    }
+
+    /// Counts up by itself, also on a locked phone: "42 seconds", then "3 minutes". Only iOS's own formats do that, and none is as short as the pill's "42 s".
+    private var ago: Text {
+        guard let heard = state.heard else { return Text("–") }
+        if #available(iOS 18, *) {
+            return Text(.currentDate, format: .offset(to: heard, allowedFields: [.day, .hour, .minute, .second], maxFieldCount: 1, sign: .never))
+        }
+        return Text(heard, style: .relative)
     }
 }
 
-/// Where it's going, when it's there, and how long that takes: all on the right side.
+/// Where it's going, when it's there, and how long that takes on the right side; the distance remaining and the speed on the left.
+/// With the ship's name on the first line, as in the Dynamic Island, those two stand a line lower.
 private struct Arrival: View {
     let state: FollowAttributes.ContentState
     var ship = ""
@@ -101,14 +113,23 @@ private struct Arrival: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
+                Text(ship.isEmpty ? state.distance : ship).font(.system(size: ship.isEmpty ? 22 : 17, weight: .heavy)).monospacedDigit().minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
-                Text(state.place).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
+                Text(state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
             }
-            Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half)).monospacedDigit()
+            HStack(spacing: 10) {
+                Text(ship.isEmpty ? state.speed : state.distance)
+                Spacer(minLength: 0)
+                Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half))
+            }
+            .monospacedDigit()
             ArrivalBar(state: state).tint(Color.white).padding(.vertical, 5)
             if !state.arrived {
-                (Text("Arriving in ") + remaining).monospacedDigit().multilineTextAlignment(.trailing)
+                HStack(spacing: 10) {
+                    if !ship.isEmpty { Text(state.speed).fixedSize() }
+                    (Text("Arriving in ") + remaining).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .monospacedDigit()
             }
         }
         .font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(1)

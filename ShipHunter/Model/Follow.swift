@@ -15,14 +15,15 @@ struct Follow: Codable, Equatable {
         var ship: String
         var color: String
         var station: String
-        var place: String
         var source: String
         var sourceColor: String
         var start: Date
         var arrival: Date?
         var clock: String
         var half: String
-        var heard: String
+        var heard: Date?
+        var distance: String
+        var speed: String
         var arrived = false
     }
 
@@ -30,13 +31,17 @@ struct Follow: Codable, Equatable {
         let f = Fmt(s: settings)
         let there = Self.arrived(ship, at: station)
         // A time of the day says nothing for an arrival more than a day away.
-        let hours = ship.report.flatMap { StationAhead.to(station, from: $0.coord) }?.hours(for: ship).flatMap { $0 < 24 ? $0 : nil }
+        let ahead = ship.report.flatMap { StationAhead.to(station, from: $0.coord) }
+        let hours = ahead?.hours(for: ship).flatMap { $0 < 24 ? $0 : nil }
         let arrival = there ? ship.report?.time : hours.map { now.addingTimeInterval($0 * 3600) }
-        let eta = arrival.map { f.local($0) }, heard = ship.report.map { f.local($0.time) }
-        return Status(ship: ship.displayName, color: ship.type.hex, station: station.code, place: station.place,
+        let eta = arrival.map { f.local($0) }
+        func text(_ p: (String, String)) -> String { p.0 + " " + p.1 }
+        return Status(ship: ship.displayName, color: ship.type.hex, station: station.code,
                       source: ship.source == .ais ? "AIS" : "CELL", sourceColor: ship.source.hex, start: start, arrival: arrival,
                       clock: eta?.time ?? "–", half: (eta?.half ?? "").trimmingCharacters(in: .whitespaces),
-                      heard: heard.map { $0.time + $0.half } ?? "–", arrived: there)
+                      heard: ship.report.map { min($0.time, now) },
+                      distance: there ? "" : ahead.map { text(f.dist($0.nm)) } ?? "", speed: there ? "" : ship.report.map { text(f.speed($0.sog, tenths: true)) } ?? "",
+                      arrived: there)
     }
 
     /// The last report puts the ship in the station's circle.
@@ -49,7 +54,7 @@ struct Follow: Codable, Equatable {
         guard let old, let sent else { return true }
         if new.arrived != old.arrived || new.station != old.station || new.source != old.source { return true }
         guard now.timeIntervalSince(sent) >= 30, new != old else { return false }
-        if new.heard != old.heard || new.clock != old.clock || new.ship != old.ship || (new.arrival == nil) != (old.arrival == nil) { return true }
+        if new.heard != old.heard || new.distance != old.distance || new.speed != old.speed || new.clock != old.clock || new.ship != old.ship || (new.arrival == nil) != (old.arrival == nil) { return true }
         guard let a = new.arrival, let b = old.arrival else { return false }
         return abs(a.timeIntervalSince(b)) >= 20
     }
