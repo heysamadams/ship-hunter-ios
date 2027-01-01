@@ -26,8 +26,8 @@ struct FollowStatus: Widget {
                     LastHeard(state: context.state, old: context.isStale).padding(.trailing, 6).padding(.top, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    // As on the Lock Screen. The name stands here because there's no room for it beside the camera.
-                    Arrival(state: context.state, ship: context.state.ship).padding(.horizontal, 6)
+                    // As on the Lock Screen. There's no room for the name beside the camera.
+                    Arrival(state: context.state).padding(.horizontal, 6)
                 }
             } compactLeading: {
                 // About 60 pt on each side of the camera.
@@ -51,8 +51,8 @@ struct FollowStatus: Widget {
     }
 }
 
-/// Flightradar24's card the way Sam wants it, "really clean": the ship on top with AIS or CELL and when it was last heard,
-/// then everything about its arrival on the right side, and on the left only the distance remaining and the speed.
+/// Flightradar24's card the way Sam wants it, "really clean", and the same as the held Dynamic Island: the ship's symbol on top with AIS or CELL and
+/// how long ago it was heard, then its name across from the station, and under that the arrival on the right, the distance remaining and the speed on the left.
 private struct LockScreenCard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
@@ -60,8 +60,7 @@ private struct LockScreenCard: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 9) {
-                ShipShape().fill(shipColor(state)).frame(width: 30, height: 10)
-                Text(state.ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
+                ShipShape().fill(shipColor(state)).frame(width: 40, height: 14)
                 Spacer(minLength: 0)
                 LastHeard(state: state, old: old)
             }
@@ -109,14 +108,13 @@ private struct LastHeard: View {
 /// The distance stands right above the bar and the speed under it (Sam).
 private struct Arrival: View {
     let state: FollowAttributes.ContentState
-    var ship = ""
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
+                Text(state.ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
-                Text(state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
+                Text((state.arrived ? "" : "→ ") + state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
             }
             HStack(spacing: 10) {
                 Text(state.distance)
