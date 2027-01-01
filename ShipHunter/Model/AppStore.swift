@@ -138,6 +138,7 @@ final class AppStore {
 
     let map = MapController()
     let wind = WindWatch()
+    @ObservationIgnored private(set) lazy var follow = ShipFollow(store: self, feed: cellFeed)     // the ship on the iPhone's Lock Screen
     @ObservationIgnored private(set) lazy var shipList = ShipList(store: self, feed: cellFeed)     // the ship list, its search and the stars
 
     // Breadcrumb trails
@@ -220,7 +221,11 @@ final class AppStore {
             }
         }
         receiver.onBytes = { [weak self] n in self?.rxDiag.packets += 1; self?.rxDiag.bytes += n; self?.rxDiag.lastData = Date() }
-        location.onUpdate = { [weak self] in self?.handle(me: $0) }
+        location.onUpdate = { [weak self] in
+            // Off screen only for a followed ship, location just keeps the app awake: no trail, as Run in Background is off.
+            guard let self, !self.inBackground || self.staysAwake else { return }
+            self.handle(me: $0)
+        }
         cellStream.onEvent = { [weak self] in self?.pendingCell.append($0) }
         cellStream.onLimits = { [weak self] streams, area in self?.cellStreamLimit = streams; self?.cellAreaLimit = area }
         cellStream.onState = { [weak self] st in
@@ -241,6 +246,7 @@ final class AppStore {
         location.compassOn = !flying
         noteLocation(location.status)
         applyBackground()
+        follow.resume()
         logCloud.apply()
         if settings.heliTrailOn { heliTrail = FlightTrail(saved: Trail.loadHelicopter()) }
         restartReceiver()
@@ -258,6 +264,7 @@ final class AppStore {
         switch phase {
         case .background:
             inBackground = true
+            location.sparing = follow.current != nil && !staysAwake
             leftAt = Date()
             // Not staying awake: hang up now. iOS suspends the app within seconds, and a suspended iPad would
             // keep one of the hunter's 4 connections without reading it.
@@ -271,6 +278,7 @@ final class AppStore {
             applyScreenOn()
             let wasAway = inBackground
             inBackground = false
+            location.sparing = false
             // No tick for a while means iOS suspended us anyway: the connection can look alive but be dead.
             let slept = Date().timeIntervalSince(tick) > 5
             if receiverPaused || slept || receiverState != .connected {
@@ -299,7 +307,7 @@ final class AppStore {
     /// Settings → Run in Background is on, and iOS will let it work.
     private var staysAwake: Bool { wantsBackground && locationAllowed }
 
-    func applyBackground() { location.background = wantsBackground }
+    func applyBackground() { location.background = wantsBackground || follow.current != nil }
 
     /// CELL never runs off screen, so it uses no cellular data there (Sam, 2026-12-25).
     private func pauseCell() {
@@ -473,12 +481,13 @@ final class AppStore {
         flushCell()
         if Int(tick.timeIntervalSince1970) % 3 == 0 { lookUpMissingNames(); followStations() }
         if Int(tick.timeIntervalSince1970) % 10 == 0 { shipList.noteStarred() }
+        follow.tick()
         cellDiag = cellStream.diag
         // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"; big ships at anchor stay longer
         let cellMaxAge = Double(settings.cellMaxAgeMin) * 60
         holdShipsLeftBehind()
         ships = ships.filter { k, s in
-            if k == selectedID { return true }
+            if k == selectedID || follow.follows(k) { return true }
             if let t = s.heldSince, tick.timeIntervalSince(t) >= Ship.holdFor { return false }
             return s.age < max(s.direct == nil ? cellMaxAge : 1800, s.staysFor)
         }
@@ -865,6 +874,38 @@ final class AppStore {
         trackUp = flying && !trackUp && !mapTurned
         showToast(trackUp ? "Track Up" : "North Up")
         map.ownShipMoved(animated: true)
+    }
+
+    /// Follow mode keeps the map on the ship, until it's dragged.
+    func mapFollows(_ id: Int) {
+        followMe = false
+        followShipID = id
+        map.ownShipMoved(animated: true)
+    }
+    func mapLetsGo() { followShipID = nil }
+
+    /// The status on the Lock Screen was tapped.
+    func openFollowed() {
+        guard let id = follow.current?.mmsi else { return }
+        screen = .map
+        select(id)
+        if !flying { mapFollows(id) }
+    }
+
+    /// What the internet knows of the followed ship, also off screen and far from the map.
+    func takeFollowed(_ list: [CellVessel]) {
+        for v in list {
+            var s = ships[v.mmsi] ?? remembered(Ship(id: v.mmsi))
+            if let old = s.cell, old.time >= v.report.time { continue }
+            s.cell = v.report; s.cellSource = v.sourceKind; s.heldSince = nil
+            s.more.fill(v.more)
+            if let n = v.navStatus { s.navStatus = n }
+            if let d = v.destination, !d.isEmpty { s.destination = d }
+            ships[v.mmsi] = s
+            fillStatic(v)
+            recordTrail(v.mmsi, v.report)
+        }
+        if !inBackground { map.refreshShips() }
     }
 
     /// Called when the person drags the map.

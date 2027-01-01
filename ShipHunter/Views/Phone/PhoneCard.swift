@@ -354,12 +354,15 @@ struct PhoneShipCard: View {
 
     /// The two lower heights, from the safe area up.
     static func heights(_ ship: Ship, _ settings: AppSettings) -> (low: CGFloat, half: CGFloat) {
-        let top: CGFloat = 20 + 44 + 10 + 56, station: CGFloat = ship.report == nil ? 0 : 10 + 56, tru: CGFloat = 45, end: CGFloat = 10
+        let top: CGFloat = 20 + 44 + 10 + 56, station: CGFloat = ship.report == nil ? 0 : 10 + 56 + (canFollow(ship) ? 10 + 44 : 0), tru: CGFloat = 45, end: CGFloat = 10
         let low = top + (settings.showTrueHeadings ? tru : 0) + station + end
         let voyage = CGFloat(voyage(ship).count)
         // A ship that says nothing about its voyage shows the first lines about itself there.
         return (low, top + tru + station + titleHeight + (voyage == 0 ? 3 : voyage) * rowHeight + end)
     }
+
+    /// Only where there is a pilot station to count down to.
+    private static func canFollow(_ s: Ship) -> Bool { !StationAhead.around(s).isEmpty }
 
     static func voyage(_ s: Ship) -> [(String, String)] {
         var rows: [(String, String)] = []
@@ -400,6 +403,7 @@ struct PhoneShipCard: View {
                     GeometryReader { g in PhoneShipReadings(ship: ship, showTrue: showTrue, size: .phone(width: g.size.width + 32)) }
                         .frame(height: showTrue ? 101 : 56)
                     if ship.report != nil { stationRow.frame(height: 56) }
+                    if Self.canFollow(ship) { followButton }
                     VStack(spacing: 0) {
                         let v = Self.voyage(ship)
                         if !v.isEmpty { section("Voyage", v) }
@@ -461,6 +465,22 @@ struct PhoneShipCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    /// Follow mode (Sam): the map stays on the ship, and its time shows on the Lock Screen and at the top of the iPhone until it's tapped again.
+    private var followButton: some View {
+        let on = store.follow.follows(ship.id)
+        return Button { store.follow.toggle(ship) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: on ? "location.fill.viewfinder" : "location.viewfinder").font(.system(size: 18, weight: .semibold))
+                Text(on ? "Following · Stop" : "Follow").font(.system(size: 17, weight: .bold))
+            }
+            .foregroundStyle(on ? .white : ink.value)
+            .frame(maxWidth: .infinity).frame(height: 44)
+            .background(on ? AnyShapeStyle(SH.ais) : AnyShapeStyle(Color.primary.opacity(0.12)), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func section(_ title: String, _ rows: [(String, String)]) -> some View {

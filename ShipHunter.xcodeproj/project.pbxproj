@@ -8,18 +8,55 @@
 
 /* Begin PBXBuildFile section */
 		5A0000000000000000000101 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000301 /* MapLibre */; };
+		5A0000000000000000000102 /* FollowStatus.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000004 /* FollowStatus.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5A0000000000000000000401 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A0000000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A0000000000000000000043;
+			remoteInfo = FollowStatus;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5A0000000000000000000402 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5A0000000000000000000102 /* FollowStatus.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		5A0000000000000000000001 /* Ship Hunter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Ship Hunter.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A0000000000000000000002 /* ShipHunter-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ShipHunter-Info.plist"; sourceTree = "<group>"; };
 		5A0000000000000000000003 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		5A0000000000000000000004 /* FollowStatus.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FollowStatus.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A0000000000000000000005 /* FollowStatus-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "FollowStatus-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5A0000000000000000000010 /* ShipHunter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ShipHunter;
+			sourceTree = "<group>";
+		};
+		5A0000000000000000000011 /* FollowShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FollowShared;
+			sourceTree = "<group>";
+		};
+		5A0000000000000000000012 /* FollowStatus */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FollowStatus;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +70,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,7 +84,10 @@
 			isa = PBXGroup;
 			children = (
 				5A0000000000000000000010 /* ShipHunter */,
+				5A0000000000000000000011 /* FollowShared */,
+				5A0000000000000000000012 /* FollowStatus */,
 				5A0000000000000000000002 /* ShipHunter-Info.plist */,
+				5A0000000000000000000005 /* FollowStatus-Info.plist */,
 				5A0000000000000000000003 /* Config.xcconfig */,
 				5A0000000000000000000031 /* Products */,
 			);
@@ -50,6 +97,7 @@
 			isa = PBXGroup;
 			children = (
 				5A0000000000000000000001 /* Ship Hunter.app */,
+				5A0000000000000000000004 /* FollowStatus.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -64,13 +112,16 @@
 				5A0000000000000000000041 /* Sources */,
 				5A0000000000000000000020 /* Frameworks */,
 				5A0000000000000000000042 /* Resources */,
+				5A0000000000000000000402 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5A0000000000000000000403 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5A0000000000000000000010 /* ShipHunter */,
+				5A0000000000000000000011 /* FollowShared */,
 			);
 			name = ShipHunter;
 			packageProductDependencies = (
@@ -79,6 +130,27 @@
 			productName = ShipHunter;
 			productReference = 5A0000000000000000000001 /* Ship Hunter.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5A0000000000000000000043 /* FollowStatus */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0000000000000000000063 /* Build configuration list for PBXNativeTarget "FollowStatus" */;
+			buildPhases = (
+				5A0000000000000000000044 /* Sources */,
+				5A0000000000000000000021 /* Frameworks */,
+				5A0000000000000000000045 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A0000000000000000000011 /* FollowShared */,
+				5A0000000000000000000012 /* FollowStatus */,
+			);
+			name = FollowStatus;
+			productName = FollowStatus;
+			productReference = 5A0000000000000000000004 /* FollowStatus.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -91,6 +163,9 @@
 				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					5A0000000000000000000040 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					5A0000000000000000000043 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
@@ -113,12 +188,20 @@
 			projectRoot = "";
 			targets = (
 				5A0000000000000000000040 /* ShipHunter */,
+				5A0000000000000000000043 /* FollowStatus */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		5A0000000000000000000042 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0000000000000000000045 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -135,7 +218,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000044 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5A0000000000000000000403 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A0000000000000000000043 /* FollowStatus */;
+			targetProxy = 5A0000000000000000000401 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5A0000000000000000000061 /* Debug */ = {
@@ -155,7 +253,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Ship Hunter connects to a compatible AIS receiver on its Wi‑Fi network to show nearby ships.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Ship Hunter uses motion sensors to turn the map with the helicopter in a hover.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Ship Hunter uses your location to show your position on the chart and work out distance and time to each ship. If you turn on Run in Background, it keeps recording your breadcrumbs and receiving ships while you use another app or the screen is locked.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Ship Hunter uses your location to show your position on the chart and work out distance and time to each ship. If you turn on Run in Background, or follow a ship, it keeps recording your breadcrumbs and receiving ships while you use another app or the screen is locked.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -192,7 +290,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Ship Hunter connects to a compatible AIS receiver on its Wi‑Fi network to show nearby ships.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Ship Hunter uses motion sensors to turn the map with the helicopter in a hover.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Ship Hunter uses your location to show your position on the chart and work out distance and time to each ship. If you turn on Run in Background, it keeps recording your breadcrumbs and receiving ships while you use another app or the screen is locked.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Ship Hunter uses your location to show your position on the chart and work out distance and time to each ship. If you turn on Run in Background, or follow a ship, it keeps recording your breadcrumbs and receiving ships while you use another app or the screen is locked.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -313,6 +411,58 @@
 			};
 			name = Release;
 		};
+		5A0000000000000000000064 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 45;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FollowStatus-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Ship Hunter";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.heysamadams.shiphunter.ios.follow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5A0000000000000000000065 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 45;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FollowStatus-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Ship Hunter";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.heysamadams.shiphunter.ios.follow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -330,6 +480,15 @@
 			buildConfigurations = (
 				5A0000000000000000000071 /* Debug */,
 				5A0000000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0000000000000000000063 /* Build configuration list for PBXNativeTarget "FollowStatus" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000064 /* Debug */,
+				5A0000000000000000000065 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

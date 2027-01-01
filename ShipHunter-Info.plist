@@ -4,6 +4,8 @@
 <dict>
 	<key>OpenWatersToken</key>
 	<string>$(OPEN_WATERS_TOKEN)</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

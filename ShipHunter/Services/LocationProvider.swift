@@ -26,6 +26,14 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             if running { lm.stopUpdatingLocation(); startUpdates() }
         }
     }
+    /// Off screen only to stay awake for a followed ship: the place doesn't matter then, so the GPS can rest. iOS puts an app to sleep
+    /// whose accuracy is a kilometre or more, so not less than this.
+    var sparing = false {
+        didSet {
+            guard sparing != oldValue else { return }
+            lm.desiredAccuracy = sparing ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyBestForNavigation
+        }
+    }
     /// The iPhone's compass, for the beam of the dot while its flight view is off. Never used in flight: the helicopter's metal throws it off.
     var onCompass: ((Double?) -> Void)?
     var compassOn = false {

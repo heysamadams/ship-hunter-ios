@@ -16,6 +16,7 @@ struct ShipHunterApp: App {
                 .environment(store)
                 .environment(store.settings)
                 .onAppear { store.start() }
+                .onOpenURL { if $0 == FollowLink.url { store.openFollowed() } }
                 .onChange(of: scenePhase) { _, phase in
                     store.scenePhaseChanged(phase)
                 }
