@@ -1,4 +1,4 @@
-Ship Hunter Ago is a modified, cut-down version of Inter SemiBold.
+Ship Hunter Ago, Ship Hunter Ago Bold and Ship Hunter Ago Tight are modified, cut-down versions of Inter SemiBold and Inter Bold.
 
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 

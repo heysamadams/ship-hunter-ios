@@ -93,7 +93,7 @@ final class ShipFollow {
 
     private func content(_ s: Follow.Status, _ ship: Ship) -> ActivityContent<FollowAttributes.ContentState> {
         let state = FollowAttributes.ContentState(ship: s.ship, color: s.color, station: s.station, start: s.start, arrival: s.arrival,
-                                                  clock: s.clock, half: s.half, source: s.source, sourceColor: s.sourceColor, heard: s.heard,
+                                                  clock: s.clock, half: s.half, heard: s.heard,
                                                   distance: s.distance, speed: s.speed, arrived: s.arrived)
         return ActivityContent(state: state, staleDate: s.arrived ? nil : ship.report?.time.addingTimeInterval(Follow.oldAfter))
     }

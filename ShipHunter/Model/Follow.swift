@@ -15,8 +15,6 @@ struct Follow: Codable, Equatable {
         var ship: String
         var color: String
         var station: String
-        var source: String
-        var sourceColor: String
         var start: Date
         var arrival: Date?
         var clock: String
@@ -37,7 +35,7 @@ struct Follow: Codable, Equatable {
         let eta = arrival.map { f.local($0) }
         func text(_ p: (String, String)) -> String { p.0 + " " + p.1 }
         return Status(ship: ship.displayName, color: ship.type.hex, station: station.code,
-                      source: ship.source == .ais ? "AIS" : "CELL", sourceColor: ship.source.hex, start: start, arrival: arrival,
+                      start: start, arrival: arrival,
                       clock: eta?.time ?? "–", half: (eta?.half ?? "").trimmingCharacters(in: .whitespaces),
                       heard: ship.report.map { min($0.time, now) },
                       distance: there ? "" : ahead.map { text(f.dist($0.nm)) } ?? "", speed: there ? "" : ship.report.map { text(f.speed($0.sog, tenths: true)) } ?? "",
@@ -52,7 +50,7 @@ struct Follow: Codable, Equatable {
     /// The same news isn't sent again: the arrival moves by a few seconds all the time.
     static func worthSending(_ new: Status, after old: Status?, sent: Date?, now: Date = Date()) -> Bool {
         guard let old, let sent else { return true }
-        if new.arrived != old.arrived || new.station != old.station || new.source != old.source { return true }
+        if new.arrived != old.arrived || new.station != old.station { return true }
         guard now.timeIntervalSince(sent) >= 30, new != old else { return false }
         if new.heard != old.heard || new.distance != old.distance || new.speed != old.speed || new.clock != old.clock || new.ship != old.ship || (new.arrival == nil) != (old.arrival == nil) { return true }
         guard let a = new.arrival, let b = old.arrival else { return false }

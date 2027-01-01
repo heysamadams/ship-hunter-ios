@@ -11,8 +11,6 @@ struct FollowAttributes: ActivityAttributes {
         var arrival: Date?         // nil while there is no time to tell: the ship lies still, or heads somewhere else
         var clock: String          // the arrival in local time, written as in the app: "3:07"
         var half: String           // and "PM", or nothing with a 24-hour clock
-        var source: String         // "AIS" or "CELL", with its color as in the app
-        var sourceColor: String
         var heard: Date?           // when the ship was last heard
         var distance: String       // what's left of the way to the station, "6.1 nm", and the ship's speed, "11.8 kn" (Sam)
         var speed: String

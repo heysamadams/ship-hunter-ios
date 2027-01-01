@@ -26,15 +26,16 @@ struct FollowStatus: Widget {
                     LastHeard(state: context.state, old: context.isStale).padding(.trailing, 6).padding(.top, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    // As on the Lock Screen. There's no room for the name beside the camera.
-                    Arrival(state: context.state).padding(.horizontal, 6)
+                    // As on the Lock Screen, but there's no room for the name beside the camera.
+                    Arrival(state: context.state, named: true).padding(.horizontal, 6)
                 }
             } compactLeading: {
                 // About 60 pt on each side of the camera.
                 HStack(spacing: 4) {
                     FillingShip(state: context.state).frame(width: 18, height: 6.5)
-                    Remaining(state: context.state).font(.system(size: 13, weight: .bold)).foregroundStyle(shipColor(context.state))
-                        .frame(maxWidth: 37, alignment: .leading)
+                    (context.state.arrived ? Text("0m") : remaining(context.state, size: 13, tight: true)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(.white).environment(\.locale, english).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: 33, alignment: .leading)
                 }
             } compactTrailing: {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -45,14 +46,13 @@ struct FollowStatus: Widget {
             } minimal: {
                 FillingShip(state: context.state).frame(width: 22, height: 8)
             }
-            .keylineTint(shipColor(context.state))
             .widgetURL(FollowLink.url)
         }
     }
 }
 
-/// Flightradar24's card the way Sam wants it, "really clean", and the same as the held Dynamic Island: the ship's symbol on top with AIS or CELL and
-/// how long ago it was heard, then its name across from the station, and under that the arrival on the right, the distance remaining and the speed on the left.
+/// Flightradar24's card the way Sam wants it, "really clean": the ship on top with how long ago it was heard, then the station and the arrival
+/// on the right, the distance remaining and the speed on the left.
 private struct LockScreenCard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
@@ -60,9 +60,9 @@ private struct LockScreenCard: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 9) {
-                ShipShape().fill(shipColor(state)).frame(width: 40, height: 14)
-                Spacer(minLength: 0)
-                LastHeard(state: state, old: old)
+                ShipShape().fill(shipColor(state)).frame(width: 30, height: 10)
+                Text(state.ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
+                LastHeard(state: state, old: old).frame(minWidth: 80)
             }
             .lineLimit(1)
             .padding(.horizontal, 13).frame(height: 34)
@@ -77,50 +77,47 @@ private struct LockScreenCard: View {
     }
 }
 
-/// AIS or CELL in the app's colors, and how long ago the ship was last heard, as on the app's pill (Sam). Orange once that's a while ago.
+/// A small clock and how long ago the ship was last heard, "9m ago" as on MarineTraffic (Sam). Orange once that's a while ago.
 private struct LastHeard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
+    private let font = Font.custom("ShipHunterAgo", fixedSize: 14)
+
     var body: some View {
-        HStack(spacing: 4) {
-            Text(state.source).font(.system(size: 11, weight: .heavy))
-                .padding(.horizontal, 5).frame(height: 17)
-                .background(hexColor(state.sourceColor), in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
-                .fixedSize()
-            // A width of its own: a text that counts by itself takes all the room it can get, and pushed the pill over to the ship (Sam's screenshot).
-            ago.font(.custom("ShipHunterAgo", fixedSize: 14)).environment(\.locale, Locale(identifier: "en_CA")).foregroundStyle(old && !state.arrived ? .orange : .white)
-                .multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
-                .frame(width: Self.width, alignment: .trailing)
-        }
-        .foregroundStyle(.white).lineLimit(1)
+        // One text, so that the clock stays beside the time: a text that counts by itself takes all the room it can get.
+        (Text(Image(systemName: "clock")).font(.system(size: 13)) + Text(" ").font(font) + ago.font(font) + Text(state.heard == nil ? "" : " ago").font(font))
+            .foregroundStyle(old && !state.arrived ? .orange : .white)
+            .environment(\.locale, english)
+            .lineLimit(1).minimumScaleFactor(0.7).multilineTextAlignment(.trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    /// Room for "59 m". iOS 17 shows minutes and seconds.
-    private static var width: CGFloat { if #available(iOS 18, *) { 36 } else { 64 } }
-
-    /// Counts up by itself, also on a locked phone: "42 s", then "3 m". Only iOS's own formats do that, and they say "42 seconds" and "3 minutes".
-    /// The dimmed always-on screen leaves the seconds out: "less than 1 minute", drawn "< 1 m".
+    /// Counts up by itself, also on a locked phone: "9m", whole minutes only (Sam). Only iOS's own formats do that, and they say "9 minutes".
+    /// In the first minute it's "0 minutes" or "less than 1 minute", both drawn "<1m".
     /// ShipHunterAgo.otf draws those words as one letter (Sam), so they have to be English. Without the font the full words show.
     private var ago: Text {
         guard let heard = state.heard else { return Text("–") }
         if #available(iOS 18, *) {
-            return Text(.currentDate, format: .offset(to: heard, allowedFields: [.day, .hour, .minute, .second], maxFieldCount: 1, sign: .never))
+            return Text(.currentDate, format: .offset(to: heard, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never))
         }
         return Text(heard, style: .relative)
     }
 }
 
-/// Where it's going, when it's there, and how long that takes on the right side; the distance remaining and the speed on the left.
-/// The distance stands right above the bar and the speed under it (Sam).
+/// Where it's going, when it's there, and how long that takes on the right side; the distance remaining above the bar and the speed under it
+/// on the left (Sam). With `named`, the ship's name stands across from the station.
 private struct Arrival: View {
     let state: FollowAttributes.ContentState
+    var named = false
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(state.ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
-                Spacer(minLength: 0)
-                Text((state.arrived ? "" : "→ ") + state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
+            if named {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(state.ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
+                    Spacer(minLength: 0)
+                    station.layoutPriority(1)
+                }
             }
             HStack(alignment: .lastTextBaseline, spacing: 10) {
                 if !state.distance.isEmpty {
@@ -130,27 +127,42 @@ private struct Arrival: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half))
+                VStack(alignment: .trailing, spacing: 0) {
+                    if !named { station }
+                    Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half))
+                }
             }
             .monospacedDigit()
             ArrivalBar(state: state).tint(Color.white).padding(.vertical, 2)      // the bar brings some room of its own
             if !state.arrived {
                 HStack(spacing: 10) {
                     if !state.speed.isEmpty { Text("Speed " + state.speed).fixedSize() }
-                    (Text("Arriving in ") + remaining).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                    (Text("Arriving in ") + remaining(state, size: 16)).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .monospacedDigit()
             }
         }
         .font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+        .environment(\.locale, english)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    /// Counts down by itself.
-    private var remaining: Text {
-        guard let end = state.arrival, end > state.start else { return Text("–") }
-        return Text(timerInterval: state.start...end, countsDown: true)
+    private var station: some View {
+        Text((state.arrived ? "" : "→ ") + state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6)
     }
+}
+
+/// The words that ShipHunterAgo.otf and its bold one shorten are English.
+private let english = Locale(identifier: "en_CA")
+
+/// The time until it's there counts down by itself, also while the app is asleep, and stops at the arrival. Hours and minutes only (Sam): "1h 12m".
+/// iOS writes "1 hour, 12 minutes"; ShipHunterAgo-Bold.otf draws that short, and the tight one "1h 12", to fit beside the camera. iOS 17 can only count with the seconds.
+private func remaining(_ state: FollowAttributes.ContentState, size: CGFloat, tight: Bool = false) -> Text {
+    guard let end = state.arrival, end > state.start else { return Text("–") }
+    if #available(iOS 18, *) {
+        return Text(.currentDate, format: .timer(countingDownIn: state.start..<end, maxPrecision: .seconds(60))).font(.custom(tight ? "ShipHunterAgo-Tight" : "ShipHunterAgo-Bold", fixedSize: size))
+    }
+    return Text(timerInterval: state.start...end, countsDown: true)
 }
 
 /// The bar of a held Dynamic Island and of the Lock Screen: plain, not the ship's color (Sam). Runs by itself.
@@ -167,21 +179,7 @@ private struct ArrivalBar: View {
     }
 }
 
-/// Counts down by itself, also while the app is asleep.
-private struct Remaining: View {
-    let state: FollowAttributes.ContentState
-    var body: some View {
-        if state.arrived {
-            Text("0:00").monospacedDigit()
-        } else if let end = state.arrival, end > state.start {
-            Text(timerInterval: state.start...end, countsDown: true).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-        } else {
-            Text("–")
-        }
-    }
-}
-
-/// The small ship at the top fills up on the way, as the airplane does in Flightradar24.
+/// The small ship at the top fills up on the way, as the airplane does in Flightradar24. White on grey: a tanker's red looked like an empty battery (Sam).
 private struct FillingShip: View {
     let state: FollowAttributes.ContentState
     private var part: Double {
@@ -190,10 +188,10 @@ private struct FillingShip: View {
         return min(1, max(0, Date.now.timeIntervalSince(state.start) / end.timeIntervalSince(state.start)))
     }
     var body: some View {
-        ShipShape().fill(shipColor(state).opacity(0.35))
+        ShipShape().fill(.white.opacity(0.35))
             .overlay {
                 GeometryReader { g in
-                    ShipShape().fill(shipColor(state))
+                    ShipShape().fill(.white)
                         .mask(alignment: .leading) { Rectangle().frame(width: g.size.width * part) }
                 }
             }

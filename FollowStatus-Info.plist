@@ -5,6 +5,8 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>ShipHunterAgo.otf</string>
+		<string>ShipHunterAgo-Bold.otf</string>
+		<string>ShipHunterAgo-Tight.otf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>
