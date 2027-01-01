@@ -65,7 +65,7 @@ struct StationAhead {
     func hours(for ship: Ship, ways: ShipWays = .shared, speeds: [String: UsualSpeeds] = UsualSpeeds.all) -> Double? {
         guard let r = ship.report, r.sog >= 1 else { return nil }
         // Steadied (Sam): one report alone moved the time by minutes each time the ship slowed down in a turn and sped up again. So it's the average of
-        // what the reports of the last ten minutes say, each less the time since. Averaged as speeds are, so a slow one counts for little. Those from
+        // what the reports of the last five minutes say, each less the time since. Averaged as speeds are, so a slow one counts for little. Those from
         // when it did over a quarter more or less are left out, so a real change of speed shows at once. On the tracks of 170 real ships the time
         // turned back and forth less than half as often, and was as close to the real arrival.
         let before = ship.recent.filter { $0.time < r.time && r.time.timeIntervalSince($0.time) <= Self.steadyOver && max($0.sog, r.sog) <= 1.25 * min($0.sog, r.sog) }.map { old -> Double? in
@@ -78,7 +78,7 @@ struct StationAhead {
         return max(0, Double(all.count) / all.reduce(0) { $0 + 1 / $1 } - ship.age / 3600)   // it has kept going since it was last heard
     }
 
-    static let steadyOver: TimeInterval = 600
+    static let steadyOver: TimeInterval = 300      // ten was calmer still, but slower to follow (Sam: "maybe 5?")
 
     /// What one report says by itself.
     private func hours(_ r: Report, ways: ShipWays, speeds: [String: UsualSpeeds]) -> Double? {
