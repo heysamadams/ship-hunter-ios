@@ -247,6 +247,7 @@ final class AppStore {
         noteLocation(location.status)
         applyBackground()
         follow.resume()
+        shipList.clearOldStars()        // also brings in the stars of Sam's other devices, by making the list
         logCloud.apply()
         if settings.heliTrailOn { heliTrail = FlightTrail(saved: Trail.loadHelicopter()) }
         restartReceiver()

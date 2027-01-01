@@ -322,6 +322,8 @@ struct PhoneShipList: View {
 private struct PhoneStar: View {
     static let width: CGFloat = 46
     let ship: Ship
+    var width = PhoneStar.width
+    var height: CGFloat = 59
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var scheme
 
@@ -331,7 +333,7 @@ private struct PhoneStar: View {
             Image(systemName: on ? "star.fill" : "star")
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(on ? Color(hex: "#FFB300") : ReadingInk(dark: scheme == .dark).label.opacity(0.7))
-                .frame(width: Self.width, height: 59)
+                .frame(width: width, height: height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -446,6 +448,7 @@ struct PhoneShipCard: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
+                PhoneStar(ship: ship, width: 34, height: 44).padding(.trailing, -4)      // can be starred from here too (Sam)
                 if Self.canFollow(ship) { followButton }
                 PhoneCloseButton { store.select(nil) }
             }

@@ -20,8 +20,10 @@ struct StarredShip: Codable, Equatable {
     var lat, lon, sog: Double
     var cog, heading: Double?
     var time: Date
+    var since: Date?            // when the star was tapped; nil only in one saved before stars ran out
 
-    init?(_ s: Ship) {
+    init?(_ s: Ship, since: Date?) {
+        self.since = since
         guard let r = s.report else { return nil }
         id = s.id; name = s.name; nameSource = s.nameSource; typeCode = s.aisTypeCode; length = s.length; navStatus = s.navStatus
         direct = s.source == .ais; cellSource = s.cellSource
@@ -54,6 +56,9 @@ final class ShipList {
     }
     enum Search { case none, running, done, failed }
 
+    /// A star goes away by itself after a day (Sam).
+    static let starFor: TimeInterval = 24 * 3600
+
     private(set) var starred: [StarredShip] = []
     private(set) var online: Search = .none
     private(set) var open = false
@@ -63,6 +68,8 @@ final class ShipList {
     @ObservationIgnored private unowned let store: AppStore
     @ObservationIgnored private let feed: CellFeed
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let cloud = StarCloud()
+    @ObservationIgnored private var unstarred: [Int: Date] = [:]      // stars taken off, so an older one from another device doesn't bring them back
     @ObservationIgnored private var fetchedAt: (centre: CLLocationCoordinate2D, time: Date)?
     @ObservationIgnored private var pause = RetryPause()
     @ObservationIgnored private var searchPause = RetryPause()
@@ -70,6 +77,11 @@ final class ShipList {
     init(store: AppStore, feed: CellFeed, defaults: UserDefaults = .standard) {
         self.store = store; self.feed = feed; self.defaults = defaults
         if let d = defaults.data(forKey: "starred") { starred = (try? JSONDecoder().decode([StarredShip].self, from: d)) ?? [] }
+        if let d = defaults.data(forKey: "unstarred") { unstarred = (try? JSONDecoder().decode([Int: Date].self, from: d)) ?? [:] }
+        for i in starred.indices where starred[i].since == nil { starred[i].since = Date() }
+        clearOldStars()
+        cloud.onNews = { [weak self] in self?.take($0) }
+        cloud.start()
     }
 
     // MARK: Stars
@@ -77,20 +89,68 @@ final class ShipList {
     func isStarred(_ id: Int) -> Bool { starred.contains { $0.id == id } }
 
     func toggleStar(_ s: Ship) {
-        if isStarred(s.id) { starred.removeAll { $0.id == s.id } } else if let new = StarredShip(s) { starred.append(new) }
+        let now = Date()
+        if isStarred(s.id) {
+            starred.removeAll { $0.id == s.id }
+            unstarred[s.id] = now
+            cloud.send(StarNews(at: now), for: s.id)
+        } else if let new = StarredShip(s, since: now) {
+            starred.append(new)
+            unstarred[s.id] = nil
+            cloud.send(StarNews(at: now, ship: new), for: s.id)
+        }
+        save()
+    }
+
+    /// The stars of the other devices. For each ship the newest tap counts, wherever it was made.
+    private func take(_ news: [Int: StarNews]) {
+        let old = Date().addingTimeInterval(-Self.starFor)
+        var new = starred
+        for (id, n) in news.sorted(by: { $0.value.at < $1.value.at }) where n.at > old {
+            let k = new.firstIndex { $0.id == id }
+            if let mine = k.flatMap({ new[$0].since }) ?? unstarred[id], mine >= n.at { continue }
+            if var s = n.ship {
+                s.since = n.at
+                // This device may have heard the ship later than the other had when it was starred.
+                if let k, new[k].time > s.time { new[k].since = n.at } else if let k { new[k] = s } else { new.append(s) }
+                unstarred[id] = nil
+            } else {
+                if let k { new.remove(at: k) }
+                unstarred[id] = n.at
+            }
+        }
+        // And what the others don't know yet, such as stars from before they were shared.
+        for s in new { if let at = s.since, at > news[s.id]?.at ?? .distantPast { cloud.send(StarNews(at: at, ship: s), for: s.id) } }
+        for (id, at) in unstarred where at > news[id]?.at ?? .distantPast && at > old { cloud.send(StarNews(at: at), for: id) }
+        if new != starred { starred = new }
+        save()
+    }
+
+    /// Stars of more than a day ago go, here and in iCloud.
+    func clearOldStars(now: Date = Date()) {
+        let old = now.addingTimeInterval(-Self.starFor)
+        let gone = starred.contains { ($0.since ?? now) <= old }
+        guard gone || unstarred.values.contains(where: { $0 <= old }) else { return }
+        if gone { starred.removeAll { ($0.since ?? now) <= old } }
+        unstarred = unstarred.filter { $0.value > old }
+        cloud.forget(before: old)
         save()
     }
 
     /// Keeps where each starred ship was last heard, for when it's out of range.
     func noteStarred() {
+        clearOldStars()
         var new = starred
         for (i, old) in new.enumerated() {
-            if let s = newest(old.id), let n = StarredShip(s), n.time > old.time || (n.name != nil && n.name != old.name) { new[i] = n }
+            if let s = newest(old.id), let n = StarredShip(s, since: old.since), n.time > old.time || (n.name != nil && n.name != old.name) { new[i] = n }
         }
         if new != starred { starred = new; save() }
     }
 
-    private func save() { if let d = try? JSONEncoder().encode(starred) { defaults.set(d, forKey: "starred") } }
+    private func save() {
+        if let d = try? JSONEncoder().encode(starred) { defaults.set(d, forKey: "starred") }
+        if let d = try? JSONEncoder().encode(unstarred) { defaults.set(d, forKey: "unstarred") }
+    }
 
     /// The newest this app has of a ship, apart from what its star remembers.
     private func newest(_ id: Int) -> Ship? {
@@ -209,7 +269,7 @@ final class ShipList {
                     guard let k = starred.firstIndex(where: { $0.id == v.mmsi }), v.report.time > starred[k].time else { continue }
                     var s = Self.ship(v)
                     if s.name == nil { s.name = starred[k].name; s.nameSource = starred[k].nameSource }
-                    if let n = StarredShip(s) { starred[k] = n }
+                    if let n = StarredShip(s, since: starred[k].since) { starred[k] = n }
                 }
             }
             save()
