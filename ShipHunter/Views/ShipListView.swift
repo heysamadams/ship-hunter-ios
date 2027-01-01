@@ -46,7 +46,7 @@ struct ShipListView: View {
                             Text("Found Online")
                                 .font(.system(size: 17, weight: .bold)).foregroundStyle(muted)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 10)
-                            ForEach(shown.online) { o in card(o.ship, f, near: o.near, online: true) }
+                            ForEach(shown.online, id: \.rowID) { o in card(o.ship, f, near: o.near, online: true) }
                         }
                         if left > 0 {
                             // A ship picked from here stays on the map while it's selected, whatever its type.
@@ -336,29 +336,13 @@ struct ShipListView: View {
                     Text("\(x.0) \(x.1)").font(.system(size: 24, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
                 }
             }
-            .padding(.leading, 20).padding(.trailing, starWidth).padding(.vertical, 16)
+            .padding(.leading, 20).padding(.trailing, ShipStar.width).padding(.vertical, 16)
             .frame(minHeight: 92)
             .liquidGlass(26)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .trailing) { star(s) }      // on top of the row, which is a button itself
-    }
-
-    private let starWidth: CGFloat = 68
-
-    /// Stars a ship, or takes the star off again. Starred ships stay at the top of the list (Sam).
-    private func star(_ s: Ship) -> some View {
-        let on = store.shipList.isStarred(s.id)
-        return Button { withAnimation(.snappy(duration: 0.3)) { store.shipList.toggleStar(s) } } label: {
-            Image(systemName: on ? "star.fill" : "star")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(on ? Color(hex: "#FFB300") : muted.opacity(0.7))
-                .frame(width: starWidth).frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(on ? "Remove Star from \(s.displayName)" : "Star \(s.displayName)")
+        .overlay(alignment: .trailing) { ShipStar(ship: s) }      // on top of the row, which is a button itself
     }
 
     private func chip(_ src: Source, size: CGFloat, padH: CGFloat, padV: CGFloat) -> some View {
@@ -367,5 +351,27 @@ struct ShipListView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, padH).padding(.vertical, padV)
             .background(src == .ais ? SH.ais : SH.cell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+/// Stars a ship, or takes the star off again. Starred ships stay at the top of the list (Sam).
+/// A view of its own, so it fills in the moment it's tapped, whatever the list around it redraws.
+private struct ShipStar: View {
+    static let width: CGFloat = 68
+    let ship: Ship
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let on = store.shipList.isStarred(ship.id)
+        Button { withAnimation(.snappy(duration: 0.3)) { store.shipList.toggleStar(ship) } } label: {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(on ? Color(hex: "#FFB300") : Color(hex: scheme == .dark ? "#A9AFB7" : "#5E6875").opacity(0.7))
+                .frame(width: Self.width).frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Remove Star from \(ship.displayName)" : "Star \(ship.displayName)")
     }
 }
