@@ -88,13 +88,14 @@ private struct LastHeard: View {
                 .padding(.horizontal, 5).frame(height: 17)
                 .background(hexColor(state.sourceColor), in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
                 .fixedSize()
-            ago.font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(old && !state.arrived ? .orange : .white)
+            ago.font(.custom("ShipHunterAgo", fixedSize: 14)).environment(\.locale, Locale(identifier: "en_CA")).foregroundStyle(old && !state.arrived ? .orange : .white)
                 .multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
         }
         .foregroundStyle(.white).lineLimit(1)
     }
 
-    /// Counts up by itself, also on a locked phone: "42 seconds", then "3 minutes". Only iOS's own formats do that, and none is as short as the pill's "42 s".
+    /// Counts up by itself, also on a locked phone: "42 s", then "3 m". Only iOS's own formats do that, and they say "42 seconds" and "3 minutes".
+    /// ShipHunterAgo.otf draws those words as one letter (Sam), so they have to be English. Without the font the full words show.
     private var ago: Text {
         guard let heard = state.heard else { return Text("–") }
         if #available(iOS 18, *) {
@@ -105,7 +106,7 @@ private struct LastHeard: View {
 }
 
 /// Where it's going, when it's there, and how long that takes on the right side; the distance remaining and the speed on the left.
-/// With the ship's name on the first line, as in the Dynamic Island, those two stand a line lower.
+/// The distance stands right above the bar and the speed under it (Sam).
 private struct Arrival: View {
     let state: FollowAttributes.ContentState
     var ship = ""
@@ -113,12 +114,12 @@ private struct Arrival: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(ship.isEmpty ? state.distance : ship).font(.system(size: ship.isEmpty ? 22 : 17, weight: .heavy)).monospacedDigit().minimumScaleFactor(0.6)
+                Text(ship).font(.system(size: 17, weight: .heavy)).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
                 Text(state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
             }
             HStack(spacing: 10) {
-                Text(ship.isEmpty ? state.speed : state.distance)
+                Text(state.distance)
                 Spacer(minLength: 0)
                 Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half))
             }
@@ -126,7 +127,7 @@ private struct Arrival: View {
             ArrivalBar(state: state).tint(Color.white).padding(.vertical, 5)
             if !state.arrived {
                 HStack(spacing: 10) {
-                    if !ship.isEmpty { Text(state.speed).fixedSize() }
+                    Text(state.speed).fixedSize()
                     (Text("Arriving in ") + remaining).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .monospacedDigit()
