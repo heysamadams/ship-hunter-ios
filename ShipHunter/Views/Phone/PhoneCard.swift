@@ -10,11 +10,13 @@ final class PhoneCard {
     /// What moves the map's buttons: the search's height or the ship's.
     var level: [Int] { [searchLevel, shipLevel] }
 
-    static let searchLow: CGFloat = 66, searchHalf: CGFloat = 400
+    static let searchLow: CGFloat = 72, searchHalf: CGFloat = 400
+    /// From iOS 26 on the system draws a card this low smaller than asked and lets it float, which leaves it about this high above the safe area.
+    private static var searchLowTop: CGFloat { if #available(iOS 26.0, *) { 56 } else { searchLow } }
 
     /// From the safe area up. Full is as high as half for the map, which is behind the card then.
     func cover(ship: Ship?, settings: AppSettings) -> CGFloat {
-        guard let ship else { return searchLevel == 0 ? Self.searchLow : Self.searchHalf }
+        guard let ship else { return searchLevel == 0 ? Self.searchLowTop : Self.searchHalf }
         let h = PhoneShipCard.heights(ship, settings)
         return shipLevel == 0 ? h.low : h.half
     }
@@ -99,8 +101,13 @@ struct PhoneShipList: View {
     var body: some View {
         let _ = store.tick
         VStack(spacing: 0) {
-            HStack(spacing: 8) { field; typesButton }
-                .padding(.horizontal, 12)
+            // At the lowest height the glass card is the search bar itself (Sam: it "doesn't look quite right" with grey pills inside another pill).
+            HStack(spacing: short ? 0 : 8) {
+                field
+                if short { Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 24) }
+                typesButton
+            }
+            .padding(.horizontal, 12)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if query.isEmpty { lists } else { matches }
@@ -131,8 +138,8 @@ struct PhoneShipList: View {
     private var field: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(ink.label)
-            TextField("Search Ships", text: $card.search)
-                .font(.system(size: 18, weight: .semibold)).foregroundStyle(ink.value)
+            TextField("Search Ships", text: $card.search, prompt: Text("Search Ships").foregroundStyle(ink.label))
+                .font(.system(size: short ? 20 : 18, weight: .semibold)).foregroundStyle(ink.value)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($focused)
@@ -143,7 +150,7 @@ struct PhoneShipList: View {
             }
         }
         .padding(.horizontal, 15).frame(height: 46)
-        .background(fill, in: Capsule())
+        .background(short ? .clear : fill, in: Capsule())
         .contentShape(Capsule())
         .onTapGesture { focused = true }
     }
@@ -153,12 +160,12 @@ struct PhoneShipList: View {
         Button { showTypes = true } label: {
             HStack(spacing: 6) {
                 Text(settings.hiddenInList.isEmpty ? "All Types" : "\(ShipType.allCases.count - settings.hiddenInList.count) Types")
-                    .font(.system(size: 16, weight: .bold)).lineLimit(1).fixedSize()
+                    .font(.system(size: short ? 19 : 16, weight: .bold)).lineLimit(1).fixedSize()
                 Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
             }
             .foregroundStyle(ink.value)
             .padding(.horizontal, 12).frame(height: 46)
-            .background(fill, in: Capsule())
+            .background(short ? .clear : fill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
