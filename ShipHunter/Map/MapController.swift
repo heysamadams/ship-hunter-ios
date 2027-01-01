@@ -101,10 +101,15 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         }
         // Breadcrumb trails, under everything else we draw. ForeFlight's thickness (2.6 pt, measured on Sam's screenshot
         // against its 6 pt route line) with a 0.8 pt black edge (Sam).
-        for (id, width, color) in [("trailO", 4.2, NSExpression(forConstantValue: UIColor.black)), ("trail", 2.6, NSExpression(forKeyPath: "color"))] {
+        // With Gluten-Free on, the helicopter's is a dashed line in the colour of toast (Sam): layers of their own, because dashes can't follow an attribute.
+        for (id, width, color, dashed) in [("trailO", 4.2, NSExpression(forConstantValue: UIColor.black), false), ("trail", 2.6, NSExpression(forKeyPath: "color"), false),
+                                           ("toastO", 4.2, NSExpression(forConstantValue: UIColor.black), true), ("toast", 2.6, NSExpression(forKeyPath: "color"), true)] {
             let l = MLNLineStyleLayer(identifier: id, source: trails)
+            l.predicate = NSPredicate(format: dashed ? "toast == YES" : "toast == NO")
             l.lineColor = color
             l.lineWidth = NSExpression(forConstantValue: width)
+            // 6 pt and 9 pt between, before the round ends. Counted in line widths, so the black edge stays in step with the line.
+            if dashed { l.lineDashPattern = NSExpression(forConstantValue: [6 / width, 9 / width].map { NSNumber(value: $0) }) }
             l.lineCap = NSExpression(forConstantValue: "round")
             l.lineJoin = NSExpression(forConstantValue: "round")
             style.addLayer(l)
@@ -401,17 +406,19 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
     static let shipTrailColor = "#5AB0FF"     // light blue (Sam)
     static let heliTrailColor = "#2FE929"     // ForeFlight's green, from Sam's screenshot (Sam)
+    static let toastTrailColor = "#DB8F3E"    // the helicopter's with Gluten-Free on
 
     /// The helicopter's trail always shows. A ship's ends at the ship and shows while that ship is selected.
     func refreshTrails() {
         guard let store, !store.inBackground, let trailSrc else { return }
         var lines: [MLNPolylineFeature] = []
         let now = Date()
-        for (pts, color, hours) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours),
-                                    (store.heliTrailPoints, Self.heliTrailColor, store.settings.heliTrailHours)] {
+        let toast = store.settings.glutenFree
+        for (pts, color, hours, dashed) in [(store.shipTrailPoints, Self.shipTrailColor, store.settings.trailHours, false),
+                                            (store.heliTrailPoints, toast ? Self.toastTrailColor : Self.heliTrailColor, store.settings.heliTrailHours, toast)] {
             for var c in Trail.strokes(pts, now: now, hours: hours) {
                 let l = MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
-                l.attributes = ["color": color]   // hex, like the ship vectors
+                l.attributes = ["color": color, "toast": dashed]   // the colour in hex, like the ship vectors
                 lines.append(l)
             }
         }
@@ -760,10 +767,10 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if store.padOpen { if open.contains(p) { store.padTappedAway += 1 }; return }
         // Then the helicopter's breadcrumbs, not a ship's (Sam). This tap only shows the button, so a stray one clears nothing.
         let near = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
-        let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail"])
+        let crumbs = mv.visibleFeatures(in: near, styleLayerIdentifiers: ["trail", "toast"])
         if let id = windStation(at: p, in: mv) { store.windTap = id; return }
         if hadWind { return }
-        if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p; return }
+        if crumbs.contains(where: { [Self.heliTrailColor, Self.toastTrailColor].contains($0.attribute(forKey: "color") as? String) }) { store.clearCrumbsAt = p; return }
         // Then a pilot station, anywhere in its circle. This too only shows a button, so a stray tap never takes Direct-To off a ship.
         guard store.flying else { return }     // no Direct-To without the iPhone's flight view
         if let s = station(at: p, in: mv) { store.stationTap = StationTap(station: s, at: p) }
