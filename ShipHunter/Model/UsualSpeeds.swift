@@ -30,6 +30,13 @@ struct UsualSpeeds {
         return (minutes.prefix(whole).reduce(0, +) + (nm - Double(whole)) * minutes[whole]) / 60
     }
 
+    /// The usual speed that far out. Each number in the list is for the middle of its mile, and it goes evenly from one to the next: in steps, the time
+    /// left jumped at every whole mile.
+    private func usual(_ nm: Double) -> Double {
+        let at = min(max(nm - 0.5, 0), Double(kn.count - 1)), i = Int(at), next = min(i + 1, kn.count - 1)
+        return kn[i] + (kn[next] - kn[i]) * (at - Double(i))
+    }
+
     /// Hours to a station for a ship that is `nm` from it and doing `sog` knots, or nil when it isn't on a way that was measured.
     /// One that is faster or slower than usual now is taken to stay half as much so, and 10% at most: in the harbour ships barely move at first.
     /// On 71 real trips from TAZ to RSZ that was 18 minutes off with 60 miles to go, where the present speed was 39 off. From
@@ -39,7 +46,7 @@ struct UsualSpeeds {
         let ways = ways.ways(to: station)
         let whole = ways.way(from: s.from, to: station.coord).nm, back = ways.way(from: here, to: s.from).nm
         if back + nm < whole + 3 {      // between the two
-            let usual = s.kn[min(Int(nm), s.kn.count - 1)]
+            let usual = s.usual(nm)
             return s.hours(nm) * min(1.1, max(0.9, (usual / sog).squareRoot()))
         }
         // Not there yet: the time to where this way begins comes first.

@@ -108,8 +108,10 @@ struct Ship: Identifiable {
     var navStatus: Int?
     var length: Double?
     var more = Particulars()
-    var direct: Report?   // from our receiver
-    var cell: Report?     // from the internet feed
+    var direct: Report? { didSet { keepRecent() } }  // from our receiver
+    var cell: Report? { didSet { keepRecent() } }    // from the internet feed
+    /// Its reports of the last ten minutes, about one a minute, to steady the time to a station.
+    private(set) var recent: [Report] = []
     var cellSource: String?  // Open Waters source kind of that report (kept per record, for the credit)
     var nameSource: String?  // the same for a name that came from the internet; nil once the ship itself told us
     /// When the map moved away and the CELL area with it. The ship is then held at its last known position until it's heard again (Sam).
@@ -126,6 +128,12 @@ struct Ship: Identifiable {
         return c.time.timeIntervalSince(d.time) > 30 ? .cell : .ais
     }
     var report: Report? { source == .ais ? (direct ?? cell) : (cell ?? direct) }
+    private mutating func keepRecent() {
+        guard let r = report else { return }
+        if let last = recent.last, r.time.timeIntervalSince(last.time) < 50 { return }
+        recent.removeAll { r.time.timeIntervalSince($0.time) > StationAhead.steadyOver }
+        recent.append(r)
+    }
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
     /// Seconds without a signal before a ship is marked as old. Kept in step with Settings › Ships by `AppSettings`.
     static var oldAfter: TimeInterval = 600

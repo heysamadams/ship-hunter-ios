@@ -75,7 +75,7 @@ final class ShipWays {   // for the main thread only: it keeps what it has worke
     private func around(_ here: CLLocationCoordinate2D) -> [(point: Int, nm: Double)] {
         if let known = recent.first(where: { $0.here.latitude == here.latitude && $0.here.longitude == here.longitude }) { return known.near }
         recent.insert((here, near(here)), at: 0)
-        if recent.count > 6 { recent.removeLast() }
+        if recent.count > 40 { recent.removeLast() }      // a ship's last ten minutes, and a few more
         return recent[0].near
     }
 
