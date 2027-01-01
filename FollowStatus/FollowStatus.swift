@@ -82,16 +82,21 @@ private struct LastHeard: View {
     let state: FollowAttributes.ContentState
     let old: Bool
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Text(state.source).font(.system(size: 11, weight: .heavy))
                 .padding(.horizontal, 5).frame(height: 17)
                 .background(hexColor(state.sourceColor), in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
                 .fixedSize()
+            // A width of its own: a text that counts by itself takes all the room it can get, and pushed the pill over to the ship (Sam's screenshot).
             ago.font(.custom("ShipHunterAgo", fixedSize: 14)).environment(\.locale, Locale(identifier: "en_CA")).foregroundStyle(old && !state.arrived ? .orange : .white)
                 .multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
+                .frame(width: Self.width, alignment: .trailing)
         }
         .foregroundStyle(.white).lineLimit(1)
     }
+
+    /// Room for "59 m". iOS 17 shows minutes and seconds.
+    private static var width: CGFloat { if #available(iOS 18, *) { 36 } else { 64 } }
 
     /// Counts up by itself, also on a locked phone: "42 s", then "3 m". Only iOS's own formats do that, and they say "42 seconds" and "3 minutes".
     /// The dimmed always-on screen leaves the seconds out: "less than 1 minute", drawn "< 1 m".
@@ -117,13 +122,14 @@ private struct Arrival: View {
                 Spacer(minLength: 0)
                 Text((state.arrived ? "" : "→ ") + state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
             }
+            .padding(.bottom, 4)
             HStack(spacing: 10) {
                 Text(state.distance)
                 Spacer(minLength: 0)
                 Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half))
             }
             .monospacedDigit()
-            ArrivalBar(state: state).tint(Color.white).padding(.vertical, 5)
+            ArrivalBar(state: state).tint(Color.white).padding(.vertical, 2)      // the bar brings some room of its own
             if !state.arrived {
                 HStack(spacing: 10) {
                     Text(state.speed).fixedSize()
