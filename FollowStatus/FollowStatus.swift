@@ -65,11 +65,11 @@ private struct LockScreenCard: View {
                 LastHeard(state: state, old: old)
             }
             .lineLimit(1)
-            .padding(.horizontal, 13).frame(height: 36)
+            .padding(.horizontal, 13).frame(height: 34)
             .background(.black.opacity(0.28), in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 6, bottomTrailingRadius: 6, topTrailingRadius: 22, style: .continuous))
 
             Arrival(state: state)
-            .padding(.horizontal, 13).padding(.top, 8).padding(.bottom, 9)
+            .padding(.horizontal, 13).padding(.top, 7).padding(.bottom, 8)
             .background(.black.opacity(0.28), in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 22, bottomTrailingRadius: 22, topTrailingRadius: 6, style: .continuous))
         }
         .foregroundStyle(.white)
@@ -122,9 +122,13 @@ private struct Arrival: View {
                 Spacer(minLength: 0)
                 Text((state.arrived ? "" : "→ ") + state.station).font(.system(size: 22, weight: .heavy)).minimumScaleFactor(0.6).layoutPriority(1)
             }
-            .padding(.bottom, 4)
-            HStack(spacing: 10) {
-                Text(state.distance)
+            HStack(alignment: .lastTextBaseline, spacing: 10) {
+                if !state.distance.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Distance to Go").font(.system(size: 11.5, weight: .semibold)).opacity(0.75)
+                        Text(state.distance)
+                    }
+                }
                 Spacer(minLength: 0)
                 Text((state.arrived ? "Arrived " : "Estimated ") + state.clock + (state.half.isEmpty ? "" : " " + state.half))
             }
@@ -132,7 +136,7 @@ private struct Arrival: View {
             ArrivalBar(state: state).tint(Color.white).padding(.vertical, 2)      // the bar brings some room of its own
             if !state.arrived {
                 HStack(spacing: 10) {
-                    Text(state.speed).fixedSize()
+                    if !state.speed.isEmpty { Text("Speed " + state.speed).fixedSize() }
                     (Text("Arriving in ") + remaining).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .monospacedDigit()
