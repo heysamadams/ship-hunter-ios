@@ -48,7 +48,10 @@ final class ShipList {
     static let refreshEvery: TimeInterval = 120
 
     /// A ship found by name online, and the town or region it's near.
-    struct Found: Identifiable { var ship: Ship; var near: String?; var id: Int { ship.id } }
+    struct Found: Identifiable { var ship: Ship; var near: String?; var id: Int { ship.id }
+        /// For a list that also has the ship in another part: with the same id in both, a starred ship that moves up can keep its old row drawn.
+        var rowID: String { "online\(ship.id)" }
+    }
     enum Search { case none, running, done, failed }
 
     private(set) var starred: [StarredShip] = []
