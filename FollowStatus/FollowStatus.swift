@@ -33,7 +33,7 @@ struct FollowStatus: Widget {
                 // About 60 pt on each side of the camera.
                 HStack(spacing: 4) {
                     FillingShip(state: context.state).frame(width: 18, height: 6.5)
-                    (context.state.arrived ? Text("0m") : remaining(context.state, size: 13, tight: true)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                    (context.state.arrived ? Text("0:00") : remaining(context.state, size: 13, timer: true)).font(.system(size: 13, weight: .bold)).monospacedDigit()
                         .foregroundStyle(.white).environment(\.locale, english).lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: 33, alignment: .leading)
                 }
@@ -157,11 +157,12 @@ private struct Arrival: View {
 private let english = Locale(identifier: "en_CA")
 
 /// The time until it's there counts down by itself, also while the app is asleep, and stops at the arrival. Hours and minutes only (Sam): "1h 12m".
-/// iOS writes "1 hour, 12 minutes"; ShipHunterAgo-Bold.otf draws that short, and the tight one "1h 12", to fit beside the camera. iOS 17 can only count with the seconds.
-private func remaining(_ state: FollowAttributes.ContentState, size: CGFloat, tight: Bool = false) -> Text {
+/// iOS writes "1 hour, 12 minutes"; ShipHunterAgo-Bold.otf draws that short, and the one for `timer` like a timer without
+/// the seconds, "1:12" and "0:49", beside the camera (Sam). iOS 17 can only count with the seconds.
+private func remaining(_ state: FollowAttributes.ContentState, size: CGFloat, timer: Bool = false) -> Text {
     guard let end = state.arrival, end > state.start else { return Text("–") }
     if #available(iOS 18, *) {
-        return Text(.currentDate, format: .timer(countingDownIn: state.start..<end, maxPrecision: .seconds(60))).font(.custom(tight ? "ShipHunterAgo-Tight" : "ShipHunterAgo-Bold", fixedSize: size))
+        return Text(.currentDate, format: .timer(countingDownIn: state.start..<end, maxPrecision: .seconds(60))).font(.custom(timer ? "ShipHunterAgo-Tight" : "ShipHunterAgo-Bold", fixedSize: size))
     }
     return Text(timerInterval: state.start...end, countsDown: true)
 }
