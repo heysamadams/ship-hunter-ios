@@ -206,6 +206,11 @@ struct PhoneShipList: View {
 
     // MARK: Ships
 
+    /// A ship can stand in two parts of the list, and a tap on its star moves it from one to another. A lazy stack needs its own id for
+    /// each place: with the ship's number alone it kept drawing the old row, with the old star.
+    private struct Row: Identifiable { let id: String; let ship: Ship }
+    private func part(_ name: String, _ ships: [Ship]) -> [Row] { ships.map { Row(id: "\(name)\($0.id)", ship: $0) } }
+
     /// The starred ones and the ones you've tapped last (Sam), then everything around.
     @ViewBuilder private var lists: some View {
         let all = store.shipList.listing(sort: .distance).rows
@@ -214,7 +219,7 @@ struct PhoneShipList: View {
         let recent = store.shipList.listing(sort: .recent).rows.filter { !store.shipList.isStarred($0.id) }.prefix(3)
         if !starred.isEmpty {
             title("Starred Ships")
-            ForEach(starred) { s in row(s) }
+            ForEach(part("starred", starred)) { r in row(r.ship) }
         }
         if !recent.isEmpty {
             HStack {
@@ -222,11 +227,11 @@ struct PhoneShipList: View {
                 Spacer()
                 Button("Clear") { store.clearRecent() }.font(.system(size: 15, weight: .bold)).foregroundStyle(blue).padding(.top, 8)
             }
-            ForEach(recent) { s in row(s) }
+            ForEach(part("recent", Array(recent))) { r in row(r.ship) }
         }
         title(store.liveMe == nil ? "Ships" : "Ships Nearby")
         if near.isEmpty { note("No Ships Yet") }
-        ForEach(short ? Array(near.prefix(8)) : near) { s in row(s) }
+        ForEach(part("near", short ? Array(near.prefix(8)) : near)) { r in row(r.ship) }
     }
 
     @ViewBuilder private var matches: some View {
@@ -235,10 +240,10 @@ struct PhoneShipList: View {
         let stations = PilotStation.all.filter { $0.code.lowercased().hasPrefix(q) || $0.place.lowercased().contains(q) }.sorted { $0.code < $1.code }
         Color.clear.frame(height: 8)
         ForEach(stations, id: \.code) { s in stationRow(s) }
-        ForEach(shown.rows) { s in row(s) }
+        ForEach(part("found", shown.rows)) { r in row(r.ship) }
         if !shown.online.isEmpty {
             title("Found Online")
-            ForEach(shown.online) { o in row(o.ship, near: o.near) }
+            ForEach(part("online", shown.online.map(\.ship))) { r in row(r.ship, near: shown.online.first { $0.id == r.ship.id }?.near) }
         }
         if shown.hidden > 0 {
             // A ship picked from here stays on the map while it's selected, whatever its type.
@@ -277,27 +282,11 @@ struct PhoneShipList: View {
             line(s.displayName, s.type.title + " · " + (near ?? (moving ? "\(sp.0) \(sp.1)" : s.stoppedText)) + " · ", old: s.isOld, age: f.ago(s.age), to: store.gpsLost ? nil : store.distanceNM(to: s), f) {
                 PhoneShipBadge(ship: s, size: 36)
             }
-            .padding(.trailing, Self.starWidth - 10)
+            .padding(.trailing, PhoneStar.width - 10)
             .overlay(alignment: .top) { rule }
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .trailing) { star(s).offset(x: 10) }      // on top of the row, which is a button itself
-    }
-
-    private static let starWidth: CGFloat = 46
-
-    /// As in the iPad's ship list: starred ships stay at the top (Sam).
-    private func star(_ s: Ship) -> some View {
-        let on = store.shipList.isStarred(s.id)
-        return Button { withAnimation(.snappy(duration: 0.3)) { store.shipList.toggleStar(s) } } label: {
-            Image(systemName: on ? "star.fill" : "star")
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(on ? Color(hex: "#FFB300") : ink.label.opacity(0.7))
-                .frame(width: Self.starWidth, height: 59)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(on ? "Remove Star from \(s.displayName)" : "Star \(s.displayName)")
+        .overlay(alignment: .trailing) { PhoneStar(ship: s).offset(x: 10) }      // on top of the row, which is a button itself
     }
 
     private func stationRow(_ s: PilotStation) -> some View {
@@ -327,6 +316,27 @@ struct PhoneShipList: View {
         }
         .frame(height: 59)
         .contentShape(Rectangle())
+    }
+}
+
+/// As in the iPad's ship list: starred ships stay at the top (Sam). A view of its own, so it fills in the moment it's tapped.
+private struct PhoneStar: View {
+    static let width: CGFloat = 46
+    let ship: Ship
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let on = store.shipList.isStarred(ship.id)
+        Button { withAnimation(.snappy(duration: 0.3)) { store.shipList.toggleStar(ship) } } label: {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(on ? Color(hex: "#FFB300") : ReadingInk(dark: scheme == .dark).label.opacity(0.7))
+                .frame(width: Self.width, height: 59)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Remove Star from \(ship.displayName)" : "Star \(ship.displayName)")
     }
 }
 
