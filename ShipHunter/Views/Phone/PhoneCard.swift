@@ -350,11 +350,12 @@ struct PhoneShipCard: View {
 
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
 
-    private static let rowHeight: CGFloat = 38, titleHeight: CGFloat = 40
+    private static let rowHeight: CGFloat = 38, titleHeight: CGFloat = 40, lineHeight: CGFloat = 22
 
     /// The two lower heights, from the safe area up.
     static func heights(_ ship: Ship, _ settings: AppSettings) -> (low: CGFloat, half: CGFloat) {
-        let top: CGFloat = 20 + 44 + 10 + 56, station: CGFloat = ship.report == nil ? 0 : 10 + 56 + (canFollow(ship) ? 10 + 44 : 0), tru: CGFloat = 45, end: CGFloat = 10
+        let line: CGFloat = ship.phoneLine(settings) == nil ? 0 : lineHeight
+        let top: CGFloat = 20 + 44 + line + 10 + 56, station: CGFloat = ship.report == nil ? 0 : 10 + 56, tru: CGFloat = 45, end: CGFloat = 10
         let low = top + (settings.showTrueHeadings ? tru : 0) + station + end
         let voyage = CGFloat(voyage(ship).count)
         // A ship that says nothing about its voyage shows the first lines about itself there.
@@ -397,13 +398,19 @@ struct PhoneShipCard: View {
         let _ = store.tick      // every second, for the age
         let showTrue = level > 0 || settings.showTrueHeadings
         VStack(spacing: 10) {
-            header
+            VStack(spacing: 0) {
+                header
+                // Its own line, so Follow and the X leave the ship's name enough room.
+                if let line = ship.phoneLine(settings) {
+                    Text(line).font(.system(size: 14, weight: .semibold)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity, alignment: .leading).frame(height: Self.lineHeight, alignment: .bottom)
+                }
+            }
             ScrollView {
                 VStack(spacing: 10) {
                     GeometryReader { g in PhoneShipReadings(ship: ship, showTrue: showTrue, size: .phone(width: g.size.width + 32)) }
                         .frame(height: showTrue ? 101 : 56)
                     if ship.report != nil { stationRow.frame(height: 56) }
-                    if Self.canFollow(ship) { followButton }
                     VStack(spacing: 0) {
                         let v = Self.voyage(ship)
                         if !v.isEmpty { section("Voyage", v) }
@@ -423,25 +430,25 @@ struct PhoneShipCard: View {
     private var header: some View {
         let f = Fmt(s: settings), age = f.age(ship.age)
         return HStack(spacing: 10) {
-            PhoneShipBadge(ship: ship, size: 42)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Text(ship.displayName).font(.system(size: 20, weight: .heavy)).foregroundStyle(ink.value).minimumScaleFactor(0.6)
-                    Spacer(minLength: 0)
-                    // Small: out of the aircraft it isn't critical (Sam).
+            PhoneShipBadge(ship: ship, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ship.displayName).font(.system(size: 20, weight: .heavy)).foregroundStyle(ink.value).minimumScaleFactor(0.6)
+                // Small: out of the aircraft it isn't critical (Sam).
+                HStack(spacing: 5) {
                     Text(ship.source == .ais ? "AIS" : "CELL").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
                         .padding(.horizontal, 4).frame(height: 15)
                         .background(ship.source == .ais ? SH.ais : SH.cell, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .fixedSize()
                     Text("\(age.0) \(age.1 == "m" ? "min" : age.1)").font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(ship.isOld ? Color(hex: "#D9480F") : ink.label).fixedSize()
+                        .foregroundStyle(ship.isOld ? Color(hex: "#D9480F") : ink.label)
                 }
-                if let line = ship.phoneLine(settings) {
-                    Text(line).font(.system(size: 14, weight: .semibold)).foregroundStyle(ink.label).minimumScaleFactor(0.75)
-                }
+                .fixedSize()
             }
             .lineLimit(1)
-            PhoneCloseButton { store.select(nil) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                if Self.canFollow(ship) { followButton }
+                PhoneCloseButton { store.select(nil) }
+            }
         }
         .frame(height: 44)
     }
@@ -471,16 +478,14 @@ struct PhoneShipCard: View {
     private var followButton: some View {
         let on = store.follow.follows(ship.id)
         return Button { store.follow.toggle(ship) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: on ? "location.fill.viewfinder" : "location.viewfinder").font(.system(size: 18, weight: .semibold))
-                Text(on ? "Following · Stop" : "Follow").font(.system(size: 17, weight: .bold))
-            }
-            .foregroundStyle(on ? .white : ink.value)
-            .frame(maxWidth: .infinity).frame(height: 44)
-            .background(on ? AnyShapeStyle(SH.ais) : AnyShapeStyle(Color.primary.opacity(0.12)), in: Capsule())
-            .contentShape(Capsule())
+            Image(systemName: on ? "location.fill.viewfinder" : "location.viewfinder").font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(on ? .white : ink.value)
+                .frame(width: 44, height: 44)
+                .background(on ? AnyShapeStyle(SH.ais) : AnyShapeStyle(Color.primary.opacity(0.12)), in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Stop Following \(ship.displayName)" : "Follow \(ship.displayName)")
     }
 
     private func section(_ title: String, _ rows: [(String, String)]) -> some View {
