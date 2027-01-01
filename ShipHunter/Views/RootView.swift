@@ -882,7 +882,14 @@ private struct LiveDot: View {
 
     var body: some View {
         ZStack {
-            if flashing {
+            if flashing, Device.phone {
+                // By the clock: on the iPhone the ring only faded at its full size and never grew out of the dot (Sam). The same flash as the iPad's.
+                TimelineView(.animation) { now in
+                    let part = Self.grown(now.date)
+                    Circle().fill(color).frame(width: 28, height: 28)
+                        .scaleEffect((12 + 16 * part) / 28).opacity(0.6 * (1 - part))
+                }
+            } else if flashing {
                 Circle().fill(color.opacity(pulse ? 0 : 0.6))
                     .frame(width: pulse ? 28 : 12, height: pulse ? 28 : 12)
                     .onAppear { withAnimation(.easeOut(duration: 1.12).delay(0.48).repeatForever(autoreverses: false)) { pulse = true } }
@@ -890,6 +897,12 @@ private struct LiveDot: View {
             Circle().fill(color).frame(width: 12, height: 12)
         }
         .frame(width: 12, height: 12)
+    }
+
+    /// How far the ring has grown, 0 to 1: still for 0.48 s, then 1.12 s easing out.
+    private static func grown(_ now: Date) -> Double {
+        let t = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6)
+        return UnitCurve.easeOut.value(at: max(0, (t - 0.48) / 1.12))
     }
 }
 
