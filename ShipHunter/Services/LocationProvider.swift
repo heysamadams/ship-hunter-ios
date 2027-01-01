@@ -27,6 +27,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
     var status: CLAuthorizationStatus { lm.authorizationStatus }
+    /// Precise Location is on for this app. A change comes by `onAuth`, like the permission itself.
+    var precise: Bool { lm.accuracyAuthorization == .fullAccuracy }
     /// Can be hours old, or nil when Location is off.
     var lastPlace: CLLocationCoordinate2D? { lm.location?.coordinate }
 

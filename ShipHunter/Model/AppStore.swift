@@ -64,6 +64,7 @@ final class AppStore {
     var cellCredits: [String] {
         let kinds = Set(ships.values.compactMap { $0.source == .cell ? $0.cellSource : nil })
             .union(ships.values.compactMap(\.nameSource))
+            .union(shipList.open ? shipList.sources : [])
             .union(settings.shipTrailOn && shipHistory?.mmsi == selectedID ? shipHistory?.kinds ?? [] : [])
         // A source heard on the stream before a snapshot named its licence still gets credited.
         return Array(Set(kinds.map { cellCreditByKind[$0] ?? "Open Waters AIS (https://openwaters.io/ais/)" })).sorted()
@@ -129,6 +130,7 @@ final class AppStore {
 
     let map = MapController()
     let wind = WindWatch()
+    @ObservationIgnored private(set) lazy var shipList = ShipList(store: self, feed: cellFeed)     // the ship list, its search and the stars
 
     // Breadcrumb trails
     /// The selected ship's path from before we heard it ourselves, from Open Waters.
@@ -166,6 +168,7 @@ final class AppStore {
     @ObservationIgnored private var receiverPaused = false
     /// Without location access iOS won't let the app run in the background.
     var locationAllowed = false
+    var locationRough = false                               // Precise Location is off: iOS gives a place a few miles wide, a few times an hour
     var locationRefused = false                             // switched off for this app, or for the whole iPad
     @ObservationIgnored private var gpsWasLost = false
     private var timer: Timer?
@@ -245,6 +248,7 @@ final class AppStore {
             pauseCell()
             wind.stop()     // no cellular data off screen, as with CELL
             saveHeliTrail()
+            shipList.noteStarred()
         case .active:
             applyScreenOn()
             let wasAway = inBackground
@@ -297,6 +301,7 @@ final class AppStore {
     private func noteLocation(_ s: CLAuthorizationStatus) {
         locationAllowed = s == .authorizedWhenInUse || s == .authorizedAlways
         locationRefused = s == .denied || s == .restricted
+        locationRough = locationAllowed && !location.precise
     }
 
     func restartReceiver() {
@@ -449,6 +454,7 @@ final class AppStore {
         tick = Date()
         flushCell()
         if Int(tick.timeIntervalSince1970) % 3 == 0 { lookUpMissingNames(); followStations() }
+        if Int(tick.timeIntervalSince1970) % 10 == 0 { shipList.noteStarred() }
         cellDiag = cellStream.diag
         // drop ships not heard from either feed for 30 min, and CELL-only ships past "Hide Ships Not Heard For"; big ships at anchor stay longer
         let cellMaxAge = Double(settings.cellMaxAgeMin) * 60
@@ -552,6 +558,12 @@ final class AppStore {
     }
 
     // MARK: - Cellular AIS
+
+    /// What the ship list downloaded: counted in Diagnostics, and credited.
+    func took(bytes: Int, credits: [String: String]) {
+        cellStream.addSnapshotBytes(bytes)
+        cellCreditByKind.merge(credits) { _, new in new }
+    }
 
     private func pollCell(boxes: [[Double]]) async {
         guard settings.cellOn else { return }
@@ -890,15 +902,17 @@ final class AppStore {
     /// The GPS has stopped sending positions: nothing for 10 seconds in flight, or 20 parked, where a slow one matters less.
     var gpsLost: Bool {
         guard let me else { return false }
+        if locationRough { return true }     // miles off: no numbers rather than wrong ones
         return tick.timeIntervalSince(me.time) > ((me.groundSpeed ?? 0) >= 3 ? 10 : 20)
     }
     /// The helicopter while its GPS works. Everything counted from its position uses this one, so an old position never looks live.
     var liveMe: OwnShip? { gpsLost ? nil : me }
 
     /// Why there is no helicopter position, for the note beside the Live pill.
-    enum NoPosition { case locationOff, noGPS }
+    enum NoPosition { case locationOff, notPrecise, noGPS }
     var noPosition: NoPosition? {
         if locationRefused { return .locationOff }
+        if locationRough { return .notPrecise }
         return gpsLost || (me == nil && locationAllowed && tick.timeIntervalSince(startedAt) > 20) ? .noGPS : nil
     }
 

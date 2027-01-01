@@ -85,6 +85,7 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   Only pilot stations, no other places. RSZ, REZ and PTS are estimated positions, see the map above.
 - No GPS: after 10 seconds without a position in flight, or 20 parked, a "No GPS" note shows beside the Live pill, every number that needs the position turns
   into a dash, and the helicopter fades without its rings and lines. "Location Off" there opens the iPad's Settings.
+  So does "Precise Location Off": iOS then gives a place a few miles wide, so the numbers are dashes too.
 - Magnetic headings use the World Magnetic Model 2025 (`WMM.swift`), good until the end of 2029.
 - Ships: the newest position wins. Our receiver (AIS, blue chip) has priority unless Cellular AIS (CELL, green chip) is more than 30 seconds fresher.
   Big ships at anchor or stopped stay for at least 30 minutes after they were last heard.
@@ -111,6 +112,9 @@ The app says it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption = 
   With TAZ picked, an outbound ship that has passed it switches to RSZ by itself, after a minute. No other station does that.
   New stations only need a line in `boarding.json`.
 - Ship list: search, sort by Distance, Alphabetical or Recent, and a vessel type filter that is remembered, also after a restart. A search says how many matches are hidden by their type, and a tap shows them.
+  The star on a row keeps that ship at the top, in every order and whatever its type, until the star is tapped again, also after a restart and when the ship is out of range: then it shows where it was last heard.
+  The list reaches 100 nm around the middle of the map, the map itself stays at 50. The extra ships are downloaded only while the list is open (about 75 KB around Vancouver, again every 2 minutes) and go on the map only when picked.
+  From three letters on, a search also asks Open Waters for ships anywhere whose name starts with them, heard in the last 30 days. Those show under "Found Online". The logic is in `ShipList.swift`, without any screen.
 - Settings: same groups and defaults as the prototype (your own settings), plus the receiver connection page, Cellular AIS Connection and Messages Received (decoded or raw).
   Restore Default Settings (near the bottom, two taps) puts every setting back except the tail number and API token; saved times stay too.
 - gPad (the scratchpad): pencil button on the left under + and − opens a general pad over the lower half of the map (finger or Apple Pencil). A tap on the open map, a swipe down on its top or the pencil closes it; a tap on a ship picks the ship and leaves gPad open.

@@ -1,10 +1,5 @@
 import SwiftUI
 
-enum ShipSort: String, CaseIterable, Identifiable {
-    case distance = "Distance", alphabetical = "A–Z", recent = "Recent"
-    var id: String { rawValue }
-}
-
 /// The prototype's Ships screen (data-v="ships"):
 /// header = round glass back button | "Ships" + "n of N Ships, by distance" | AIS n / CELL n count pills
 /// bar    = search field | Distance · A–Z · Recent segmented | vessel type dropdown
@@ -32,8 +27,8 @@ struct ShipListView: View {
     private func page(sideways: Bool) -> some View {
         let f = Fmt(s: settings)
         let _ = store.tick
-        let list = rows, left = hiddenMatches
-        let total = store.ships.values.filter { $0.report != nil }.count
+        let shown = store.shipList.listing(search: search, sort: sort, showHidden: showHidden)
+        let list = shown.rows, left = shown.hidden
         return ZStack(alignment: .top) {
             // The map stays behind the page, frosted, so the glass has something to bend.
             Rectangle().fill(.ultraThinMaterial)
@@ -41,12 +36,18 @@ struct ShipListView: View {
                 .ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
-                    header(count: list.count, total: total)
+                    header(shown)
                     bar
                         .zIndex(2)
                     LazyVStack(spacing: 10) {
                         ForEach(foundStations, id: \.code) { s in stationCard(s, f) }
                         ForEach(list) { s in card(s, f) }
+                        if !shown.online.isEmpty {
+                            Text("Found Online")
+                                .font(.system(size: 17, weight: .bold)).foregroundStyle(muted)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 10)
+                            ForEach(shown.online) { o in card(o.ship, f, near: o.near, online: true) }
+                        }
                         if left > 0 {
                             // A ship picked from here stays on the map while it's selected, whatever its type.
                             Button { showHidden = true } label: {
@@ -56,8 +57,8 @@ struct ShipListView: View {
                                     .liquidGlass(24)
                             }
                             .buttonStyle(.plain)
-                        } else if list.isEmpty && !query.isEmpty && foundStations.isEmpty {
-                            Text("No Ships Found")
+                        } else if list.isEmpty && shown.online.isEmpty && !query.isEmpty && foundStations.isEmpty {
+                            Text(nothing)
                                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(muted)
                                 .frame(maxWidth: .infinity).padding(24)
                         }
@@ -75,7 +76,7 @@ struct ShipListView: View {
                                 Text("None Yet · Ships You Open Show Here")
                                     .font(.system(size: 16, weight: .semibold)).foregroundStyle(muted)
                                     .frame(maxWidth: .infinity).padding(24)
-                            } else {
+                            } else if !store.recent.isEmpty {
                                 Button { store.clearRecent() } label: {
                                     Text("Clear Recent").font(.system(size: 17, weight: .bold)).foregroundStyle(SH.redText(dark))
                                         .frame(maxWidth: .infinity).padding(16)
@@ -95,11 +96,22 @@ struct ShipListView: View {
             .scrollDismissesKeyboard(.immediately)
         }
         .onChange(of: search) { _, _ in showHidden = false }
+        .task { await store.shipList.keepFresh() }
+        .task(id: search) { await store.shipList.findOnline(search) }
+    }
+
+    private var nothing: String {
+        if sort == .recent { return "No Ships Found" }
+        switch store.shipList.online {
+        case .running: return "Searching Online…"
+        case .failed: return "No Ships Found · Can't Search Online Now"
+        case .none, .done: return "No Ships Found"
+        }
     }
 
     // MARK: Header
 
-    private func header(count: Int, total: Int) -> some View {
+    private func header(_ shown: ShipList.Listing) -> some View {
         HStack(spacing: 14) {
             Button { store.screen = .map } label: {
                 Canvas { ctx, size in
@@ -118,22 +130,21 @@ struct ShipListView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Ships").font(.system(size: 30, weight: .heavy)).tracking(-0.6).foregroundStyle(ink)
-                Text("\(count) of \(total) Ships" + (sort == .alphabetical ? ", A to Z" : sort == .recent ? ", recently viewed" : ", by distance"))
+                Text("\(shown.rows.count) of \(shown.total) Ships" + (sort == .alphabetical ? ", A to Z" : sort == .recent ? ", recently viewed" : ", by distance"))
                     .font(.system(size: 17, weight: .medium)).foregroundStyle(muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 8) {
-                countPill(.ais)
-                countPill(.cell)
+                countPill(.ais, shown.counts[.ais] ?? 0)
+                countPill(.cell, shown.counts[.cell] ?? 0)
             }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
     }
 
-    private func countPill(_ src: Source) -> some View {
-        let n = store.ships.values.filter { $0.source == src && $0.report != nil }.count
-        return HStack(spacing: 7) {
+    private func countPill(_ src: Source, _ n: Int) -> some View {
+        HStack(spacing: 7) {
             chip(src, size: 11, padH: 7, padV: 3)
             Text("\(n)").font(.system(size: 22, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
         }
@@ -244,36 +255,12 @@ struct ShipListView: View {
 
     // MARK: Rows
 
-    private var query: String { search.trimmingCharacters(in: .whitespaces).lowercased() }
-    private var found: [Ship] {
-        let q = query
-        return store.ships.values.filter {
-            $0.report != nil && (q.isEmpty || $0.displayName.lowercased().contains(q) || String($0.id).contains(q))
-        }
-    }
+    private var query: String { ShipList.query(search) }
     /// A search finds pilot stations too, by code or place, to go Direct-To one that is off the screen.
     private var foundStations: [PilotStation] {
         let q = query
         return q.isEmpty ? [] : PilotStation.all.filter { $0.code.lowercased().hasPrefix(q) || $0.place.lowercased().contains(q) }.sorted { $0.code < $1.code }
     }
-    /// Its type is switched off, in Settings or in this page's own list of types.
-    private func typeIsOff(_ s: Ship) -> Bool { settings.hiddenTypes.contains(s.type) || settings.hiddenInList.contains(s.type) }
-    private var hiddenMatches: Int { query.isEmpty || showHidden || sort == .recent ? 0 : found.filter(typeIsOff).count }
-
-    private var rows: [Ship] {
-        var list = found
-        if query.isEmpty || !showHidden { list = list.filter { !typeIsOff($0) } }
-        switch sort {
-        case .distance: list.sort { (store.distanceNM(to: $0) ?? .infinity) < (store.distanceNM(to: $1) ?? .infinity) }
-        case .alphabetical: list.sort { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-        case .recent:
-            var idx: [Int: Int] = [:]
-            for (i, id) in store.recent.enumerated() where idx[id] == nil { idx[id] = i }
-            list = list.filter { idx[$0.id] != nil }.sorted { (idx[$0.id] ?? 0) < (idx[$1.id] ?? 0) }
-        }
-        return list
-    }
-
     private func stationCard(_ s: PilotStation, _ f: Fmt) -> some View {
         Button {
             showTypes = false
@@ -301,12 +288,14 @@ struct ShipListView: View {
         .buttonStyle(.plain)
     }
 
-    private func card(_ s: Ship, _ f: Fmt) -> some View {
+    /// `near` is for a ship found online by its name: where it is, instead of what it's doing.
+    private func card(_ s: Ship, _ f: Fmt, near: String? = nil, online: Bool = false) -> some View {
         let moving = (s.report?.sog ?? 0) >= 0.5
         let sp = f.speed(s.report?.sog ?? 0)
+        let doing = moving ? "\(sp.0) \(sp.1)" : s.stoppedText
         return Button {
             showTypes = false
-            store.select(s.id)
+            store.shipList.pick(s)
             if let c = s.report?.coord { store.followMe = false; store.map.show(c) }
             store.screen = .map
         } label: {
@@ -317,7 +306,7 @@ struct ShipListView: View {
                     if s.isOld {
                         Circle().strokeBorder(Color(hex: "#D9480F"), style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
                             .frame(width: 58, height: 58)
-                        Text("\(Int(s.age / 60)) min")
+                        Text(f.shortAge(s.age))
                             .font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
                             .frame(width: 44).padding(.vertical, 1)
                             .background(Color(hex: "#D9480F"), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -330,8 +319,10 @@ struct ShipListView: View {
                     Text(s.displayName).font(.system(size: 22, weight: .heavy)).tracking(-0.2).foregroundStyle(ink)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
-                        Circle().fill(moving ? SH.green : (dark ? Color(hex: "#6B7178") : Color(hex: "#98A0A9"))).frame(width: 9, height: 9)
-                        Text(s.type.title + " · " + (moving ? "\(sp.0) \(sp.1)" : s.stoppedText))
+                        if !online {
+                            Circle().fill(moving ? SH.green : (dark ? Color(hex: "#6B7178") : Color(hex: "#98A0A9"))).frame(width: 9, height: 9)
+                        }
+                        Text(s.type.title + " · " + (online ? near ?? doing : doing))
                             .font(.system(size: 15, weight: .medium)).foregroundStyle(muted).lineLimit(1)
                         chip(s.source, size: 10, padH: 6, padV: 2).padding(.leading, 4)
                         Text(f.ago(s.age)).font(.system(size: 14, weight: s.isOld ? .bold : .regular))
@@ -345,12 +336,29 @@ struct ShipListView: View {
                     Text("\(x.0) \(x.1)").font(.system(size: 24, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
                 }
             }
-            .padding(.horizontal, 20).padding(.vertical, 16)
+            .padding(.leading, 20).padding(.trailing, starWidth).padding(.vertical, 16)
             .frame(minHeight: 92)
             .liquidGlass(26)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) { star(s) }      // on top of the row, which is a button itself
+    }
+
+    private let starWidth: CGFloat = 68
+
+    /// Stars a ship, or takes the star off again. Starred ships stay at the top of the list (Sam).
+    private func star(_ s: Ship) -> some View {
+        let on = store.shipList.isStarred(s.id)
+        return Button { withAnimation(.snappy(duration: 0.3)) { store.shipList.toggleStar(s) } } label: {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(on ? Color(hex: "#FFB300") : muted.opacity(0.7))
+                .frame(width: starWidth).frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Remove Star from \(s.displayName)" : "Star \(s.displayName)")
     }
 
     private func chip(_ src: Source, size: CGFloat, padH: CGFloat, padV: CGFloat) -> some View {

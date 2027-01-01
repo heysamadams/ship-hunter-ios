@@ -789,8 +789,8 @@ struct LivePill: View {
     }
 }
 
-/// Beside the Live pill while the helicopter's position is missing: "No GPS", or "Location Off", which opens the app's page
-/// in the iPad's Settings. The numbers that need the position are dashes then.
+/// Beside the Live pill while the helicopter's position is missing: "No GPS", or "Location Off" or "Precise Location Off", which open
+/// the app's page in the iPad's Settings (Sam). The numbers that need the position are dashes then.
 struct NoPositionPill: View {
     let why: AppStore.NoPosition
     @Environment(\.openURL) private var openURL
@@ -798,11 +798,15 @@ struct NoPositionPill: View {
     var body: some View {
         switch why {
         case .noGPS: pill("No GPS")
-        case .locationOff:
-            Button { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } label: { pill("Location Off") }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens Settings")
+        case .locationOff: settings("Location Off")
+        case .notPrecise: settings("Precise Location Off")
         }
+    }
+
+    private func settings(_ text: String) -> some View {
+        Button { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } label: { pill(text) }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Settings")
     }
 
     private func pill(_ text: String) -> some View {
