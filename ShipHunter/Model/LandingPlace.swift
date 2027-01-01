@@ -13,6 +13,7 @@ struct LandingPlace {
     /// A name Sam typed for a spot. It is used again for the next Up or Down there.
     struct Named: Codable, Equatable {
         var name: String, lat: Double, lon: Double
+        var at: Date?      // when it was typed: of two devices the newest name counts
         static let reach = 150.0   // metres
     }
 

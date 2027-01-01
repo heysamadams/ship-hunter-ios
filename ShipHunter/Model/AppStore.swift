@@ -52,6 +52,7 @@ final class AppStore {
     let settings = AppSettings()
     let scratchpad = Scratchpad()
     private(set) var flightTimer: FlightTimer      // with the flight log
+    let logCloud: LogCloud
 
     // Live data
     var ships: [Int: Ship] = [:]
@@ -187,7 +188,9 @@ final class AppStore {
     // MARK: - Lifecycle
 
     init() {
-        flightTimer = FlightTimer(settings: settings)
+        let timer = FlightTimer(settings: settings)
+        flightTimer = timer
+        logCloud = LogCloud(log: timer.log, settings: settings)
         findLandings()
         map.store = self     // before the map is made: it asks where to open
     }
@@ -235,6 +238,7 @@ final class AppStore {
         location.compassOn = !flying
         noteLocation(location.status)
         applyBackground()
+        logCloud.apply()
         if settings.heliTrailOn { heliTrail = FlightTrail(saved: Trail.loadHelicopter()) }
         restartReceiver()
         restartLocation()
@@ -258,6 +262,7 @@ final class AppStore {
             pauseCell()
             wind.stop()     // no cellular data off screen, as with CELL
             saveHeliTrail()
+            logCloud.sendNow()
         case .active:
             applyScreenOn()
             let wasAway = inBackground

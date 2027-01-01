@@ -31,6 +31,8 @@ struct Leg: Codable, Identifiable, Equatable {
     var nearby: [String] = []
     /// Where the Up was tapped (Sam). nil without GPS, and in logs from before build 40.
     var upSpot: Spot?
+    /// When this line was last changed, on whichever device. nil in logs from before they were shared: any change is newer.
+    var changed: Date?
 
     /// A place in the log, by name or only by its coordinates.
     struct Spot: Codable, Equatable {
@@ -58,7 +60,7 @@ struct Leg: Codable, Identifiable, Equatable {
 /// The flight log in gPad, the way Sam keeps it (2026-12-26): one Up per start and a Down for every landing. Staying running, only the next Down is
 /// logged. The cooldown means the last Down was the shutdown, and so does a new Up. Flight time is from the Up to the last Down of a start,
 /// air time only what the Timer counted: it rolls on through the day, a Down pauses it, and each leg gets the minutes since the one before.
-/// Kept on this iPad, not in a settings file.
+/// Kept on the device, not in a settings file, and shared with Sam's other devices by `LogCloud`.
 @MainActor @Observable
 final class FlightLog {
     /// The legs of one engine start, from the Up to the shutdown.
@@ -90,14 +92,23 @@ final class FlightLog {
     static let bounce = 1.0
 
     static let savedFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("flight-log.json")
-    private struct Saved: Codable { var legs: [Leg]; var named: [LandingPlace.Named]; var cleared: Date? }
+    /// The log as it's written, here and in iCloud.
+    struct Saved: Codable { var legs: [Leg] = []; var named: [LandingPlace.Named] = []; var cleared: Date?; var gone: [Gone]? }
+    /// A line that was deleted, so another device that still has it doesn't bring it back.
+    struct Gone: Codable, Equatable { var id: UUID, made: Date, at: Date }
+    private(set) var gone: [Gone] = []
+    /// The lines as they were last saved, to see which ones changed since.
+    @ObservationIgnored private var before: [UUID: Leg] = [:]
+    /// After every change made here, and after one that came in from another device.
+    @ObservationIgnored var onSave: () -> Void = {}
 
     init(settings: AppSettings, file: URL?) {
         self.settings = settings
         self.file = file
         guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
         if let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: data) {
-            legs = s.legs; named = s.named; cleared = s.cleared
+            legs = s.legs; named = s.named; cleared = s.cleared; gone = s.gone ?? []
+            remember()
         } else {
             // Never write over a log that can't be read.
             let aside = file.deletingPathExtension().lastPathComponent + "-unreadable-\(Int(Date.now.timeIntervalSince1970)).json"
@@ -106,7 +117,74 @@ final class FlightLog {
     }
 
     private func save() {
-        guard let file, let data = try? JSONEncoder().encode(Saved(legs: legs, named: named, cleared: cleared)) else { return }
+        stamp(at: .now)
+        write()
+        onSave()
+    }
+
+    private func remember() { before = Dictionary(legs.map { ($0.id, $0) }, uniquingKeysWith: { $1 }) }
+
+    /// Notes when each line changed, and which ones are gone.
+    private func stamp(at now: Date) {
+        func after(_ old: Leg) -> Date { max(now, (old.changed ?? .distantPast) + 0.001) }     // also when the clock was set back
+        for i in legs.indices {
+            guard let old = before[legs[i].id] else { legs[i].changed = now; continue }
+            legs[i].changed = old.changed
+            if legs[i] != old { legs[i].changed = after(old) }
+        }
+        let here = Set(legs.map(\.id))
+        for old in before.values where !here.contains(old.id) { gone.append(Gone(id: old.id, made: old.made, at: after(old))) }
+        remember()
+    }
+
+    // MARK: - Together with another device
+
+    /// Takes in what another device wrote. Both may have changed while offline: every line of either stays, of a line changed on both the
+    /// newest version counts, and a deleted one only comes back if it was changed after that.
+    func merge(_ other: Saved) {
+        var lost: [UUID: Gone] = [:]
+        for g in gone + (other.gone ?? []) where (lost[g.id]?.at ?? .distantPast) < g.at { lost[g.id] = g }
+        var all: [UUID: Leg] = [:]
+        for l in legs + other.legs { all[l.id] = all[l.id].map { Self.newer($0, l) } ?? l }
+        for g in lost.values { if let l = all[g.id], (l.changed ?? .distantPast) <= g.at { all[g.id] = nil } }
+
+        // In their own order while it's the same lines, so nothing moves without a reason.
+        var merged = legs.compactMap { all[$0.id] }
+        if merged.count != all.count { merged = all.values.sorted { ($0.made, $0.id.uuidString) < ($1.made, $1.id.uuidString) } }
+        var places = named
+        for n in other.named {
+            let near = places.firstIndex { Nav.distanceNM(.init(latitude: $0.lat, longitude: $0.lon), .init(latitude: n.lat, longitude: n.lon)) * 1852 <= LandingPlace.Named.reach }
+            if let near { if (n.at ?? .distantPast) > (places[near].at ?? .distantPast) { places[near] = n } } else { places.append(n) }
+        }
+        let zero = [cleared, other.cleared].compactMap { $0 }.max(), deleted = lost.values.sorted { ($0.at, $0.id.uuidString) < ($1.at, $1.id.uuidString) }
+        guard merged != legs || places != named || zero != cleared || deleted.count != gone.count || Set(deleted.map(\.at)) != Set(gone.map(\.at)) else { return }
+        legs = merged; named = places; cleared = zero; gone = deleted
+        remember()
+        write()
+        onSave()
+    }
+
+    /// The same one on every device, also in the odd case of two different versions with the same time.
+    private static func newer(_ a: Leg, _ b: Leg) -> Leg {
+        if a == b { return a }
+        let x = a.changed ?? .distantPast, y = b.changed ?? .distantPast
+        if x != y { return x > y ? a : b }
+        return a.last != b.last ? (a.last > b.last ? a : b) : ("\(a)" > "\(b)" ? a : b)
+    }
+
+    /// The log in parts, so a change sends only its own month: "2026-12" and so on, and "places" for the typed names and the Timer's reset.
+    func parts() -> [String: Saved] {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM"
+        var out: [String: Saved] = [:]
+        for l in legs { out[f.string(from: l.made), default: Saved()].legs.append(l) }
+        for g in gone { let m = f.string(from: g.made); out[m, default: Saved()].gone = (out[m]?.gone ?? []) + [g] }
+        if !named.isEmpty || cleared != nil { out["places"] = Saved(named: named, cleared: cleared) }
+        return out
+    }
+
+    private func write() {
+        guard let file, let data = try? JSONEncoder().encode(Saved(legs: legs, named: named, cleared: cleared, gone: gone)) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -256,7 +334,7 @@ final class FlightLog {
         let name = name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         if typed, let name, let l = leg(id)?[mark], !l.onShip, let lat = l.lat, let lon = l.lon {
             named.removeAll { Nav.distanceNM(.init(latitude: $0.lat, longitude: $0.lon), .init(latitude: lat, longitude: lon)) * 1852 <= LandingPlace.Named.reach }
-            named.append(.init(name: name, lat: lat, lon: lon))
+            named.append(.init(name: name, lat: lat, lon: lon, at: .now))
         }
         change(id) { l in
             // The name it had stays one to pick from.

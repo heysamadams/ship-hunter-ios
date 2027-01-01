@@ -28,6 +28,7 @@ struct RootView: View {
         .modifier(TrailSettings())
         .onChange(of: settings.backgroundOn) { _, _ in store.applyBackground() }
         .onChange(of: settings.aisOn) { _, _ in store.restartReceiver(); store.applyBackground() }
+        .modifier(LogSettings())
         .onChange(of: settings.cellOn) { _, _ in store.restartCell() }
     }
 }
@@ -1390,6 +1391,17 @@ private struct MapSettings: ViewModifier {
             .onChange(of: settings.shipVectorOn) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.selectedVectorOn) { _, _ in store.map.refreshShips() }
             .onChange(of: settings.selectedVectorMin) { _, _ in store.map.refreshShips() }
+    }
+}
+
+/// The flight log on all devices.
+private struct LogSettings: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: settings.logCloudOn) { _, _ in store.logCloud.apply() }
+            .onChange(of: settings.flightTimerOn) { _, _ in store.logCloud.apply() }
     }
 }
 

@@ -330,6 +330,14 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(!s.scratchpadOn)
+                    Toggle(isOn: $s.logCloudOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Share Flight Log With iCloud")
+                            Text(!s.logCloudOn ? "Only on This \(Device.name)" : store.logCloud.state == .unavailable ? "Requires iCloud Drive" : "The Same Log on iPad and iPhone")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!s.scratchpadOn || !s.flightTimerOn)
                     // The iPhone has its own clock at the top, and its flight screen no tail number to replace (Sam).
                     if !Device.phone { Toggle(isOn: $s.clockOn) {
                         VStack(alignment: .leading, spacing: 2) {

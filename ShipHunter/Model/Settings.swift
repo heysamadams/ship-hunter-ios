@@ -102,6 +102,7 @@ final class AppSettings {
     var scratchpadOn: Bool { didSet { d.set(scratchpadOn, forKey: "pad") } }
     /// The timer row and the flight log in gPad. What was logged is in FlightLog.
     var flightTimerOn: Bool { didSet { d.set(flightTimerOn, forKey: "ftimer") } }
+    var logCloudOn: Bool { didSet { d.set(logCloudOn, forKey: "logcloud") } }     // the flight log on all of Sam's devices
     /// gPad shows the flight log instead of the writing, and opens on the one used last, also after a restart (Sam). Not a choice in
     /// Settings, so it isn't in `keys`. Without the flight log gPad only has the writing.
     var padShowsLog: Bool { didSet { d.set(padShowsLog, forKey: "padlog") } }
@@ -153,7 +154,7 @@ final class AppSettings {
 
     static let keys = ["hiddenTypes", "listhidden", "clktop", "mattmag", "glutenfree", "oldmin", "lanes", "rupertroutes", "corridor", "seamarks", "pilots", "airspace", "wayptset", "waypts", "lanewaypts", "labels", "bignames", "shipvec", "shipveclen", "selvec", "selveclen", "bigtext", "depth", "weather", "wxlight", "wxbuoy", "wxairport", "wxland", "wxcolour", "northstorm", "shipstat", "shipdest", "tu", "panup", "ptron", "ptr", "rings", "rset", "trship", "trheli", "trhclr", "trhrs",
                        "appear", "wake", "clk", "clkz", "pad", "units", "spdu", "measspd", "timeu", "coord", "clkf12",
-                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer"]
+                       "ais", "rxp", "rxip", "rxport", "bg", "cell", "cxage", "cxmax2", "ftimer", "logcloud"]
 
     /// Settings file shared between iPads (no saved times, recent ships or API key), like the prototype's Export.
     func exportData() -> Data {
@@ -200,7 +201,7 @@ final class AppSettings {
         ringsOn = fresh.ringsOn; ringSet = fresh.ringSet
         shipTrailOn = fresh.shipTrailOn; heliTrailOn = fresh.heliTrailOn; trailHours = fresh.trailHours; heliTrailHours = fresh.heliTrailHours
         appearance = fresh.appearance; keepScreenOn = fresh.keepScreenOn; clockOn = fresh.clockOn; clockZulu = fresh.clockZulu
-        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; mattsMagenta = fresh.mattsMagenta; glutenFree = fresh.glutenFree
+        scratchpadOn = fresh.scratchpadOn; flightTimerOn = fresh.flightTimerOn; logCloudOn = fresh.logCloudOn; mattsMagenta = fresh.mattsMagenta; glutenFree = fresh.glutenFree
         distanceUnit = fresh.distanceUnit; speedUnit = fresh.speedUnit; measureSpeed = fresh.measureSpeed; timeFormat = fresh.timeFormat; coordFormat = fresh.coordFormat
         clock12h = fresh.clock12h; aisOn = fresh.aisOn; rxProtocol = fresh.rxProtocol; rxHost = fresh.rxHost; rxPort = fresh.rxPort
         backgroundOn = fresh.backgroundOn
@@ -272,6 +273,7 @@ final class AppSettings {
         clockZulu = b("clkz", false)
         scratchpadOn = b("pad", Device.phone)     // the iPhone is for checking the flight log (Sam), so its pencil is there from the start
         flightTimerOn = b("ftimer", Device.phone)
+        logCloudOn = b("logcloud", true)
         padShowsLog = b("padlog", true)
         d.removeObject(forKey: "padlogfirst")   // build 39: the order of Write and Log could be changed
         mattsMagenta = b("mattmag", false)
