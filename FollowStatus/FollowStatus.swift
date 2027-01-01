@@ -30,13 +30,18 @@ struct FollowStatus: Widget {
                     Arrival(state: context.state, ship: context.state.ship).padding(.horizontal, 6)
                 }
             } compactLeading: {
-                HStack(spacing: 5) {
-                    FillingShip(state: context.state).frame(width: 22, height: 8)
-                    Remaining(state: context.state).font(.system(size: 14, weight: .bold)).foregroundStyle(shipColor(context.state))
-                        .frame(maxWidth: 46, alignment: .leading)
+                // About 60 pt on each side of the camera.
+                HStack(spacing: 4) {
+                    FillingShip(state: context.state).frame(width: 18, height: 6.5)
+                    Remaining(state: context.state).font(.system(size: 13, weight: .bold)).foregroundStyle(shipColor(context.state))
+                        .frame(maxWidth: 37, alignment: .leading)
                 }
             } compactTrailing: {
-                Text(context.state.arrived ? context.state.station : context.state.clock).font(.system(size: 15, weight: .bold)).monospacedDigit()
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    if !context.state.arrived { Text("ETA").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(.white.opacity(0.65)) }
+                    Text(context.state.arrived ? context.state.station : context.state.clock).font(.system(size: 14, weight: .bold)).monospacedDigit()
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
             } minimal: {
                 FillingShip(state: context.state).frame(width: 22, height: 8)
             }
