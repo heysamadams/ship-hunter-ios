@@ -472,9 +472,10 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         let track = me.track ?? me.heading ?? 0
         // No GPS: the helicopter stays where it was last seen, faded, without the rings and lines that start from it.
         let lost = store.gpsLost
+        let flying = store.flying     // always on the iPad
 
         // Distance rings
-        if s.ringsOn, !lost {
+        if s.ringsOn, !lost, flying {
             let rings = s.ringSet.rings ?? autoRings(mv)
             let tagSize: CGFloat = s.bigMapText ? 18 : 12
             // Bigger tags sit a little higher on the ring, so close rings' tags don't cover each other.
@@ -501,7 +502,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
             }
         }
         // Track vector
-        if s.trackVectorOn, !lost, (me.groundSpeed ?? 0) > 5 {
+        if s.trackVectorOn, !lost, flying, (me.groundSpeed ?? 0) > 5 {
             var c = [me.coord, Nav.destination(me.coord, nm: s.trackVectorNM, bearing: track)]
             let l = MLNPolylineFeature(coordinates: &c, count: 2)
             l.attributes = ["kind": "vector"]
@@ -521,7 +522,13 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
 
         let h = MLNPointFeature()
         h.coordinate = me.coord
-        h.attributes = ["icon": "heli", "rot": track]
+        if flying {
+            h.attributes = ["icon": "heli", "rot": track]
+        } else {
+            let beam = lost ? nil : store.compass, dot = beam == nil ? "me-dot" : "me-beam"
+            image(dot) { MapImages.meDot(beam: beam != nil) }
+            h.attributes = ["icon": dot, "rot": beam ?? 0]
+        }
         heliSrc.shape = h
         if heliFaded != lost {
             heliFaded = lost
@@ -557,6 +564,13 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         ignoreRegionChange = true
         mv.setCenter(here, zoomLevel: mv.zoomLevel, direction: mv.direction, animated: false)
         ignoreRegionChange = false
+    }
+
+    /// The iPhone's helicopter button: the dot and the helicopter change places, and the map follows the right way up.
+    func flightViewChanged() {
+        opensHere = false
+        holdsNorth = false
+        ownShipMoved(animated: true)
     }
 
     func zoom(by d: Double) {
@@ -632,7 +646,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         guard dragging else { return true }
         let step = pan.translation(in: mapView)   // since the last step: MapLibre zeroes it each time
         lockedDrag.x += step.x; lockedDrag.y += step.y
-        if hypot(lockedDrag.x, lockedDrag.y) > Self.leaveLocateDrag {
+        if hypot(lockedDrag.x, lockedDrag.y) > (store.flying ? Self.leaveLocateDrag : 12) {     // in Apple Maps any drag lets go
             store.userPanned()
             turnsNorth = !store.trackUp
             mapView.anchorRotateOrZoomGesturesToCenterCoordinate = false
@@ -746,6 +760,7 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if hadWind { return }
         if crumbs.contains(where: { $0.attribute(forKey: "color") as? String == Self.heliTrailColor }) { store.clearCrumbsAt = p; return }
         // Then a pilot station, anywhere in its circle. This too only shows a button, so a stray tap never takes Direct-To off a ship.
+        guard store.flying else { return }     // no Direct-To without the iPhone's flight view
         if let s = station(at: p, in: mv) { store.stationTap = StationTap(station: s, at: p) }
     }
 

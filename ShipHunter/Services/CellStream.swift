@@ -22,6 +22,7 @@ struct CellEvent {
     var shipType: Int?
     var destination: String?
     var length: Double? = nil      // metres, from the static message (type 5 / 24B)
+    var more = Particulars()
     var isUTCResponse: Bool       // type 11: a ship answering a coast station; no course/speed
 
     static let positionTypes: Set<String> = ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport",
@@ -178,7 +179,7 @@ final class CellStream {
         diag.connected = false; diag.status = "Reconnecting"; diag.connectedAt = nil
         if status == 429 {
             // Every stream on the plan is open elsewhere; keeps trying.
-            onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this iPad reconnects by itself"))
+            onState?(.failed("All streams on your plan are in use on other devices. Close Ship Hunter on one, then this \(Device.name) reconnects by itself"))
         } else if status == 401 || status == 403 {
             onState?(.failed("Open Waters refused the token. Check it in Settings"))
         } else {
@@ -226,11 +227,11 @@ final class CellStream {
                                    msgType: nav != nil ? "PositionReport" : "StandardClassBPositionReport",
                                    lat: coord.latitude, lon: coord.longitude, cog: cog, sog: sog, heading: heading,
                                    navStatus: (nav == 15) ? nil : nav, name: nil, shipType: nil, destination: nil, isUTCResponse: false))
-            case let .staticData(mmsi, name, type, dest, len):
+            case let .staticData(mmsi, name, type, dest, len, more):
                 onEvent?(CellEvent(mmsi: mmsi, time: time, sourceKind: kind, attribution: nil, msgType: "ShipStaticData",
                                    lat: nil, lon: nil, cog: nil, sog: nil, heading: nil, navStatus: nil,
                                    name: (name?.isEmpty == false) ? name : nil, shipType: (type ?? 0) > 0 ? type : nil,
-                                   destination: (dest?.isEmpty == false) ? dest : nil, length: len, isUTCResponse: false))
+                                   destination: (dest?.isEmpty == false) ? dest : nil, length: len, more: more, isUTCResponse: false))
             }
         }
     }

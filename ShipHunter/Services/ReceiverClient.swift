@@ -153,7 +153,7 @@ final class ReceiverClient {
         func errText(_ e: Int32) -> String {
             switch e {
             case EHOSTUNREACH, ENETUNREACH:
-                return "No route to receiver. Join the Ship Hunter Wi-Fi and allow Local Network in iPad Settings"
+                return "No route to receiver. Join the Ship Hunter Wi-Fi and allow Local Network in \(Device.name) Settings"
             case ETIMEDOUT: return "Receiver not answering"
             case ECONNREFUSED: return "Receiver refused the connection"
             default: return String(cString: strerror(e))

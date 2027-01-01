@@ -4,7 +4,7 @@ import CoreLocation
 /// Decoded AIS message (only the fields Ship Hunter uses).
 enum AISMessage {
     case position(mmsi: Int, coord: CLLocationCoordinate2D, sog: Double?, cog: Double?, heading: Double?, navStatus: Int?)
-    case staticData(mmsi: Int, name: String?, shipType: Int?, destination: String?, length: Double?)
+    case staticData(mmsi: Int, name: String?, shipType: Int?, destination: String?, length: Double?, more: Particulars)
 }
 
 /// Turns NMEA 0183 !AIVDM / !AIVDO sentences into AIS messages.
@@ -79,15 +79,18 @@ final class AISDecoder {
         case 5:
             guard b.count >= 420 else { return nil }
             let len = Double(b.u(240, 9) + b.u(249, 9))
-            return .staticData(mmsi: mmsi, name: b.text(112, 20), shipType: b.u(232, 8), destination: b.text(302, 20), length: len > 0 ? len : nil)
+            return .staticData(mmsi: mmsi, name: b.text(112, 20), shipType: b.u(232, 8), destination: b.text(302, 20), length: len > 0 ? len : nil,
+                               more: Particulars(imo: b.u(40, 30), callSign: b.text(70, 7), beam: Double(b.u(258, 6) + b.u(264, 6)), draught: Double(b.u(294, 8)) / 10))
         case 24:
             let part = b.u(38, 2)
             if part == 0, b.count >= 160 {
-                return .staticData(mmsi: mmsi, name: b.text(40, 20), shipType: nil, destination: nil, length: nil)
+                return .staticData(mmsi: mmsi, name: b.text(40, 20), shipType: nil, destination: nil, length: nil, more: Particulars())
             } else if part == 1, b.count >= 162 {
                 // A ship's own small boat (98…) sends its mother ship's number where the others send their size.
-                let len = mmsi / 10_000_000 == 98 ? 0 : Double(b.u(132, 9) + b.u(141, 9))
-                return .staticData(mmsi: mmsi, name: nil, shipType: b.u(40, 8), destination: nil, length: len > 0 ? len : nil)
+                let boat = mmsi / 10_000_000 == 98
+                let len = boat ? 0 : Double(b.u(132, 9) + b.u(141, 9)), beam = boat ? 0 : Double(b.u(150, 6) + b.u(156, 6))
+                return .staticData(mmsi: mmsi, name: nil, shipType: b.u(40, 8), destination: nil, length: len > 0 ? len : nil,
+                                   more: Particulars(callSign: b.text(90, 7), beam: beam))
             }
             return nil
         default:

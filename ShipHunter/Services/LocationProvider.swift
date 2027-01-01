@@ -26,6 +26,23 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             if running { lm.stopUpdatingLocation(); startUpdates() }
         }
     }
+    /// The iPhone's compass, for the beam of the dot while its flight view is off. Never used in flight: the helicopter's metal throws it off.
+    var onCompass: ((Double?) -> Void)?
+    var compassOn = false {
+        didSet {
+            guard compassOn != oldValue else { return }
+            if compassOn && running { startCompass() } else { lm.stopUpdatingHeading() }
+        }
+    }
+    private func startCompass() {
+        guard CLLocationManager.headingAvailable() else { return }
+        lm.headingFilter = 3
+        lm.startUpdatingHeading()
+    }
+    func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
+        onCompass?(h.headingAccuracy >= 0 && h.trueHeading >= 0 ? h.trueHeading : nil)
+    }
+
     var status: CLAuthorizationStatus { lm.authorizationStatus }
     /// Can be hours old, or nil when Location is off.
     var lastPlace: CLLocationCoordinate2D? { lm.location?.coordinate }
@@ -71,6 +88,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         stop()
         running = true
         startUpdates()
+        if compassOn { startCompass() }
         steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
         startGyro()
     }

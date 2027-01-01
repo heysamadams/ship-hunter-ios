@@ -7,9 +7,9 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            MapScreen()
+            if Device.phone { PhoneMapScreen() } else { MapScreen() }
             if store.screen == .ships {
-                ShipListView().transition(.move(edge: .leading))
+                Group { if Device.phone { PhoneShipPage() } else { ShipListView() } }.transition(.move(edge: .leading))
             }
             if store.screen == .settings {
                 SettingsView().transition(.move(edge: .leading))
@@ -17,9 +17,10 @@ struct RootView: View {
             if store.loading { LoadingScreen().transition(.opacity).zIndex(1) }
         }
         .animation(.snappy(duration: 0.25), value: store.screen)
-        .sheet(isPresented: Bindable(store).showDataSources) { DataSourcesView() }
-        .preferredColorScheme(scheme)
-        .onChange(of: scheme) { _, _ in store.map.applyAppearance() }
+        // The iPhone's card is a sheet too, and shows this one itself: iOS has one sheet at a time here.
+        .sheet(isPresented: Binding(get: { store.showDataSources && !store.phoneCardShows }, set: { store.showDataSources = $0 })) { DataSourcesView() }
+        .preferredColorScheme(settings.colorScheme)
+        .onChange(of: settings.colorScheme) { _, _ in store.map.applyAppearance() }
         .onChange(of: shown, initial: true) { _, now in store.systemDark = now == .dark; store.map.applyAppearance() }
         .modifier(MapSettings())
         .onChange(of: settings.keepScreenOn) { _, _ in store.applyScreenOn() }
@@ -29,9 +30,12 @@ struct RootView: View {
         .onChange(of: settings.aisOn) { _, _ in store.restartReceiver(); store.applyBackground() }
         .onChange(of: settings.cellOn) { _, _ in store.restartCell() }
     }
+}
 
-    private var scheme: ColorScheme? {
-        switch settings.appearance {
+extension AppSettings {
+    /// Day or night as picked; nil follows the device.
+    var colorScheme: ColorScheme? {
+        switch appearance {
         case .automatic: nil
         case .day: .light
         case .night: .dark
@@ -760,6 +764,7 @@ struct StationMark: Shape {
 /// blue "Live AIS" = hunter connected, green "Live CELL" = internet only, red "Not Connected" = neither.
 /// The dot flashes only while ships are live.
 struct LivePill: View {
+    var action: (() -> Void)?      // in place of the ship list's page, for the iPhone's card
     @Environment(AppStore.self) private var store
 
     private func color(_ link: LinkState) -> Color {
@@ -774,7 +779,7 @@ struct LivePill: View {
     var body: some View {
         let link = store.link
         let text = link.label(ships: store.liveCount)
-        Button { store.screen = .ships } label: {
+        Button { if let action { action() } else { store.screen = .ships } } label: {
             HStack(spacing: 8) {
                 LiveDot(color: color(link), flashing: link == .hunter || link == .cell)
                     .id(link)   // a fresh dot per state, so the flash restarts or stops cleanly
@@ -790,7 +795,7 @@ struct LivePill: View {
 }
 
 /// Beside the Live pill while the helicopter's position is missing: "No GPS", or "Location Off", which opens the app's page
-/// in the iPad's Settings. The numbers that need the position are dashes then.
+/// in the device's Settings. The numbers that need the position are dashes then.
 struct NoPositionPill: View {
     let why: AppStore.NoPosition
     @Environment(\.openURL) private var openURL
@@ -822,8 +827,25 @@ struct WhichHelicopter: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        // On the iPhone the question stands above its answers: in one row they don't fit.
+        let rows = Device.phone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        rows {
+            Text("Which Helicopter?").font(.system(size: 16, weight: .bold)).fixedSize().padding(.trailing, 4).padding(.top, Device.phone ? 8 : 0)
+            answers
+        }
+        .padding(.leading, 18).padding(.trailing, 4).padding(.vertical, 5)
+        .liquidGlass(27)
+        .animation(.easeOut(duration: 0.15), value: store.tailJustPicked)
+        .task(id: store.tailJustPicked) {
+            guard store.tailJustPicked != nil else { return }
+            do { try await Task.sleep(for: .seconds(0.8)) } catch { return }     // tapped the other one: its own 0.8 seconds
+            store.tailJustPicked = nil
+        }
+        .onDisappear { store.tailJustPicked = nil }
+    }
+
+    private var answers: some View {
         HStack(spacing: 8) {
-            Text("Which Helicopter?").font(.system(size: 16, weight: .bold)).fixedSize().padding(.trailing, 4)
             ForEach(TailNumber.allCases) { t in
                 // Both plain; the tapped one turns blue, then the row closes (Sam).
                 let on = store.tailJustPicked == t
@@ -844,15 +866,6 @@ struct WhichHelicopter: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Not Now")
         }
-        .padding(.leading, 18).padding(.trailing, 4).padding(.vertical, 5)
-        .liquidGlass(27)
-        .animation(.easeOut(duration: 0.15), value: store.tailJustPicked)
-        .task(id: store.tailJustPicked) {
-            guard store.tailJustPicked != nil else { return }
-            do { try await Task.sleep(for: .seconds(0.8)) } catch { return }     // tapped the other one: its own 0.8 seconds
-            store.tailJustPicked = nil
-        }
-        .onDisappear { store.tailJustPicked = nil }
     }
 }
 
@@ -1006,6 +1019,7 @@ private struct MapCellLine: View {
 struct MapButtons: View {
     var flat = false
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let group = flat ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
@@ -1013,6 +1027,10 @@ struct MapButtons: View {
             MapCell { store.showStyleMenu = false; store.screen = .settings } label: { Icon24(.gear) }
             MapCellLine(upright: flat)
             MapCell { store.showStyleMenu.toggle() } label: { Icon24(.map) }
+            if Device.phone {
+                MapCellLine(upright: flat)
+                helicopterCell
+            }
         }
         .liquidGlass(18)
         .overlay(alignment: .topLeading) {
@@ -1026,6 +1044,21 @@ struct MapButtons: View {
             }
         }
         .animation(.snappy(duration: 0.2), value: store.showStyleMenu)   // a tap on the map closes it too
+    }
+
+    /// Turns the iPhone's flight view on and off (Sam). Blue while it's on.
+    private var helicopterCell: some View {
+        let on = store.flying
+        return Button { store.showStyleMenu = false; store.toggleFlightView() } label: {
+            HelicopterGlyph()
+                .foregroundStyle(on || scheme == .dark ? .white : Color(hex: "#1C1C1E"))
+                .frame(width: 56, height: MapCell.height)
+                .background(on ? SH.ais : .clear, in: UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Flight View")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

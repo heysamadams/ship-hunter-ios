@@ -12,12 +12,14 @@ struct FlightLogView: View {
 
     private var ink: ReadingInk { ReadingInk(dark: scheme == .dark) }
     private var blue: Color { scheme == .dark ? SH.blueNight : Color(hex: "#007AFF") }
+    private static var margin: CGFloat { Device.phone ? 12 : 16 }
 
     /// Location gets the width that's left.
     private enum Column: String, CaseIterable {
         case up, down, flt, air, landings, hoists, starts
-        var width: CGFloat {
-            switch self {
+        @MainActor var width: CGFloat {
+            guard !Device.phone else { return phoneWidth * Self.phoneScale }
+            return switch self {
             case .up: 80
             case .down: 82
             case .flt: 66
@@ -27,6 +29,19 @@ struct FlightLogView: View {
             case .starts: 58
             }
         }
+        /// On the iPhone they fill the width, and the location goes on a line of its own under them.
+        private var phoneWidth: CGFloat {
+            switch self {
+            case .up, .down: 59
+            case .flt: 46
+            case .air: 52
+            case .landings: 48
+            case .hoists: 64
+            case .starts: 50
+            }
+        }
+        @MainActor private static let phoneScale = (UIScreen.main.bounds.width - 24) / 378      // always upright
+        var title: String { Device.phone && self == .landings ? "ldgs" : rawValue }
     }
 
     var body: some View {
@@ -61,10 +76,10 @@ struct FlightLogView: View {
         let starts = log.starts(on: day ?? log.today(at: now))
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                ForEach(Column.allCases, id: \.self) { c in head(c.rawValue).frame(width: c.width) }
-                head("location").padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(Column.allCases, id: \.self) { c in head(c.title).frame(width: c.width) }
+                if !Device.phone { head("location").padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading) }
             }
-            .padding(.horizontal, 16).frame(height: 30)
+            .padding(.horizontal, Self.margin).frame(height: 30)
             if starts.isEmpty {
                 Text("No Flights Today").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -91,18 +106,18 @@ struct FlightLogView: View {
     }
 
     private func head(_ title: String) -> some View {
-        Text(title.uppercased()).font(.system(size: 13, weight: .bold)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.8)
+        Text(title.uppercased()).font(.system(size: Device.phone ? 11 : 13, weight: .bold)).foregroundStyle(ink.label).lineLimit(1).minimumScaleFactor(0.8)
     }
 
     /// Thick where a new start begins; thin, and clear of the empty Up, between its landings.
     @ViewBuilder private func divider(first: Bool, top: Bool) -> some View {
         if first && !top { Rectangle().fill(ink.label.opacity(0.55)).frame(height: 3) }
-        else { line.frame(height: 1).padding(.leading, first ? 0 : 16 + Column.up.width) }
+        else { line.frame(height: 1).padding(.leading, first ? 0 : Self.margin + Column.up.width) }
     }
 
     private func row(_ l: Leg, _ s: FlightLog.Start, _ now: Date) -> some View {
         let open = log.open(at: now)?.id == l.id, first = l.id == s.id, last = l.id == s.legs.last?.id
-        return HStack(spacing: 0) {
+        return columns {
             time(l.up, blank: !first).frame(width: Column.up.width)
             time(l.down).frame(width: Column.down.width)
             number(s.legs.count == 1 ? tenths(log.flightMinutes(s, at: now)) : "").frame(width: Column.flt.width)
@@ -110,19 +125,18 @@ struct FlightLogView: View {
             number(l.down == nil ? "" : "\(l.landings)").frame(width: Column.landings.width)
             hoists(l).frame(width: Column.hoists.width)
             number(l.up == nil ? "" : "1").frame(width: Column.starts.width)
+        } place: {
             location(l, open: open)
-                .padding(.leading, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(ink.value)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Self.margin)
         .frame(minHeight: 50)
         .overlay(alignment: .leading) {
             if s.legs.count > 1 {
-                FlightLine(first: first, last: last)
+                FlightLine(first: first, last: last, middle: Device.phone ? Self.phoneRow / 2 : nil)
                     .stroke(ink.label, lineWidth: 2.5)
                     .frame(width: Column.flt.width)
-                    .padding(.leading, 16 + Column.up.width + Column.down.width)
+                    .padding(.leading, Self.margin + Column.up.width + Column.down.width)
                     .allowsHitTesting(false)
             }
         }
@@ -136,25 +150,43 @@ struct FlightLogView: View {
     /// Under a start with more than one landing: a rule, and what it adds up to (Sam's sketch, 2026-12-27).
     /// Flt is in tenths, Air in minutes: only the day's is in tenths (Sam).
     private func flightTotal(_ s: FlightLog.Start, _ now: Date) -> some View {
-        HStack(spacing: 0) {
+        columns {
             Color.clear.frame(width: Column.up.width + Column.down.width, height: 1)
             number(tenths(log.flightMinutes(s, at: now))).frame(width: Column.flt.width)
             number(log.airMinutes(s, at: now).map(FlightLog.hm) ?? "–").frame(width: Column.air.width)
             number("\(s.legs.reduce(0) { $0 + $1.landings })").frame(width: Column.landings.width)
             number("\(s.legs.reduce(0) { $0 + $1.hoists })").frame(width: Column.hoists.width)
             number(s.up == nil ? "" : "1").frame(width: Column.starts.width)
-            route(s).padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
+        } place: {
+            route(s)
         }
         .foregroundStyle(ink.value)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Self.margin)
         .frame(minHeight: 46)
-        .overlay(alignment: .top) { Rectangle().fill(ink.label).frame(height: 2).padding(.leading, 16 + Column.up.width) }
+        .overlay(alignment: .top) { Rectangle().fill(ink.label).frame(height: 2).padding(.leading, Self.margin + Column.up.width) }
+    }
+
+    private static let phoneRow: CGFloat = 36
+
+    /// One line with the location at its end, or under it on the iPhone.
+    @ViewBuilder private func columns<C: View, P: View>(@ViewBuilder _ cells: () -> C, @ViewBuilder place: () -> P) -> some View {
+        if Device.phone {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0, content: cells).frame(height: Self.phoneRow)
+                place().padding(.leading, 8).padding(.bottom, 6).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            HStack(spacing: 0) {
+                cells()
+                place().padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 
     private func tenths(_ minutes: Int?) -> String { minutes.map(FlightLog.tenths).map(FlightLog.hours) ?? "–" }
 
     private func number(_ s: String, _ small: String = "") -> some View {
-        (Text(s).font(.system(size: 23, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 13, weight: .bold)))
+        (Text(s).font(.system(size: Device.phone ? 18 : 23, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: Device.phone ? 10 : 13, weight: .bold)))
             .lineLimit(1).minimumScaleFactor(0.6)
             .padding(.horizontal, 2)
     }
@@ -206,20 +238,20 @@ struct FlightLogView: View {
             text = c.lastIndex(of: " ").map { c[..<$0] + "\n" + c[c.index(after: $0)...] } ?? c
             small = true
         }
-        return Text(text).font(.system(size: small ? 14 : 16, weight: .semibold)).lineLimit(small ? 2 : lines).minimumScaleFactor(0.7)
+        return Text(text).font(.system(size: small || Device.phone ? 14 : 16, weight: .semibold)).lineLimit(small ? 2 : lines).minimumScaleFactor(0.7)
     }
 
     /// The number and the + are one button.
     private func hoists(_ l: Leg) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return Button { log.setHoists(l.id, l.hoists + 1) } label: {
-            HStack(spacing: 7) {
-                Text("\(l.hoists)").font(.system(size: 23, weight: .heavy).monospacedDigit()).opacity(l.hoists == 0 ? 0.4 : 1)
-                Image(systemName: "plus").font(.system(size: 17, weight: .heavy)).foregroundStyle(blue)
+            HStack(spacing: Device.phone ? 5 : 7) {
+                Text("\(l.hoists)").font(.system(size: Device.phone ? 18 : 23, weight: .heavy).monospacedDigit()).opacity(l.hoists == 0 ? 0.4 : 1)
+                Image(systemName: "plus").font(.system(size: Device.phone ? 14 : 17, weight: .heavy)).foregroundStyle(blue)
             }
-            .frame(width: 70, height: 36)
+            .frame(width: Device.phone ? 54 : 70, height: Device.phone ? 30 : 36)
             .modifier(PillBody(shape: shape, isButton: true))
-            .contentShape(Rectangle().inset(by: -4))   // still 44 points high to tap
+            .contentShape(Rectangle().inset(by: Device.phone ? -7 : -4))   // still 44 points high to tap
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(l.hoists) Hoists")
@@ -241,8 +273,8 @@ struct FlightLogView: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(ink.value)
-        .padding(.horizontal, 16)
-        .frame(height: 57)
+        .padding(.horizontal, Self.margin)
+        .frame(height: Device.phone ? 42 : 57)
     }
 
     private func sideTotals(_ now: Date) -> some View {
@@ -262,9 +294,10 @@ struct FlightLogView: View {
 /// In the Flt column of a start with more than one landing: a line from its first Down to its last, with a small circle at each end (Sam's sketch).
 struct FlightLine: Shape {
     let first: Bool, last: Bool
+    var middle: CGFloat? = nil     // where the numbers stand, when not in the middle
 
     func path(in r: CGRect) -> Path {
-        let c: CGFloat = 5.5, y = r.midY
+        let c: CGFloat = 5.5, y = middle ?? r.midY
         return Path { p in
             if first || last { p.addEllipse(in: CGRect(x: r.midX - c, y: y - c, width: 2 * c, height: 2 * c)) }
             p.move(to: CGPoint(x: r.midX, y: first ? y + c : r.minY))
@@ -295,13 +328,13 @@ struct FlightLogHeader: View {
         TimelineView(.everyMinute) { t in
             let now = t.date, today = log.today(at: now), shown = day ?? today
             let before = log.dayBefore(shown), after = log.dayAfter(shown, now: now), empty = log.starts(on: shown).isEmpty
-            HStack(spacing: 10) {
+            HStack(spacing: Device.phone ? 4 : 10) {
                 Spacer(minLength: 0)
                 arrow("chevron.left", "Day Before", before) { day = before }
                 Text(Self.name(shown, today: today))
-                    .font(.system(size: 22, weight: .heavy))
+                    .font(.system(size: Device.phone ? 18 : 22, weight: .heavy))
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(width: 134)
+                    .frame(width: Device.phone ? 94 : 134)
                 arrow("chevron.right", "Day After", after) { day = after == today ? nil : after }
                 Spacer(minLength: 0)
                 share(empty ? nil : file)
@@ -320,7 +353,7 @@ struct FlightLogHeader: View {
     }
 
     private func arrow(_ symbol: String, _ name: String, _ to: Date?, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).modifier(PadButtonFace(color: blue, width: 54)) }
+        Button(action: action) { Image(systemName: symbol).modifier(PadButtonFace(color: blue, width: Device.phone ? 40 : 54)) }
             .buttonStyle(.plain)
             .disabled(to == nil)
             .opacity(to == nil ? 0.35 : 1)
@@ -328,7 +361,8 @@ struct FlightLogHeader: View {
     }
 
     @ViewBuilder private func share(_ file: URL?) -> some View {
-        let label = HStack(spacing: 7) { Image(systemName: "square.and.arrow.up"); Text("Share") }.modifier(PadButtonFace(color: blue, width: 116))
+        let label = HStack(spacing: 7) { Image(systemName: "square.and.arrow.up"); if !Device.phone { Text("Share") } }.modifier(PadButtonFace(color: blue, width: Device.phone ? 46 : 116))
+            .accessibilityLabel("Share")
         if let file {
             ShareLink(item: file) { label }.buttonStyle(.plain)
         } else {
@@ -355,18 +389,19 @@ struct LandingHeader: View {
         HStack(spacing: 10) {
             Button { fixing = nil } label: {
                 HStack(spacing: 6) { Image(systemName: "chevron.left"); Text("Log") }
-                    .modifier(PadButtonFace(color: scheme == .dark ? SH.blueNight : Color(hex: "#007AFF"), width: 116))
+                    .modifier(PadButtonFace(color: scheme == .dark ? SH.blueNight : Color(hex: "#007AFF"), width: Device.phone ? 80 : 116))
             }
             .buttonStyle(.plain)
             Text(title)
-                .font(.system(size: 22, weight: .heavy))
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .font(.system(size: Device.phone ? 17 : 22, weight: .heavy))
+                .lineLimit(Device.phone ? 2 : 1).minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             Button {
                 if armed, let id = fixing { fixing = nil; log.delete(id) } else { armed = true }
             } label: {
                 Text(armed ? "Tap Again" : "Delete")
-                    .modifier(PadButtonFace(color: armed ? .white : SH.redText(scheme == .dark), width: 116, tint: armed ? SH.red : nil))
+                    .modifier(PadButtonFace(color: armed ? .white : SH.redText(scheme == .dark), width: Device.phone ? 96 : 116, tint: armed ? SH.red : nil))
             }
             .buttonStyle(.plain)
             .task(id: armed) {
@@ -412,7 +447,17 @@ struct LandingPage: View {
 
     var body: some View {
         ScrollView {
-            if low {
+            if Device.phone {
+                VStack(spacing: 10) {
+                    HStack(spacing: 0) { up; Spacer(minLength: 2); down }
+                    line
+                    places(width - 24)
+                    line
+                    HStack(spacing: 0) { air; Spacer(minLength: 2); landings; Spacer(minLength: 2); hoists }
+                    HStack(spacing: 0) { Spacer(minLength: 0); flt; Spacer(minLength: 0); newStart; Spacer(minLength: 0) }
+                }
+                .padding(.horizontal, 12).padding(.top, 8)
+            } else if low {
                 VStack(spacing: 2) {
                     HStack(spacing: 24) { up; flt; down; places(width - 32 - 2 * (266 + 24) - (90 + 24)) }
                     HStack(spacing: 24) { air; landings; hoists; newStart; Spacer(minLength: 0) }
@@ -456,7 +501,7 @@ struct LandingPage: View {
         return VStack(spacing: 0) {
             label("FLT")
             Text(start.flatMap { log.flightMinutes($0, at: now) }.map(FlightLog.tenths).map(FlightLog.hours) ?? "–")
-                .font(.system(size: 38, weight: .heavy).monospacedDigit())
+                .font(.system(size: Device.phone ? 28 : 38, weight: .heavy).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: 90, height: 54)
         }
@@ -468,24 +513,24 @@ struct LandingPage: View {
         func by(_ minutes: Int) -> (() -> Void)? {
             log.moved(leg.id, mark, by: minutes, now: .now) == nil ? nil : { log.move(leg.id, mark, by: minutes) }
         }
-        return stepper(name, clock?.time ?? "–", clock?.half ?? "", width: 150, less: by(-1), more: by(1))
+        return stepper(name, clock?.time ?? "–", clock?.half ?? "", width: Device.phone ? 106 : 150, less: by(-1), more: by(1))
     }
 
     private var air: some View {
         let running = log.timing(at: now)?.id == leg.id, minutes = log.airMinutes(leg, at: now)
-        return stepper("AIR TIME", minutes.map(FlightLog.hm) ?? "–", width: 100,
+        return stepper("AIR TIME", minutes.map(FlightLog.hm) ?? "–", width: Device.phone ? 68 : 100,
                        less: running || (minutes ?? 0) == 0 ? nil : { log.setAir(leg.id, (minutes ?? 0) - 1) },
                        more: running ? nil : { log.setAir(leg.id, (minutes ?? 0) + 1) })
     }
 
     private var landings: some View {
         let n = leg.landings, landed = leg.down != nil
-        return stepper("LANDINGS", landed ? "\(n)" : "–", width: 48,
+        return stepper("LANDINGS", landed ? "\(n)" : "–", width: Device.phone ? 32 : 48,
                        less: n == 0 ? nil : { log.setLandings(leg.id, n - 1) }, more: landed ? { log.setLandings(leg.id, n + 1) } : nil)
     }
 
     private var hoists: some View {
-        stepper("HOISTS", "\(leg.hoists)", width: 48,
+        stepper("HOISTS", "\(leg.hoists)", width: Device.phone ? 32 : 48,
                 less: leg.hoists == 0 ? nil : { log.setHoists(leg.id, leg.hoists - 1) }, more: { log.setHoists(leg.id, leg.hoists + 1) })
     }
 
@@ -557,9 +602,9 @@ struct LandingPage: View {
             label(name)
             HStack(spacing: 0) {
                 step("minus", "Less", less)
-                (Text(value).font(.system(size: 38, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: 18, weight: .bold)))
+                (Text(value).font(.system(size: Device.phone ? 28 : 38, weight: .heavy).monospacedDigit()) + Text(small).font(.system(size: Device.phone ? 14 : 18, weight: .bold)))
                     .lineLimit(1).minimumScaleFactor(0.6)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, Device.phone ? 2 : 4)
                     .frame(width: width)
                 step("plus", "More", more)
             }
@@ -570,7 +615,7 @@ struct LandingPage: View {
 
     /// Narrower in gPad beside the map, with the iPad on its side.
     private func step(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
-        Button { action?() } label: { Image(systemName: symbol).font(.system(size: 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: width < 740 ? 46 : 58)) }
+        Button { action?() } label: { Image(systemName: symbol).font(.system(size: Device.phone ? 18 : 23, weight: .heavy)).modifier(PadButtonFace(color: blue, width: Device.phone ? 38 : width < 740 ? 46 : 58)) }
             .buttonStyle(.plain)
             .buttonRepeatBehavior(.enabled)
             .disabled(action == nil)

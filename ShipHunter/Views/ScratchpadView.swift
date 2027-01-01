@@ -130,7 +130,7 @@ struct ScratchpadPanel: View {
                 ZStack {
                     PadCanvas(page: pad.page, erasing: erasing) { pad.wrote($0) }
                     if pad.isEmpty {
-                        Text("Write With a Finger or Apple Pencil")
+                        Text("\(Device.phone ? "Write With a Finger" : "Write With a Finger or Apple Pencil")")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .allowsHitTesting(false)
@@ -162,12 +162,12 @@ struct ScratchpadPanel: View {
     }
 
     private var header: some View {
-        HStack(spacing: tight && !showsLog ? 6 : 10) {
+        HStack(spacing: Device.phone ? 4 : tight && !showsLog ? 6 : 10) {
             if let timer, showsLog, timer.log.leg(fixing) != nil {
                 LandingHeader(log: timer.log, day: day, fixing: $fixing)
             } else {
                 if timer != nil {
-                    PadSwitch(choices: [("Log", 52), ("Write", 62)], picked: showsLog ? 0 : 1) { settings.padShowsLog = $0 == 0; erasing = false; clearArmed = false }
+                    PadSwitch(choices: Device.phone ? [("Log", 44), ("Write", 54)] : [("Log", 52), ("Write", 62)], picked: showsLog ? 0 : 1) { settings.padShowsLog = $0 == 0; erasing = false; clearArmed = false }
                 }
                 if let timer, showsLog {
                     FlightLogHeader(log: timer.log, day: $day)
@@ -180,7 +180,7 @@ struct ScratchpadPanel: View {
                 }
             }
         }
-        .padding(.horizontal, 16).padding(.top, 20)
+        .padding(.horizontal, Device.phone ? 12 : 16).padding(.top, 20)
         .frame(height: 84)
         .overlay(alignment: .top) {
             Capsule().fill(Color.primary.opacity(0.3)).frame(width: 40, height: 5).padding(.top, 9)
@@ -203,15 +203,24 @@ struct ScratchpadPanel: View {
 
     /// Top left: + adds a page; with more than one page, arrows turn them.
     private var pageControls: some View {
-        HStack(spacing: tight ? 6 : 10) {
-            if pad.pages.count > 1 {
+        HStack(spacing: Device.phone ? 4 : tight ? 6 : 10) {
+            if Device.phone {
+                // Narrow: on the last page the arrow to the next one is the + that adds it.
+                if pad.pages.count > 1 {
+                    iconButton("chevron.left", "Previous Page", enabled: pad.index > 0) { pad.turn(-1) }
+                    Text("\(pad.index + 1)/\(pad.pages.count)").font(.system(size: 15, weight: .bold).monospacedDigit()).fixedSize().frame(minWidth: 28)
+                        .accessibilityLabel("Page \(pad.index + 1) of \(pad.pages.count)")
+                }
+                if pad.index < pad.pages.count - 1 { iconButton("chevron.right", "Next Page", enabled: true) { pad.turn(1) } }
+                else { iconButton("plus", "Add Page", enabled: pad.canAddPage) { pad.addPage() } }
+            } else if pad.pages.count > 1 {
                 iconButton("chevron.left", "Previous Page", enabled: pad.index > 0) { pad.turn(-1) }
                 Text("\(pad.index + 1) of \(pad.pages.count)")
                     .font(.system(size: 20, weight: .bold).monospacedDigit())
                     .fixedSize()
                 iconButton("chevron.right", "Next Page", enabled: pad.index < pad.pages.count - 1) { pad.turn(1) }
             }
-            iconButton("plus", "Add Page", enabled: pad.canAddPage) { pad.addPage() }
+            if !Device.phone { iconButton("plus", "Add Page", enabled: pad.canAddPage) { pad.addPage() } }
         }
     }
 
@@ -219,11 +228,12 @@ struct ScratchpadPanel: View {
     private var eraseButton: some View {
         let blue = dark ? SH.blueNight : Color(hex: "#007AFF")
         return Button { erasing.toggle() } label: {
-            label(Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: tight ? 84 : 96, tint: erasing ? blue : nil)
+            label(Device.phone ? Text(Image(systemName: "eraser")) : Text("Erase"), erasing ? (dark ? Color(hex: "#1C232C") : .white) : blue, width: Device.phone ? 38 : tight ? 84 : 96, tint: erasing ? blue : nil)
         }
         .buttonStyle(.plain)
         .disabled(pad.isEmpty)
         .opacity(pad.isEmpty ? 0.35 : 1)
+        .accessibilityLabel("Erase")
         .accessibilityAddTraits(erasing ? .isSelected : [])
     }
 
@@ -234,7 +244,7 @@ struct ScratchpadPanel: View {
             if clearArmed { pad.clear() }
             clearArmed.toggle()
         } label: {
-            label(Text(clearArmed ? "Tap Again" : "Clear"), clearArmed ? .white : red, width: tight ? 104 : 116,
+            label(Text(clearArmed ? (Device.phone ? "Again" : "Tap Again") : "Clear"), clearArmed ? .white : red, width: Device.phone ? 58 : tight ? 104 : 116,
                   tint: clearArmed ? SH.red : nil)
         }
         .buttonStyle(.plain)
@@ -256,7 +266,7 @@ struct ScratchpadPanel: View {
 
     private func iconButton(_ symbol: String, _ name: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: tight ? 46 : 54)
+            label(Image(systemName: symbol), dark ? SH.blueNight : Color(hex: "#007AFF"), width: Device.phone ? 38 : tight ? 46 : 54)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -272,7 +282,7 @@ private struct PadCanvas: UIViewRepresentable {
     let erasing: Bool
     let wrote: (PKDrawing) -> Void
     /// Across, in points: about 23 mm on an iPad mini, a bit bigger than a thumb (Sam, 2026-12-25).
-    static let circle: CGFloat = 150
+    static var circle: CGFloat { Device.phone ? 100 : 150 }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 

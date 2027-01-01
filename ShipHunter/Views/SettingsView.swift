@@ -95,7 +95,7 @@ struct SettingsView: View {
                         }
                     }
                 } header: { Text("Receiver") } footer: {
-                    Text("Join the Ship Hunter Wi‑Fi in the iPad's Settings first. The app connects to the Ship Hunter by itself.")
+                    Text("Join the Ship Hunter Wi‑Fi in the \(Device.name)'s Settings first. The app connects to the Ship Hunter by itself.")
                 }
 
                 // In Selected Ship, Ships and Helicopter a track vector is a switch, then its length (Sam).
@@ -154,8 +154,7 @@ struct SettingsView: View {
                                 Text("Automatic").tag(TailNumber?.none)
                                 ForEach(TailNumber.allCases) { Text($0.rawValue).tag(TailNumber?.some($0)) }
                             }
-                            .pickerStyle(.segmented)
-                            .frame(width: 330)
+                            .modifier(WideChoice(width: 330))
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Tail Number")
@@ -220,8 +219,7 @@ struct SettingsView: View {
                         Picker("Aviation Waypoints", selection: $s.waypoints) {
                             ForEach(WaypointChoice.allCases) { Text($0.title).tag($0) }
                         }
-                        .pickerStyle(.segmented)
-                        .frame(width: 360)
+                        .modifier(WideChoice(width: 360))
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Aviation Waypoints")
@@ -304,8 +302,7 @@ struct SettingsView: View {
                         Picker("Appearance", selection: $s.appearance) {
                             ForEach(Appearance.allCases) { Text($0.title).tag($0) }
                         }
-                        .pickerStyle(.segmented)
-                        .frame(width: 300)
+                        .modifier(WideChoice(width: 300))
                     }
                     Toggle(isOn: $s.keepScreenOn) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -333,7 +330,8 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(!s.scratchpadOn)
-                    Toggle(isOn: $s.clockOn) {
+                    // The iPhone has its own clock at the top, and its flight screen no tail number to replace (Sam).
+                    if !Device.phone { Toggle(isOn: $s.clockOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Show Clock")
                             Text("In the Top Bar, Replaces the Tail Number").font(.footnote).foregroundStyle(.secondary)
@@ -344,9 +342,8 @@ struct SettingsView: View {
                             Text("Local").tag(false)
                             Text("UTC").tag(true)
                         }
-                        .pickerStyle(.segmented)
-                        .frame(width: 200)
-                    }
+                        .modifier(WideChoice(width: 200))
+                    } }
                 }
 
                 Section("Units") {
@@ -368,7 +365,7 @@ struct SettingsView: View {
                     Picker("Coordinates", selection: $s.coordFormat) { ForEach(CoordFormat.allCases) { Text($0.title).tag($0) } }
                 }
 
-                Section(store.savedTimes.isEmpty ? "Saved Times" : "Saved Times · \(store.savedTimes.count) of 50") {
+                if !Device.phone || !store.savedTimes.isEmpty { Section(store.savedTimes.isEmpty ? "Saved Times" : "Saved Times · \(store.savedTimes.count) of 50") {
                     // Prototype rows: time left | coordinates + round grey X right; tap a row to show it on the map.
                     if store.savedTimes.isEmpty {
                         LabeledContent("None Yet", value: "Tap the \(settings.clockOn ? "Clock" : "Tail Number") to Save a Time")
@@ -424,7 +421,7 @@ struct SettingsView: View {
                         .listRowBackground(confirmClear ? SH.red : nil)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
-                }
+                } }
 
                 Section {
                     if let url = exportURL {
@@ -432,7 +429,7 @@ struct SettingsView: View {
                     }
                     Button { importing = true } label: { LabeledContent("Import Settings", value: "Open a File ›") }
                 } header: { Text("Share Settings") } footer: {
-                    Text("Export makes a small file you can AirDrop, text or email. Opening it with Import gives that iPad the same settings. Saved times, recent ships and API keys are not included.")
+                    Text("Export makes a small file you can AirDrop, text or email. Opening it with Import gives that \(Device.phone ? "device" : "iPad") the same settings. Saved times, recent ships and API keys are not included.")
                 }
 
                 Section {
@@ -510,7 +507,7 @@ struct SettingsView: View {
     private var backgroundText: String {
         if settings.backgroundOn {
             if !settings.aisOn && !settings.heliTrailOn { return "Requires Ship Hunter Live AIS or \(settings.heliCrumbsName)" }
-            if !store.locationAllowed { return "Requires Location Access in iPad Settings" }
+            if !store.locationAllowed { return "Requires Location Access in \(Device.name) Settings" }
         }
         return "May Reduce Battery Life"
     }
@@ -524,6 +521,14 @@ struct SettingsView: View {
             return "Connected · \(n) \(n == 1 ? "Ship" : "Ships")"
         case .failed(let why): return "Not Connected · \(why)"
         }
+    }
+}
+
+/// Choices side by side, or on the iPhone, where there is no room for them, iOS's menu.
+private struct WideChoice: ViewModifier {
+    let width: CGFloat
+    func body(content: Content) -> some View {
+        if Device.phone { content.pickerStyle(.menu).labelsHidden() } else { content.pickerStyle(.segmented).frame(width: width) }
     }
 }
 
@@ -634,7 +639,7 @@ struct ConnectionView: View {
                 }
             } footer: {
                 Text(s.rxProtocol == .tcp
-                     ? "Join the receiver's Wi‑Fi (Ship Hunter). The receiver accepts up to 4 iPads at once."
+                     ? "Join the receiver's Wi‑Fi (Ship Hunter). The receiver accepts up to 4 \(Device.phone ? "devices" : "iPads") at once."
                      : "UDP broadcast needs Apple's multicast permission for this app. Use TCP until it's granted.")
             }
             Section {
@@ -677,7 +682,7 @@ struct CellSourceView: View {
                 }
             } footer: {
                 Text(!s.cellAPIKey.isEmpty
-                         ? "Using the token typed here. It's kept in this iPad's Keychain and isn't included in Export Settings."
+                         ? "Using the token typed here. It's kept in this \(Device.name)'s Keychain and isn't included in Export Settings."
                          : AppSettings.builtInToken.isEmpty
                            ? "No token: Open Waters is free for personal use only. Add your commercial token here, or build it into the app."
                            : "Using the commercial token built into the app. Leave this empty unless you want to use a different one.")
@@ -693,10 +698,10 @@ struct CellSourceView: View {
             LabeledContent("Big Ships at Anchor", value: "Shown for at Least 30 Minutes")
             Section {
                 LabeledContent("Plan", value: "Open Waters Region")
-                LabeledContent("This iPad Uses", value: "1 Stream of \(store.cellStreamLimit > 0 ? "\(store.cellStreamLimit)" : "10")")
+                LabeledContent("This \(Device.name) Uses", value: "1 Stream of \(store.cellStreamLimit > 0 ? "\(store.cellStreamLimit)" : "10")")
                 LabeledContent("Area Used", value: "About \(Int(CellArea.sqDeg.rounded())) of \(store.cellAreaLimit > 0 ? store.cellAreaLimit.formatted(.number.precision(.fractionLength(0))) : "2,500") sq deg")
             } footer: {
-                Text("Each iPad or device running Ship Hunter uses 1 stream. Open Waters doesn't report how many are open elsewhere; if all are in use, Cellular AIS says so and this iPad reconnects when one frees up. The selected ship keeps updating wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
+                Text("Each \(Device.name) or device running Ship Hunter uses 1 stream. Open Waters doesn't report how many are open elsewhere; if all are in use, Cellular AIS says so and this \(Device.name) reconnects when one frees up. The selected ship keeps updating wherever it goes. Ships from aisstream.io aren't shown (no published licence).")
             }
             Section {
                 NavigationLink("Diagnostics") { CellDiagnosticsView() }
@@ -838,7 +843,7 @@ struct ReceiverDiagnosticsView: View {
                 row("Status", status)
                 row("Receiver", settings.rxProtocol == .tcp ? "TCP · \(settings.rxHost) : \(settings.rxPort)" : "UDP · Port \(settings.rxPort)")
                 row("Wi‑Fi Name", wifiName)
-                row("Wi‑Fi Code", wifiCode, sub: "Hardware address of the Wi‑Fi this iPad is on")
+                row("Wi‑Fi Code", wifiCode, sub: "Hardware address of the Wi‑Fi this \(Device.name) is on")
                 row("Received Packets", d.packets.formatted(), sub: "Number of messages received so far")
                 row("Data Received", d.bytes.formatted(), sub: "Number of bytes transferred so far")
                 row("Connection Time", d.connectedAt.map { diagDuration(now.timeIntervalSince($0)) } ?? "NA", sub: "Time connected to receiver")
@@ -890,10 +895,10 @@ struct ReceiverDiagnosticsView: View {
 
     private var wifiCode: String {
         switch wifi {
-        case .checking: "Waiting for iPadOS…"
+        case .checking: "Waiting for \(Device.system)…"
         case .on(_, let code): code
-        case .nothing: "Not Given by iPadOS"
-        case .needsLocation: "Requires Precise Location in iPad Settings"
+        case .nothing: "Not Given by \(Device.system)"
+        case .needsLocation: "Requires Precise Location in \(Device.name) Settings"
         }
     }
 

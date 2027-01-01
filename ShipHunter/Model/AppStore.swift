@@ -100,6 +100,13 @@ final class AppStore {
     var followMe = false
     var trackUp = false
     var mapBearing: Double = 0
+    /// The iPhone's helicopter button (Sam). Off, the map has no rings and lines and shows a dot for where you are; the iPad always shows the flight view.
+    /// Remembered, so an app that iOS had to restart in flight comes back as it was.
+    private(set) var flightView = UserDefaults.standard.bool(forKey: "flightview") { didSet { UserDefaults.standard.set(flightView, forKey: "flightview") } }
+    var flying: Bool { !Device.phone || flightView }
+    /// The card at the bottom of the iPhone's map without the flight view. It's a sheet, so nothing else may open one while it's up.
+    var phoneCardShows: Bool { !flying && screen == .map && !padOpen && !loading }
+    var compass: Double?          // where the iPhone points, true; only followed without the flight view
     /// North isn't at the top of the screen.
     var mapTurned: Bool { abs(Nav.norm(mapBearing + 180) - 180) > 0.5 }
     var toast: String?
@@ -152,7 +159,7 @@ final class AppStore {
     @ObservationIgnored private var lastArea: CellArea?
     @ObservationIgnored private var lastSnapshot = Date.distantPast
     /// Names, types and lengths already heard, kept when a ship leaves the area so it comes back named.
-    @ObservationIgnored private var knownStatic: [Int: (name: String?, typeCode: Int?, length: Double?, from: String?)] = [:]
+    @ObservationIgnored private var knownStatic: [Int: (name: String?, typeCode: Int?, length: Double?, from: String?, more: Particulars)] = [:]
     /// When each unnamed ship was last looked up (at most every 10 min a ship), and how many MMSIs a call may name.
     @ObservationIgnored private var nameAsked: [Int: Date] = [:]
     @ObservationIgnored private var nameBatch = 50
@@ -175,7 +182,7 @@ final class AppStore {
     var selected: Ship? { selectedID.flatMap { ships[$0] } }
 
     /// Where the course line, the Direct-To course, DST and ETE go: a pilot station, else the selected ship.
-    var target: Report? { directStation?.target ?? selected?.report }
+    var target: Report? { !flying ? nil : directStation?.target ?? selected?.report }
 
     // MARK: - Lifecycle
 
@@ -220,6 +227,12 @@ final class AppStore {
             }
         }
         location.onAuth = { [weak self] in self?.noteLocation($0) }
+        location.onCompass = { [weak self] in
+            guard let self, !self.flying else { return }
+            self.compass = $0
+            self.map.refreshOverlays()
+        }
+        location.compassOn = !flying
         noteLocation(location.status)
         applyBackground()
         if settings.heliTrailOn { heliTrail = FlightTrail(saved: Trail.loadHelicopter()) }
@@ -497,12 +510,13 @@ final class AppStore {
             ships[mmsi] = s
             recordTrail(mmsi, s.direct)
             addLog(.ais, s, s.direct, raw: line)
-        case let .staticData(mmsi, name, type, dest, len):
+        case let .staticData(mmsi, name, type, dest, len, more):
             var s = ships[mmsi] ?? remembered(Ship(id: mmsi))
             if let name { s.name = name; s.nameSource = nil }
             if let type { s.aisTypeCode = type; s.type = ShipType(aisCode: type) }
             if let dest { s.destination = dest }
             if let len { s.length = len }
+            s.more.update(more)
             remember(s)
             ships[mmsi] = s
             addLog(.ais, s, nil, raw: line)
@@ -611,6 +625,7 @@ final class AppStore {
             if let t = e.shipType { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
             if let d = e.destination { s.destination = d }
             if let l = e.length { s.length = l }
+            s.more.update(e.more)
             remember(s)
             ships[e.mmsi] = s
         }
@@ -637,6 +652,7 @@ final class AppStore {
             var s = ships[v.mmsi] ?? remembered(Ship(id: v.mmsi))
             let changed = s.cell?.time != v.report.time
             s.heldSince = nil      // its last position is the newest there is
+            s.more.fill(v.more)
             // Never replace a newer streamed position with an older snapshot one.
             if let old = s.cell, old.time > v.report.time { ships[v.mmsi] = s; continue }
             s.cell = v.report
@@ -660,7 +676,7 @@ final class AppStore {
 
     private func remember(_ s: Ship) {
         guard s.name != nil || s.aisTypeCode != nil || s.length != nil else { return }
-        knownStatic[s.id] = (s.name, s.aisTypeCode, s.length, s.nameSource)
+        knownStatic[s.id] = (s.name, s.aisTypeCode, s.length, s.nameSource, s.more)
         if knownStatic.count > 20_000 { knownStatic.removeAll() }   // a few MB at most; start over if it ever gets there
     }
 
@@ -670,6 +686,7 @@ final class AppStore {
         if s.name == nil { s.name = k.name; s.nameSource = k.from }
         if s.aisTypeCode == nil, let t = k.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
         if s.length == nil { s.length = k.length }
+        s.more.fill(k.more)
         return s
     }
 
@@ -716,6 +733,7 @@ final class AppStore {
         if s.name == nil, let n = v.name, !n.isEmpty { s.name = n; s.nameSource = v.sourceKind }
         if s.aisTypeCode == nil, let t = v.typeCode { s.aisTypeCode = t; s.type = ShipType(aisCode: t) }
         if s.length == nil { s.length = v.length }
+        s.more.fill(v.more)
         if s.destination == nil, let d = v.destination, !d.isEmpty { s.destination = d }
         remember(s)
         ships[v.mmsi] = s
@@ -792,8 +810,28 @@ final class AppStore {
         map.ownShipMoved()
     }
 
+    /// The iPhone's helicopter button. On, it goes straight to the helicopter in track up; off, back to north up.
+    func toggleFlightView() {
+        flightView.toggle()
+        location.compassOn = !flying
+        if flying { compass = nil }
+        followShipID = nil
+        followMe = flying || followMe
+        trackUp = flying
+        clearCrumbsAt = nil; stationTap = nil
+        map.flightViewChanged()
+    }
+
     /// Locate button: follow the helicopter in track up (ForeFlight style).
+    /// Without the iPhone's flight view it goes to where you are, north up, as in Apple Maps; dragging the map ends it.
     func locateTapped() {
+        if !flying {
+            followMe = true
+            trackUp = false
+            followShipID = nil
+            map.ownShipMoved(animated: true)
+            return
+        }
         if followMe {
             followMe = false
             trackUp = false
@@ -807,7 +845,7 @@ final class AppStore {
 
     /// Compass button. A map that was turned by hand goes to North Up first, like the button shows (Sam).
     func toggleOrientation() {
-        trackUp = !trackUp && !mapTurned
+        trackUp = flying && !trackUp && !mapTurned
         showToast(trackUp ? "Track Up" : "North Up")
         map.ownShipMoved(animated: true)
     }

@@ -13,20 +13,20 @@ struct FlightTimerRow: View {
 
     var body: some View {
         let now = Date.now, next = timer.next(at: now)
-        HStack(spacing: 10) {
-            localTime
+        HStack(spacing: Device.phone ? 6 : 10) {
+            localTime.frame(width: Device.phone ? 68 : nil)
             arrow("Up", "arrow.up", can: timer.canLift(at: now), next: next == .up) { timer.tapUp() }
             arrow("Down", "arrow.down", can: timer.canLand(at: now), next: next == .down) { timer.tapDown() }
             airTime(next == .air)
             cooldown
         }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
+        .padding(.horizontal, Device.phone ? 12 : 16).padding(.top, Device.phone ? 8 : 12).padding(.bottom, 8)
     }
 
     private var localTime: some View {
         TimelineView(.everyMinute) { t in
             let clock = Fmt(s: settings).local(t.date)
-            tile(Text("LOCAL TIME"), number(clock.time, clock.half), .plain)
+            tile(Text(Device.phone ? "LOCAL" : "LOCAL TIME"), number(clock.time, clock.half), .plain)
                 .accessibilityElement(children: .combine)
         }
     }
@@ -36,8 +36,8 @@ struct FlightTimerRow: View {
     /// Faint while it can't be tapped: Up before there is a Down (Sam), Down before the first Up.
     private func arrow(_ name: String, _ symbol: String, can: Bool, next: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            face(!can ? .faint : next ? .next : .button, maxWidth: 104) {
-                Image(systemName: symbol).font(.system(size: 30, weight: .bold))
+            face(!can ? .faint : next ? .next : .button, maxWidth: Device.phone ? 50 : 104) {
+                Image(systemName: symbol).font(.system(size: Device.phone ? 24 : 30, weight: .bold))
             }
         }
         .buttonStyle(.plain)
@@ -77,7 +77,7 @@ struct FlightTimerRow: View {
                     if left > 0 {
                         tile(Text("COOLDOWN"), number(String(format: "0:%02d", left)), .cooling(Double(left) / Double(FlightTimer.cooldownSeconds)))
                     } else {
-                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: 27, weight: .heavy)), .done)
+                        tile(Text("COOLDOWN"), Text("Done").font(.system(size: Device.phone ? 21 : 27, weight: .heavy)), .done)
                     }
                 }
             } else {
@@ -91,19 +91,19 @@ struct FlightTimerRow: View {
     // MARK: - Drawing
 
     private func number(_ big: String, _ small: String = "") -> Text {
-        Text(big).font(.system(size: 33, weight: .heavy).monospacedDigit())
-            + Text(small).font(.system(size: 18, weight: .bold).monospacedDigit())
+        Text(big).font(.system(size: Device.phone ? 24 : 33, weight: .heavy).monospacedDigit())
+            + Text(small).font(.system(size: Device.phone ? 13 : 18, weight: .bold).monospacedDigit())
     }
 
     private func tile(_ label: Text, _ value: Text, _ look: Look) -> some View {
         face(look) {
             VStack(spacing: 0) {
                 label
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: Device.phone ? 11 : 14, weight: .bold))
                     .foregroundStyle(onColor(look) ? .white : ink.label)
                 value
                     .lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(height: 36)
+                    .frame(height: Device.phone ? 28 : 36)
             }
         }
     }
@@ -113,7 +113,7 @@ struct FlightTimerRow: View {
         let body = content()
             .foregroundStyle(onColor(look) ? .white : ink.value)
             .padding(.horizontal, 4)
-            .frame(maxWidth: maxWidth).frame(height: 60)
+            .frame(maxWidth: maxWidth).frame(height: Device.phone ? 52 : 60)
         return Group {
             switch look {
             case .plain: body

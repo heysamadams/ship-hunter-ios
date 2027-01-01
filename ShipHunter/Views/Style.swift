@@ -45,8 +45,8 @@ struct PadButtonFace: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        content.font(.system(size: 18, weight: .bold)).foregroundStyle(color)
-            .frame(width: width, height: 54)
+        content.font(.system(size: Device.phone ? 16 : 18, weight: .bold)).foregroundStyle(color)
+            .frame(width: width, height: Device.phone ? 44 : 54)
             .modifier(PillBody(shape: shape, tint: tint, isButton: true))
             .contentShape(shape)
     }
@@ -64,9 +64,9 @@ struct PadSwitch: View {
             ForEach(choices.indices, id: \.self) { i in
                 let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
                 Button { pick(i) } label: {
-                    let name = Text(choices[i].name).font(.system(size: 18, weight: .bold))
+                    let name = Text(choices[i].name).font(.system(size: Device.phone ? 16 : 18, weight: .bold))
                         .foregroundStyle(scheme == .dark ? .white : Color(hex: "#0B2545"))
-                        .frame(width: choices[i].width, height: 46)
+                        .frame(width: choices[i].width, height: Device.phone ? 36 : 46)
                     if i == picked { name.modifier(PillBody(shape: shape, isButton: true)) } else { name.contentShape(shape) }
                 }
                 .buttonStyle(.plain)

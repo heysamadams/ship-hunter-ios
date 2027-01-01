@@ -245,8 +245,8 @@ final class AppSettings {
         for k in ["clf", "cline"] { d.removeObject(forKey: k) }   // the course line could be switched off until build 43; now it always shows (Sam)
         d.removeObject(forKey: "bigpills")   // builds 39 and 40: Bigger Badges could be switched off; now the badges are always bigger (Sam)
         showTrueHeadings = b("northstorm", true)     // on to start with (Sam)
-        showShipStatus = b("shipstat", false)
-        showShipRoute = b("shipdest", false)
+        showShipStatus = b("shipstat", Device.phone)     // on the iPhone, as Sam saw it drawn
+        showShipRoute = b("shipdest", Device.phone)
         showDepth = b("depth", true)
         showWeather = b("weather", true)
         weatherLighthouses = b("wxlight", true)
@@ -270,8 +270,8 @@ final class AppSettings {
         keepScreenOn = b("wake", true)
         clockOn = b("clktop", false)
         clockZulu = b("clkz", false)
-        scratchpadOn = b("pad", false)
-        flightTimerOn = b("ftimer", false)
+        scratchpadOn = b("pad", Device.phone)     // the iPhone is for checking the flight log (Sam), so its pencil is there from the start
+        flightTimerOn = b("ftimer", Device.phone)
         padShowsLog = b("padlog", true)
         d.removeObject(forKey: "padlogfirst")   // build 39: the order of Write and Log could be changed
         mattsMagenta = b("mattmag", false)

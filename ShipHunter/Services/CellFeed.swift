@@ -15,6 +15,7 @@ struct CellVessel {
     var length: Double?
     var sourceKind: String   // Open Waters `source` before the colon: aishub, udp, station, ...
     var report: Report
+    var more = Particulars()
 }
 
 /// Licence rules from https://openwaters.io/ais/faq/license/ (see README "Data licences").
@@ -49,7 +50,7 @@ struct CellFeed {
     /// box = (south, west, north, east)
     static let userAgent: String = {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "ShipHunter-iPad/\(v) (https://heysamadams.github.io/ship-hunter/)"
+        return "ShipHunter-\(Device.name)/\(v) (https://heysamadams.github.io/ship-hunter/)"
     }()
 
     /// Returns the vessels and Open Waters' credit line(s), which must be shown wherever the data appears.
@@ -97,7 +98,8 @@ struct CellFeed {
             guard now.timeIntervalSince(seen) < max(maxAge, ship.staysFor) else { return nil }
             return CellVessel(mmsi: mmsi, name: q.name, typeCode: q.type, destination: q.destination?.trimmingCharacters(in: .whitespaces),
                               navStatus: q.nav_status, length: q.length, sourceKind: kind,
-                              report: report)
+                              report: report,
+                              more: Particulars(imo: q.imo, callSign: q.callsign, beam: q.beam, draught: q.draught))
         }
         // One credit line per data source (keyed by source kind, as the answer keys them), each with
         // its licence link, as https://openwaters.io/ais/faq/license/ asks.
@@ -190,14 +192,19 @@ struct CellFeed {
         var heading: Double?
         var seen: String?
         var source: String?
+        var imo: Int?
+        var callsign: String?
+        var beam: Double?
+        var draught: Double?
 
-        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen, source }
+        enum K: String, CodingKey { case kind, mmsi, name, type, destination, nav_status, length, cog, sog, heading, seen, source, imo, callsign, beam, draught }
         /// Lenient: a field with an unexpected type is treated as missing instead of failing the whole batch.
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
             func v<T: Decodable>(_ k: K) -> T? { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil }
             kind = v(.kind); mmsi = v(.mmsi); name = v(.name); type = v(.type); destination = v(.destination)
             nav_status = v(.nav_status); length = v(.length); cog = v(.cog); sog = v(.sog); heading = v(.heading); seen = v(.seen); source = v(.source)
+            imo = v(.imo); callsign = v(.callsign); beam = v(.beam); draught = v(.draught)
         }
     }
 }

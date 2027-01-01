@@ -75,6 +75,30 @@ let navStatusText: [Int: String] = [
     7: "Fishing", 8: "Sailing", 11: "Towing", 12: "Pushing", 14: "AIS-SART",
 ]
 
+/// What else a ship says about itself, for the iPhone's ship card. Nil is unknown.
+struct Particulars: Equatable {
+    var imo: Int?
+    var callSign: String?
+    var beam: Double?       // metres
+    var draught: Double?    // metres
+
+    init(imo: Int? = nil, callSign: String? = nil, beam: Double? = nil, draught: Double? = nil) {
+        // 0 and blanks are how AIS says "not available"; some crews type NONE or NIL.
+        self.imo = imo.flatMap { $0 > 0 ? $0 : nil }
+        let sign = callSign?.trimmingCharacters(in: .whitespaces) ?? ""
+        self.callSign = sign.isEmpty || ["NONE", "NIL", "N/A", "0"].contains(sign.uppercased()) ? nil : sign
+        self.beam = beam.flatMap { $0 > 0 ? $0 : nil }
+        self.draught = draught.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// Takes over what a newer message knows, and keeps the rest.
+    mutating func update(_ new: Particulars) {
+        imo = new.imo ?? imo; callSign = new.callSign ?? callSign; beam = new.beam ?? beam; draught = new.draught ?? draught
+    }
+    /// Only fills what is missing.
+    mutating func fill(_ other: Particulars) { var o = other; o.update(self); self = o }
+}
+
 struct Ship: Identifiable {
     let id: Int  // MMSI
     var name: String?
@@ -83,6 +107,7 @@ struct Ship: Identifiable {
     var destination: String?
     var navStatus: Int?
     var length: Double?
+    var more = Particulars()
     var direct: Report?   // from our receiver
     var cell: Report?     // from the internet feed
     var cellSource: String?  // Open Waters source kind of that report (kept per record, for the credit)
@@ -118,7 +143,13 @@ struct Ship: Identifiable {
     /// Where the ship comes from and goes to, as its crew typed it: AIS has one box for it. "KR PUS>CA VAN" becomes "KR PUS – CA VAN",
     /// one port stays just that port, and there is never a guess at the other one. An arrow both ways (ferries) stays one, as it doesn't say
     /// which way. Ports typed with a dash or "to" between them read well already; the dash can be part of a name too.
-    var routeText: String? {
+    var routeText: String? { routeText(" – ") }
+    func routeText(_ arrow: String) -> String? {
+        guard let r = route else { return nil }
+        return r.from.isEmpty ? r.to : (r.from + [r.to.isEmpty ? "?" : r.to]).joined(separator: r.bothWays ? " ↔ " : arrow)
+    }
+    /// The ports of that, for a list. `to` is empty when the crew left it open.
+    var route: (from: [String], to: String, bothWays: Bool)? {
         guard let typed = destination, typed.filter(\.isLetter).count > 1 else { return nil }
         let arrow = #/[-=<>]*>[-=<>]*/#
         // "=" marks a name that isn't a port code; "?? ???" and "XX XXX" stand for a port the crew doesn't know, or one without a code (IMO SN/Circ.244).
@@ -126,9 +157,9 @@ struct Ship: Identifiable {
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " =")) }
             .map { $0.contains(where: \.isLetter) && $0 != "XX XXX" ? $0 : "" }
         let from = ports.dropLast().filter { !$0.isEmpty }, to = ports.last ?? ""
-        if from.isEmpty { return to.isEmpty ? nil : to }
+        if from.isEmpty && to.isEmpty { return nil }
         let bothWays = typed.matches(of: arrow).contains { $0.output.contains("<") }
-        return (from + [to.isEmpty ? "?" : to]).joined(separator: bothWays ? " ↔ " : " – ")
+        return (Array(from), to, !from.isEmpty && bothWays)
     }
     /// The ship list's word for a ship that isn't moving: the crew's own, unless that says it's under way.
     var stoppedText: String { ["Underway", "Sailing"].contains(statusText) ? "Stopped" : statusText }
