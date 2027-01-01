@@ -49,6 +49,7 @@ private struct GlutenFreeSymbol: View {
             }
             .frame(width: 88, height: 88)
             Text("GLUTEN-FREE").font(.system(size: 12, weight: .bold)).tracking(1).foregroundStyle(.white)
+            Text("MAY CONTAIN SHIPS").font(.system(size: 12, weight: .bold)).tracking(1).foregroundStyle(.white)     // Sam's pick
         }
     }
 }
