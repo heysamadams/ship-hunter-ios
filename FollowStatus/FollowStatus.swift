@@ -32,7 +32,7 @@ struct FollowStatus: Widget {
             } compactLeading: {
                 // About 60 pt on each side of the camera.
                 HStack(spacing: 4) {
-                    FillingShip(state: context.state).frame(width: 18, height: 6.5)
+                    ShipShape().fill(shipColor(context.state)).frame(width: 18, height: 6.5)
                     (context.state.arrived ? Text("0:00") : remaining(context.state, size: 13, timer: true)).font(.system(size: 13, weight: .bold)).monospacedDigit()
                         .foregroundStyle(.white).environment(\.locale, english).lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: 33, alignment: .leading)
@@ -44,7 +44,7 @@ struct FollowStatus: Widget {
                 }
                 .lineLimit(1).minimumScaleFactor(0.8)
             } minimal: {
-                FillingShip(state: context.state).frame(width: 22, height: 8)
+                ShipShape().fill(shipColor(context.state)).frame(width: 22, height: 8).accessibilityLabel(context.state.ship)
             }
             .widgetURL(FollowLink.url)
         }
@@ -178,26 +178,6 @@ private struct ArrivalBar: View {
         } else {
             ProgressView(value: state.arrived ? 1 : 0)
         }
-    }
-}
-
-/// The small ship at the top fills up on the way, as the airplane does in Flightradar24. White on grey: a tanker's red looked like an empty battery (Sam).
-private struct FillingShip: View {
-    let state: FollowAttributes.ContentState
-    private var part: Double {
-        if state.arrived { return 1 }
-        guard let end = state.arrival, end > state.start else { return 0 }
-        return min(1, max(0, Date.now.timeIntervalSince(state.start) / end.timeIntervalSince(state.start)))
-    }
-    var body: some View {
-        ShipShape().fill(.white.opacity(0.35))
-            .overlay {
-                GeometryReader { g in
-                    ShipShape().fill(.white)
-                        .mask(alignment: .leading) { Rectangle().frame(width: g.size.width * part) }
-                }
-            }
-            .accessibilityLabel(state.ship)
     }
 }
 
