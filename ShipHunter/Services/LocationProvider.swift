@@ -27,11 +27,18 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
     /// Off screen only to stay awake for a followed ship: the place doesn't matter then, so the GPS can rest. iOS puts an app to sleep
-    /// whose accuracy is a kilometre or more, so not less than this.
+    /// whose accuracy is a kilometre or more, so not less than this. The gyro and the compass rest too, and start again with the app back on screen.
     var sparing = false {
         didSet {
             guard sparing != oldValue else { return }
             lm.desiredAccuracy = sparing ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyBestForNavigation
+            if sparing {
+                motion.stopDeviceMotionUpdates()
+                lm.stopUpdatingHeading()
+            } else if running {
+                startGyro()
+                if compassOn { startCompass() }
+            }
         }
     }
     /// The iPhone's compass, for the beam of the dot while its flight view is off. Never used in flight: the helicopter's metal throws it off.
@@ -43,7 +50,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
     private func startCompass() {
-        guard CLLocationManager.headingAvailable() else { return }
+        guard !sparing, CLLocationManager.headingAvailable() else { return }
         lm.headingFilter = 3
         lm.startUpdatingHeading()
     }
@@ -106,9 +113,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     /// Gyro turns the heading while hovering (GPS course needs speed). Uses only gyro + gravity,
     /// so it works however the iPad is mounted (portrait, landscape, tilted).
     private func startGyro() {
-        guard motion.isDeviceMotionAvailable else { return }
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        guard !sparing, motion.isDeviceMotionAvailable else { return }
         if orientationObs == nil {
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             orientationObs = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
                 let o = UIDevice.current.orientation
