@@ -41,6 +41,13 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             }
         }
     }
+    /// The motion sensor, which turns the heading in a hover. Off on the iPhone while its flight view is off (Sam).
+    var gyroOn = true {
+        didSet {
+            guard gyroOn != oldValue else { return }
+            if gyroOn && running { startGyro() } else { motion.stopDeviceMotionUpdates() }
+        }
+    }
     /// The iPhone's compass, for the beam of the dot while its flight view is off. Never used in flight: the helicopter's metal throws it off.
     var onCompass: ((Double?) -> Void)?
     var compassOn = false {
@@ -113,7 +120,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     /// Gyro turns the heading while hovering (GPS course needs speed). Uses only gyro + gravity,
     /// so it works however the iPad is mounted (portrait, landscape, tilted).
     private func startGyro() {
-        guard !sparing, motion.isDeviceMotionAvailable else { return }
+        guard gyroOn, !sparing, motion.isDeviceMotionAvailable else { return }
         if orientationObs == nil {
             UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             orientationObs = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in

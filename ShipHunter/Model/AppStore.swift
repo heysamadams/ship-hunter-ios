@@ -244,6 +244,7 @@ final class AppStore {
             self.map.refreshOverlays()
         }
         location.compassOn = !flying
+        location.gyroOn = flying
         noteLocation(location.status)
         applyBackground()
         follow.resume()
@@ -841,6 +842,7 @@ final class AppStore {
     func toggleFlightView() {
         flightView.toggle()
         location.compassOn = !flying
+        location.gyroOn = flying
         if flying { compass = nil }
         followShipID = nil
         followMe = flying || followMe
