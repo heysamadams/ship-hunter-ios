@@ -52,7 +52,10 @@ struct Follow: Codable, Equatable {
         for i in track.indices.reversed() {
             var j = i
             while j > 0, Trail.metres(track[j - 1], track[i]) < 500 { j -= 1 }
-            if track[i].t - track[j].t >= 1800 { return Date(timeIntervalSince1970: track[i].t) }
+            guard track[i].t - track[j].t >= 1800 else { continue }
+            var k = i       // the first few hundred metres took some minutes: back to where it began to move, at half a knot
+            while k > j, Trail.metres(track[k - 1], track[k]) > 0.26 * (track[k].t - track[k - 1].t) { k -= 1 }
+            return Date(timeIntervalSince1970: track[k].t)
         }
         return track.first.map { Date(timeIntervalSince1970: $0.t) }
     }
