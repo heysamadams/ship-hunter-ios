@@ -15,6 +15,8 @@ final class ShipFollow {
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var asked = Date.distantPast
+    @ObservationIgnored private var looking: Task<Void, Never>?
+    @ObservationIgnored private var looked = Date.distantPast
     @ObservationIgnored private var sent: (status: Follow.Status, at: Date)?
     private static let key = "follow"
 
@@ -57,18 +59,24 @@ final class ShipFollow {
             store.showToast("Couldn't Show the Status")
             return
         }
-        current = new
+        keep(new)
         sent = (status, Date())
-        if let d = try? JSONEncoder().encode(new) { UserDefaults.standard.set(d, forKey: Self.key) }
         store.applyBackground()
         store.mapFollows(ship.id)
         if !store.locationAllowed { store.showToast("Turn On Location to Keep It Up to Date") }
+    }
+
+    private func keep(_ f: Follow) {
+        current = f
+        if let d = try? JSONEncoder().encode(f) { UserDefaults.standard.set(d, forKey: Self.key) }
     }
 
     /// Takes the status away at once, or, for a ship that has arrived, after 15 minutes.
     func stop(_ last: ActivityContent<FollowAttributes.ContentState>? = nil) {
         watch?.cancel(); watch = nil
         asking?.cancel(); asking = nil
+        looking?.cancel(); looking = nil
+        looked = .distantPast
         if let a = activity { Task { await a.end(last, dismissalPolicy: last == nil ? .immediate : .after(Date().addingTimeInterval(900))) } }
         activity = nil; current = nil; sent = nil
         asked = .distantPast
@@ -81,7 +89,8 @@ final class ShipFollow {
         guard let c = current, let a = activity else { return }
         let ship = store.ships[c.mmsi]
         ask(c.mmsi, age: ship?.age ?? .infinity)
-        guard let ship, ship.report != nil else { return }
+        guard let ship, let report = ship.report else { return }
+        if c.left == nil, report.sog >= 1 { findLeft(c.mmsi) }      // one that still lies at its berth is asked about once it goes
         guard let station = store.pickedStation(for: c.mmsi) else { stop(); return }      // None was picked
         let status = c.status(ship, to: station, settings: store.settings)
         if status.arrived { stop(content(status, ship)); return }
@@ -107,6 +116,20 @@ final class ShipFollow {
             guard let self, let res = try? await feed.places(mmsi: [id], token: store.settings.cellToken), !Task.isCancelled else { return }
             store.took(bytes: res.bytes, credits: res.credits)
             store.takeFollowed(res.vessels.filter { $0.mmsi == id })
+        }
+    }
+
+    /// When the ship left, from its track: one answer of about 10 KB for each Follow. Asked again after 5 minutes only when there was no answer.
+    private func findLeft(_ id: Int) {
+        guard store.settings.cellOn, looking == nil, Date().timeIntervalSince(looked) >= 300 else { return }
+        looked = Date()
+        looking = Task { [weak self] in
+            defer { self?.looking = nil }
+            guard let self, let res = try? await feed.track(mmsi: id, hours: Follow.trackHours, token: store.settings.cellToken), !Task.isCancelled,
+                  var f = current, f.mmsi == id else { return }
+            store.took(bytes: res.bytes, credits: res.credits)
+            f.left = Follow.left(res.points).map { min($0, Date()) } ?? f.start
+            keep(f)
         }
     }
 

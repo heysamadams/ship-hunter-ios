@@ -4,6 +4,8 @@ import Foundation
 struct Follow: Codable, Equatable {
     var mmsi: Int
     var start: Date
+    /// When the ship left its berth or anchorage: the bar starts there, not where Follow was tapped (Sam). Nil until that's known.
+    var left: Date? = nil
     /// iOS ends a status after 8 hours.
     static let longest: TimeInterval = 8 * 3600
     /// The ship is asked for when it wasn't heard for this long.
@@ -35,11 +37,24 @@ struct Follow: Codable, Equatable {
         let eta = arrival.map { f.local($0) }
         func text(_ p: (String, String)) -> String { p.0 + " " + p.1 }
         return Status(ship: ship.displayName, color: ship.type.hex, station: station.code,
-                      start: start, arrival: arrival,
+                      start: left ?? start, arrival: arrival,
                       clock: eta?.time ?? "–", half: (eta?.half ?? "").trimmingCharacters(in: .whitespaces),
                       heard: ship.report.map { min($0.time, now) },
                       distance: there ? "" : ahead.map { text(f.dist($0.nm)) } ?? "", speed: there ? "" : ship.report.map { text(f.speed($0.sog, tenths: true)) } ?? "",
                       arrived: there)
+    }
+
+    /// How far back the ship's track is asked for, to find where it left.
+    static let trackHours = 47
+
+    /// The end of its last half hour or more within 500 m of one place. A ship that hasn't lain still since it came into range: where it was first heard.
+    static func left(_ track: [TrailPoint]) -> Date? {
+        for i in track.indices.reversed() {
+            var j = i
+            while j > 0, Trail.metres(track[j - 1], track[i]) < 500 { j -= 1 }
+            if track[i].t - track[j].t >= 1800 { return Date(timeIntervalSince1970: track[i].t) }
+        }
+        return track.first.map { Date(timeIntervalSince1970: $0.t) }
     }
 
     /// The last report puts the ship in the station's circle.
@@ -50,7 +65,7 @@ struct Follow: Codable, Equatable {
     /// The same news isn't sent again: the arrival moves by a few seconds all the time.
     static func worthSending(_ new: Status, after old: Status?, sent: Date?, now: Date = Date()) -> Bool {
         guard let old, let sent else { return true }
-        if new.arrived != old.arrived || new.station != old.station { return true }
+        if new.arrived != old.arrived || new.station != old.station || new.start != old.start { return true }
         guard now.timeIntervalSince(sent) >= 30, new != old else { return false }
         if new.heard != old.heard || new.distance != old.distance || new.speed != old.speed || new.clock != old.clock || new.ship != old.ship || (new.arrival == nil) != (old.arrival == nil) { return true }
         guard let a = new.arrival, let b = old.arrival else { return false }
