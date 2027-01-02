@@ -27,18 +27,12 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         }
     }
     /// Off screen only to stay awake for a followed ship: the place doesn't matter then, so the GPS can rest. iOS puts an app to sleep
-    /// whose accuracy is a kilometre or more, so not less than this. The gyro and the compass rest too, and start again with the app back on screen.
+    /// whose accuracy is a kilometre or more, so not less than this. The gyro rests too, and starts again with the app back on screen.
     var sparing = false {
         didSet {
             guard sparing != oldValue else { return }
             lm.desiredAccuracy = sparing ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyBestForNavigation
-            if sparing {
-                motion.stopDeviceMotionUpdates()
-                lm.stopUpdatingHeading()
-            } else if running {
-                startGyro()
-                if compassOn { startCompass() }
-            }
+            if sparing { motion.stopDeviceMotionUpdates() } else if running { startGyro() }
         }
     }
     /// The motion sensor, which turns the heading in a hover. Off on the iPhone while its flight view is off (Sam).
@@ -48,23 +42,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             if gyroOn && running { startGyro() } else { motion.stopDeviceMotionUpdates() }
         }
     }
-    /// The iPhone's compass, for the beam of the dot while its flight view is off. Never used in flight: the helicopter's metal throws it off.
-    var onCompass: ((Double?) -> Void)?
-    var compassOn = false {
-        didSet {
-            guard compassOn != oldValue else { return }
-            if compassOn && running { startCompass() } else { lm.stopUpdatingHeading() }
-        }
-    }
-    private func startCompass() {
-        guard !sparing, CLLocationManager.headingAvailable() else { return }
-        lm.headingFilter = 3
-        lm.startUpdatingHeading()
-    }
-    func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
-        onCompass?(h.headingAccuracy >= 0 && h.trueHeading >= 0 ? h.trueHeading : nil)
-    }
-
     var status: CLAuthorizationStatus { lm.authorizationStatus }
     /// Precise Location is on for this app. A change comes by `onAuth`, like the permission itself.
     var precise: Bool { lm.accuracyAuthorization == .fullAccuracy }
@@ -112,7 +89,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         stop()
         running = true
         startUpdates()
-        if compassOn { startCompass() }
         steady = SteadyFix(); dir = HeadingTracker(); lastFix = nil; lastSentDir = nil
         startGyro()
     }
@@ -152,7 +128,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     func stop() {
         running = false
         lm.stopUpdatingLocation()
-        lm.stopUpdatingHeading()
         motion.stopDeviceMotionUpdates()
     }
 
@@ -249,7 +224,7 @@ struct SteadyFix {
 ///   rotation is around gravity and would otherwise look like a helicopter turn).
 /// - Swivelling the mount left/right in a hover can't be told apart from a helicopter turn;
 ///   the next good GPS course (5 kn+) corrects it.
-/// - Compass not used: the iPad is angled toward the pilot on a pivot mount and sits beside the
+/// - Compass never used: the iPad is angled toward the pilot on a pivot mount and sits beside the
 ///   airframe's metal and electrics, so its reading isn't the helicopter's heading.
 /// - No GPS course yet: nil, shown as "–", never a made-up heading.
 struct HeadingTracker {

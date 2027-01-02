@@ -173,23 +173,10 @@ enum MapImages {
         }
     }
 
-    /// Where you are on the iPhone without its flight view: Apple's blue dot, with a beam the way the iPhone points, up in the picture.
-    static func meDot(beam: Bool) -> UIImage {
+    /// Where you are on the iPhone without its flight view: Apple's blue dot. No beam the way the iPhone points: the compass stays off for the battery (Sam).
+    static func meDot() -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 96, height: 96)).image { ctx in
-            let c = ctx.cgContext, mid = CGPoint(x: 48, y: 48), blue = UIColor(hex: "#0A84FF")
-            if beam {
-                let cone = UIBezierPath()
-                cone.move(to: mid)
-                cone.addArc(withCenter: mid, radius: 46, startAngle: -.pi / 2 - 0.5, endAngle: -.pi / 2 + 0.5, clockwise: true)
-                cone.close()
-                c.saveGState()
-                cone.addClip()
-                let colors = [blue.withAlphaComponent(0.65).cgColor, blue.withAlphaComponent(0).cgColor] as CFArray
-                if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.15, 1]) {
-                    c.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: 46, options: [])
-                }
-                c.restoreGState()
-            }
+            let c = ctx.cgContext, blue = UIColor(hex: "#0A84FF")
             c.setShadow(offset: CGSize(width: 0, height: 1), blur: 4, color: UIColor.black.withAlphaComponent(0.4).cgColor)
             UIColor.white.setFill()
             UIBezierPath(ovalIn: CGRect(x: 36, y: 36, width: 24, height: 24)).fill()

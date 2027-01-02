@@ -108,7 +108,6 @@ final class AppStore {
     var flying: Bool { !Device.phone || flightView }
     /// The card at the bottom of the iPhone's map without the flight view. It's a sheet, so nothing else may open one while it's up.
     var phoneCardShows: Bool { !flying && screen == .map && !padOpen && !loading }
-    var compass: Double?          // where the iPhone points, true; only followed without the flight view
     /// North isn't at the top of the screen.
     var mapTurned: Bool { abs(Nav.norm(mapBearing + 180) - 180) > 0.5 }
     var toast: String?
@@ -238,12 +237,6 @@ final class AppStore {
             }
         }
         location.onAuth = { [weak self] in self?.noteLocation($0) }
-        location.onCompass = { [weak self] in
-            guard let self, !self.flying else { return }
-            self.compass = $0
-            self.map.refreshOverlays()
-        }
-        location.compassOn = !flying
         location.gyroOn = flying
         noteLocation(location.status)
         applyBackground()
@@ -841,9 +834,7 @@ final class AppStore {
     /// The iPhone's helicopter button. On, it goes straight to the helicopter in track up; off, back to north up.
     func toggleFlightView() {
         flightView.toggle()
-        location.compassOn = !flying
         location.gyroOn = flying
-        if flying { compass = nil }
         followShipID = nil
         followMe = flying || followMe
         trackUp = flying

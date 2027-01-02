@@ -532,9 +532,8 @@ final class MapController: NSObject, @preconcurrency MLNMapViewDelegate, UIGestu
         if flying {
             h.attributes = ["icon": "heli", "rot": track]
         } else {
-            let beam = lost ? nil : store.compass, dot = beam == nil ? "me-dot" : "me-beam"
-            image(dot) { MapImages.meDot(beam: beam != nil) }
-            h.attributes = ["icon": dot, "rot": beam ?? 0]
+            image("me-dot") { MapImages.meDot() }
+            h.attributes = ["icon": "me-dot", "rot": 0]
         }
         heliSrc.shape = h
         if heliFaded != lost {
