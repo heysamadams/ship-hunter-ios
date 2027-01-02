@@ -37,21 +37,30 @@ struct UsualSpeeds {
         return kn[i] + (kn[next] - kn[i]) * (at - Double(i))
     }
 
-    /// Hours to a station for a ship that is `nm` from it and doing `sog` knots, or nil when it isn't on a way that was measured.
+    /// Hours to a station: the usual ones for the miles this ship is on now, how much slower than usual it goes (1.1 at most, 0.9 when faster), and the
+    /// usual ones for a way it isn't on yet.
+    struct Left {
+        var usual: Double, pace: Double, later = 0.0
+        var hours: Double { usual * pace + later }
+    }
+
+    /// The time left for a ship that is `nm` from a station and doing `sog` knots, or nil when it isn't on a way that was measured.
     /// One that is faster or slower than usual now is taken to stay half as much so, and 10% at most: in the harbour ships barely move at first.
     /// On 71 real trips from TAZ to RSZ that was 18 minutes off with 60 miles to go, where the present speed was 39 off. From
     /// before the bridges to TAZ it was 7 minutes off, and 90.
-    static func hours(to station: PilotStation, nm: Double, from here: CLLocationCoordinate2D, sog: Double, ways: ShipWays, speeds: [String: UsualSpeeds]) -> Double? {
+    static func left(to station: PilotStation, nm: Double, from here: CLLocationCoordinate2D, sog: Double, ways: ShipWays, speeds: [String: UsualSpeeds]) -> Left? {
         guard let s = speeds[station.code] else { return nil }
         let ways = ways.ways(to: station)
         let whole = ways.way(from: s.from, to: station.coord).nm, back = ways.way(from: here, to: s.from).nm
         if back + nm < whole + 3 {      // between the two
             let usual = s.usual(nm)
-            return s.hours(nm) * min(1.1, max(0.9, (usual / sog).squareRoot()))
+            return Left(usual: s.hours(nm), pace: min(1.1, max(0.9, (usual / sog).squareRoot())))
         }
         // Not there yet: the time to where this way begins comes first.
         guard let code = s.after, abs(back + whole - nm) < 3 else { return nil }
         let first = PilotStation(code: code, place: "", note: nil, coord: s.from)
-        return (hours(to: first, nm: back, from: here, sog: sog, ways: ways, speeds: speeds) ?? back / sog) + s.hours(whole)
+        var left = left(to: first, nm: back, from: here, sog: sog, ways: ways, speeds: speeds) ?? Left(usual: back / sog, pace: 1)
+        left.later += s.hours(whole)
+        return left
     }
 }

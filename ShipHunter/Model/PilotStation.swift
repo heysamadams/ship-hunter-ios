@@ -64,27 +64,41 @@ struct StationAhead {
     /// and for 99% of it afterwards.
     func hours(for ship: Ship, ways: ShipWays = .shared, speeds: [String: UsualSpeeds] = UsualSpeeds.all) -> Double? {
         guard let r = ship.report, r.sog >= 1 else { return nil }
-        // Steadied (Sam): one report alone moved the time by minutes each time the ship slowed down in a turn and sped up again. So it's the average of
-        // what the reports of the last five minutes say, each less the time since. Averaged as speeds are, so a slow one counts for little. Those from
-        // when it did over a quarter more or less are left out, so a real change of speed shows at once. On the tracks of 170 real ships the time
-        // turned back and forth less than half as often, and was as close to the real arrival.
-        let before = ship.recent.filter { $0.time < r.time && r.time.timeIntervalSince($0.time) <= Self.steadyOver && max($0.sog, r.sog) <= 1.25 * min($0.sog, r.sog) }.map { old -> Double? in
-            Self.to(station, from: old.coord, ways: ways)?.hours(old, ways: ways, speeds: speeds).map { $0 - r.time.timeIntervalSince(old.time) / 3600 }
+        // Steadied (Sam): one report alone moved the time by minutes each time the ship slowed down in a turn and sped up again.
+        let heard = ship.recent.filter { $0.time < r.time && r.time.timeIntervalSince($0.time) <= Self.paceOver }.map { old in
+            (ago: r.time.timeIntervalSince(old.time), sog: old.sog, left: Self.to(station, from: old.coord, ways: ways)?.left(old, ways: ways, speeds: speeds))
         }
-        let now = hours(r, ways: ways, speeds: speeds)
+        let now = left(r, ways: ways, speeds: speeds), before = heard.filter { $0.ago <= Self.steadyOver && max($0.sog, r.sog) <= 1.25 * min($0.sog, r.sog) }
         // One report alone that seems to head elsewhere, as where two ways meet, doesn't take the time away. Two do.
-        guard now != nil || before.last.flatMap({ $0 }) != nil else { return nil }
-        let all = (before + [now]).compactMap { $0 }.map { max($0, 0.01) }
-        return max(0, Double(all.count) / all.reduce(0) { $0 + 1 / $1 } - ship.age / 3600)   // it has kept going since it was last heard
+        guard let newest = now ?? before.last?.left else { return nil }
+        let hours: Double
+        if newest.measured {
+            // Where the usual time is known, the miles left say most of it: the average of the last five minutes. How much slower or faster than usual
+            // the ship goes is the average of the last fifteen, as it starts a turn a little sooner or later than others. On 71 real trips the time
+            // jumped by two minutes or more a third as often as with both over five, and was as close to the real arrival.
+            let all = (heard.compactMap { h in h.left.map { (h.ago, $0) } } + (now.map { [(0, $0)] } ?? [])).filter { $0.1.measured }
+            let close = all.filter { $0.0 <= Self.steadyOver }
+            func mean(_ x: [Double]) -> Double { x.reduce(0, +) / Double(max(1, x.count)) }
+            hours = mean(close.map { $0.1.time.usual - $0.0 / 3600 }) * mean(all.map(\.1.time.pace)) + mean(close.map(\.1.time.later))
+        } else {
+            // Elsewhere it's the average of what the reports of the last five minutes say, each less the time since. Averaged as speeds are, so a slow
+            // one counts for little. Those from when it did over a quarter more or less are left out, so a real change of speed shows at once. On the
+            // tracks of 170 real ships the time turned back and forth less than half as often, and was as close to the real arrival.
+            let all = (before.compactMap { b in b.left.map { $0.time.hours - b.ago / 3600 } } + (now.map { [$0.time.hours] } ?? [])).map { max($0, 0.01) }
+            hours = Double(all.count) / all.reduce(0) { $0 + 1 / $1 }
+        }
+        return max(0, hours - ship.age / 3600)   // it has kept going since it was last heard
     }
 
     static let steadyOver: TimeInterval = 300      // ten was calmer still, but slower to follow (Sam: "maybe 5?")
+    static let paceOver: TimeInterval = 900
 
     /// What one report says by itself.
-    private func hours(_ r: Report, ways: ShipWays, speeds: [String: UsualSpeeds]) -> Double? {
+    private func left(_ r: Report, ways: ShipWays, speeds: [String: UsualSpeeds]) -> (time: UsualSpeeds.Left, measured: Bool)? {
         guard r.sog >= 1 else { return nil }
         if let off = off(r), off > 100 { return nil }
-        return UsualSpeeds.hours(to: station, nm: nm, from: r.coord, sog: r.sog, ways: ways, speeds: speeds) ?? nm / r.sog
+        if let usual = UsualSpeeds.left(to: station, nm: nm, from: r.coord, sog: r.sog, ways: ways, speeds: speeds) { return (usual, true) }
+        return (UsualSpeeds.Left(usual: nm / r.sog, pace: 1), false)
     }
 
     /// Degrees between the ship's course and the way there.

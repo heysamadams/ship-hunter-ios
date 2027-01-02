@@ -110,7 +110,7 @@ struct Ship: Identifiable {
     var more = Particulars()
     var direct: Report? { didSet { keepRecent() } }  // from our receiver
     var cell: Report? { didSet { keepRecent() } }    // from the internet feed
-    /// Its reports of the last five minutes, about one a minute, to steady the time to a station.
+    /// Its reports of the last fifteen minutes, about one a minute, to steady the time to a station.
     private(set) var recent: [Report] = []
     var cellSource: String?  // Open Waters source kind of that report (kept per record, for the credit)
     var nameSource: String?  // the same for a name that came from the internet; nil once the ship itself told us
@@ -131,7 +131,7 @@ struct Ship: Identifiable {
     private mutating func keepRecent() {
         guard let r = report else { return }
         if let last = recent.last, r.time.timeIntervalSince(last.time) < 50 { return }
-        recent.removeAll { r.time.timeIntervalSince($0.time) > StationAhead.steadyOver }
+        recent.removeAll { r.time.timeIntervalSince($0.time) > StationAhead.paceOver }
         recent.append(r)
     }
     var age: TimeInterval { report.map { Date().timeIntervalSince($0.time) } ?? .infinity }
